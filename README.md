@@ -19,3 +19,14 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-moon.txt
 .venv/bin/python rebuild_moon.py
 ```
+
+## Night-space environment
+
+`src/server/SpaceEnvironment.server.luau` configures a permanent starry night,
+subtle blue ambient lighting, thin distance haze, color grading, and restrained
+bloom. Roblox's decorative celestial bodies are disabled so they do not compete
+with the playable Cartoon Moon.
+
+The repository includes `default.project.json` for Rojo. Run `rojo serve` from
+the repository and connect Roblox Studio with the Rojo plugin, or copy the
+environment script into `ServerScriptService` manually.
