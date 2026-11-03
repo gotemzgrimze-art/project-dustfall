@@ -4,6 +4,11 @@ Run python3 tools/build_studio_installer.py after changing any Luau source.
 Source remains in modular Script/ModuleScript/LocalScript instances in Studio.
 """
 from pathlib import Path
+import argparse
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--phase", choices=("1", "2"), default="2")
+phase = parser.parse_args().phase
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -45,9 +50,9 @@ lines.extend([
     'for _, name in {"Baseplate", "SpawnLocation"} do',
     ' local object = workspace:FindFirstChild(name); if object then object:Destroy() end',
     'end',
-    'print("Dustfall Phase 1 installed. Press Play; planets generate at runtime.")',
+    f'print("Dustfall Phase {phase} installed. Press Play; planets generate at runtime.")',
 ])
-output = ROOT / "studio" / "InstallPhase1.luau"
+output = ROOT / "studio" / f"InstallPhase{phase}.luau"
 output.parent.mkdir(exist_ok=True)
 output.write_text("\n".join(lines) + "\n")
 print(output)

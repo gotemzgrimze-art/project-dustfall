@@ -2,6 +2,14 @@
 
 A Roblox Luau game.
 
+## Phase 2 cleaning prototype
+
+Use [the Phase 2 installation and test guide](docs/PHASE2.md) and
+`studio/InstallPhase2.luau` for the current complete prototype. It adds starter
+dust, a free handheld vacuum, a storage/Credits HUD and a test selling station
+to the existing Phase 1 movement scene. The older Phase 1 installer remains
+available as a movement-only snapshot. Studio playtesting is required.
+
 ## Phase 1 prototype
 
 Start with [the Studio installation and playtest guide](docs/PHASE1.md).
