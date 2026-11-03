@@ -2,6 +2,12 @@
   "name": "Project Dustfall",
   "tree": {
     "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Dustfall": { "$path": "src/shared" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": { "$path": "src/client" }
+    },
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "$path": "src/server"

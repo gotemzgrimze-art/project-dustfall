@@ -1,6 +1,6 @@
 -- Project Dustfall: permanent night-space environment.
 -- The physical Cartoon Moon is the playable world, so Roblox's decorative
--- sun and moon are deliberately hidden while the Sky still renders stars.
+-- sun and moon have zero angular size while the Sky still renders stars.
 
 local Lighting = game:GetService("Lighting")
 
@@ -19,8 +19,7 @@ local function getOrCreate(className: string, name: string): Instance
 	return instance
 end
 
--- Crisp, readable night lighting. ClockTime is reapplied so the game cannot
--- drift into daytime if a place file previously had time progression enabled.
+-- Crisp, readable night lighting. No day-cycle script is installed.
 Lighting.ClockTime = 0.15
 Lighting.Brightness = 1.35
 Lighting.ExposureCompensation = -0.2
@@ -34,7 +33,9 @@ Lighting.EnvironmentDiffuseScale = 0.32
 Lighting.EnvironmentSpecularScale = 0.48
 
 local sky = getOrCreate("Sky", "DustfallSpaceSky") :: Sky
-sky.CelestialBodiesShown = false
+sky.CelestialBodiesShown = true
+sky.SunAngularSize = 0
+sky.MoonAngularSize = 0
 sky.StarCount = 5000
 
 -- Very thin haze softens distant silhouettes without making space look foggy.

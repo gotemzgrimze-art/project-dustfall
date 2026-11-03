@@ -2,6 +2,14 @@
 
 A Roblox Luau game.
 
+## Phase 1 prototype
+
+Start with [the Studio installation and playtest guide](docs/PHASE1.md).
+Paste `studio/InstallPhase1.luau` into Studio's Command Bar in Edit mode in a
+fresh Baseplate, then press Play. It installs modular scripts and generates two
+spherical test worlds with radial movement, a local-up camera and charged jumps.
+Studio playtest validation is still required before advancing to Phase 2.
+
 ## Cartoon Moon asset
 
 The Roblox-ready model is `assets/Dustfall_CartoonMoon_GameReady.glb`.
