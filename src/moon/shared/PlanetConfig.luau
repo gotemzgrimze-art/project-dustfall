@@ -3,7 +3,7 @@ return {
 	Radius = 600,
 	Center = Vector3.new(0, 0, 0),
 	Seed = 20261104,
-	GenerationVersion = 1,
+	GenerationVersion = 2, -- Region anchors now follow SpawnDirection.
 	SpawnDirection = Vector3.yAxis,
 	SmoothCapAngle = 0.19,
 	Terrain = {

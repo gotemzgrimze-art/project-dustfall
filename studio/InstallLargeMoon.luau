@@ -101,7 +101,7 @@ return {
 	Radius = 600,
 	Center = Vector3.new(0, 0, 0),
 	Seed = 20261104,
-	GenerationVersion = 1,
+	GenerationVersion = 2, -- Region anchors now follow SpawnDirection.
 	SpawnDirection = Vector3.yAxis,
 	SmoothCapAngle = 0.19,
 	Terrain = {
@@ -172,6 +172,15 @@ Regions.Definitions = {
 	{Name="Meteor Highlands",Level=4,Direction=Vector3.new(-0.45,-0.02,-0.9).Unit,Color=Color3.fromRGB(98,105,120),Material=Enum.Material.Slate,AreaBias=0,Roughness=1.25,CraterDensity=1.2,RockDensity=1.3},
 	{Name="The Dark Side",Level=5,Direction=-Vector3.yAxis,Color=Color3.fromRGB(48,55,71),Material=Enum.Material.Basalt,AreaBias=0.17,Roughness=1.05,CraterDensity=1.2,RockDensity=1.1},
 }
+
+-- Anchor geography to the configured starter direction, not global +Y.
+local up = Config.SpawnDirection.Unit
+local right = Surface.forward(Vector3.xAxis,up)
+local back = right:Cross(up)
+for _, region in Regions.Definitions do
+	local direction = region.Direction
+	region.Direction = right*direction.X+up*direction.Y+back*direction.Z
+end
 
 function Regions.sample(direction)
 	local best,second,bestScore,secondScore = 1,1,-math.huge,-math.huge

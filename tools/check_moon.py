@@ -8,9 +8,11 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+import xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--luau-dir", required=True, type=Path)
+parser.add_argument("--place", type=Path, help="Optional Rojo-built rbxlx to audit for duplicate entry scripts")
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 sources = sorted((root / "src/moon").rglob("*.luau"))
@@ -19,6 +21,12 @@ project = json.loads((root / "default.project.json").read_text())
 assert project["tree"]["ReplicatedStorage"]["DustfallMoon"]["$path"] == "src/moon/shared"
 assert project["tree"]["ServerScriptService"]["MoonRuntime"]["$path"] == "src/moon/server"
 assert project["tree"]["StarterPlayer"]["StarterPlayerScripts"]["MoonRuntime"]["$path"] == "src/moon/client"
+if args.place:
+    place = ET.parse(args.place).getroot()
+    entries = sorted((node.attrib["class"], node.findtext('./Properties/string[@name="Name"]'))
+                     for node in place.iter("Item") if node.attrib.get("class") in ("Script", "LocalScript"))
+    assert entries == [("LocalScript", "Moon"), ("Script", "Moon")], entries
+    print("PASS: built place has exactly two active entry scripts: server Moon and client Moon")
 
 prefix = r'''
 local mt = {}
@@ -40,12 +48,51 @@ function mt:Dot(b) return self.X*b.X+self.Y*b.Y+self.Z*b.Z end
 function mt:Cross(b) return vec(self.Y*b.Z-self.Z*b.Y,self.Z*b.X-self.X*b.Z,self.X*b.Y-self.Y*b.X) end
 function mt:Lerp(b,t) return self+(b-self)*t end
 local Vector3 = {new=vec,xAxis=vec(1,0,0),yAxis=vec(0,1,0),zAxis=vec(0,0,1),zero=vec(0,0,0),one=vec(1,1,1)}
-local Color3 = {fromRGB=function(r,g,b) return {r,g,b} end}
+local function color(r,g,b)
+ return {r,g,b,Lerp=function(self,target,t) return color(self[1]+(target[1]-self[1])*t,self[2]+(target[2]-self[2])*t,self[3]+(target[3]-self[3])*t) end}
+end
+local Color3 = {fromRGB=color}
 local Enum = {Material=setmetatable({}, {__index=function(_,k) return k end})}
+Enum.RaycastFilterType={Include="Include",Exclude="Exclude"}
+Enum.CameraType={Scriptable="Scriptable"}
+Enum.PartType={Ball="Ball"}
+local RaycastParams={new=function() return {} end}
+local workspace={Terrain={}}
+local input={GamepadEnabled=false}
+local cf={}
+cf.__index=function(self,k)
+ if k=="Position" then return self.p end
+ if k=="LookVector" then return -self.b end
+ if k=="UpVector" then return self.u end
+ return cf[k]
+end
+local function frame(p,r,u,b) return setmetatable({p=p,r=r,u=u,b=b},cf) end
+function cf:VectorToWorldSpace(v) return self.r*v.X+self.u*v.Y+self.b*v.Z end
+function cf:Inverse()
+ local inverse=frame(Vector3.zero,vec(self.r.X,self.u.X,self.b.X),vec(self.r.Y,self.u.Y,self.b.Y),vec(self.r.Z,self.u.Z,self.b.Z))
+ inverse.p=-inverse:VectorToWorldSpace(self.p)
+ return inverse
+end
+cf.__mul=function(a,b)
+ return frame(a.p+a:VectorToWorldSpace(b.p),a:VectorToWorldSpace(b.r),a:VectorToWorldSpace(b.u),a:VectorToWorldSpace(b.b))
+end
+local CFrame={}
+function CFrame.new(p) return frame(p or Vector3.zero,Vector3.xAxis,Vector3.yAxis,Vector3.zAxis) end
+function CFrame.lookAt(p,target,up)
+ local b=-(target-p).Unit
+ local r=up:Cross(b).Unit
+ return frame(p,r,b:Cross(r),b)
+end
+function CFrame.fromAxisAngle(axis,angle)
+ local function rotate(v) return v*math.cos(angle)+axis:Cross(v)*math.sin(angle)+axis*axis:Dot(v)*(1-math.cos(angle)) end
+ return frame(Vector3.zero,rotate(Vector3.xAxis),rotate(Vector3.yAxis),rotate(Vector3.zAxis))
+end
+CFrame.identity=CFrame.new()
+function CFrame.Angles(x,y,z) return CFrame.fromAxisAngle(Vector3.xAxis,x)*CFrame.fromAxisAngle(Vector3.yAxis,y)*CFrame.fromAxisAngle(Vector3.zAxis,z) end
 local modules = {}
 local function require(module) return modules[module] end
 local script = {Parent=setmetatable({}, {__index=function(_,k) return k end})}
-local game = {GetService=function() return {DustfallMoon=script.Parent} end}
+local game = {GetService=function(_,name) return if name=="UserInputService" then input else {DustfallMoon=script.Parent} end}
 '''
 order = ["PlanetConfig", "PlanetSurfaceUtilities", "PlanetRegionGenerator", "CraterGenerator", "PlanetHeight"]
 bundles = [prefix]
@@ -153,11 +200,86 @@ assert((Surface.up(Config.Center+vec(0,-620,0))+Vector3.yAxis).Magnitude<1e-6)
 Config.Center=center
 assert(Surface.forward(Vector3.yAxis,Vector3.yAxis).Magnitude>.99)
 print("PASS: finite geometry, five regions, recessed craters, spawn cap, slope margin, center offset, pole-safe frames, six-axis radial jump return")
+
+-- Arbitrary directions and translated planet center, using the actual force code.
+Config.Center=vec(140,-270,830)
+for i=1,500 do
+ local axis=vec(math.sin(i*.79),math.cos(i*.37),math.sin(i*1.17)).Unit
+ local body={Position=Config.Center+axis*(Config.Radius+3+i%100),AssemblyMass=10+i%35,AssemblyLinearVelocity=Vector3.zero}
+ local force={}
+ modules.Gravity.step(body,force)
+ assert(force.Force:Dot(axis)<0)
+ assert((force.Force.Unit+axis).Magnitude<1e-6)
+ assert(math.abs(force.Force.Magnitude/body.AssemblyMass-Config.Movement.Gravity)<1e-6)
+ assert(math.abs(Surface.tangent(vec(1,2,3),axis):Dot(axis))<1e-6)
+end
+Config.Center=center
+print("PASS: 500 arbitrary gravity vectors, translated center, tangent orthogonality")
 ''')
+# Reload the real generator modules to check deterministic reconstruction.
+bundles.append('local savedCraters=modules.CraterGenerator.List; local savedHeights={}\nfor i=1,100 do savedHeights[i]=modules.PlanetHeight.sample(directions[i]) end\n')
+for name in ("CraterGenerator", "PlanetHeight"):
+    source = (root / f"src/moon/shared/{name}.luau").read_text()
+    bundles.append(f'modules["{name}"]=(function()\n{source}\nend)()\n')
+bundles.append(r'''
+for i,c in modules.CraterGenerator.List do
+ assert((c.Direction-savedCraters[i].Direction).Magnitude==0 and c.Depth==savedCraters[i].Depth)
+end
+for i=1,100 do assert(modules.PlanetHeight.sample(directions[i])==savedHeights[i]) end
+print("PASS: deterministic crater reconstruction and repeated height samples")
+
+function workspace:Raycast(origin,delta)
+ local direction=-delta.Unit
+ local position=modules.PlanetConfig.Center+direction*modules.PlanetHeight.sample(direction)
+ return {Position=position,Normal=direction,Instance=self.Terrain}
+end
+''')
+source = (root / "src/moon/server/PlanetSpawnService.luau").read_text()
+bundles.append(f'local Spawn=(function()\n{source}\nend)()\n')
+bundles.append(r'''
+local Config=modules.PlanetConfig
+Config.Center=vec(140,-270,830)
+for _,direction in {Vector3.yAxis,-Vector3.yAxis,Vector3.xAxis,-Vector3.xAxis,Vector3.zAxis,-Vector3.zAxis,vec(1,2,3).Unit,vec(-3,-2,1).Unit} do
+ local root={CFrame=CFrame.new(vec(5,6,7)),AssemblyLinearVelocity=vec(3,4,5),AssemblyAngularVelocity=vec(1,2,3)}
+ local pivotOffset=CFrame.new(vec(1,2,3))
+ local character={FindFirstChild=function() return root end,GetPivot=function() return root.CFrame*pivotOffset end}
+ function character:PivotTo(target) root.CFrame=target*pivotOffset:Inverse() end
+ local up=Spawn.place(character,3,direction)
+ local expected=Config.Center+direction*(modules.PlanetHeight.sample(direction)+5)
+ assert((root.CFrame.Position-expected).Magnitude<1e-6)
+ assert(root.CFrame.UpVector:Dot(direction)>.99999 and up:Dot(direction)>.99999)
+ assert(root.AssemblyLinearVelocity.Magnitude==0 and root.AssemblyAngularVelocity.Magnitude==0)
+end
+Config.Center=center
+print("PASS: actual spawn placement at eight directions with analytic surface hits and nonzero model pivot offset")
+function workspace:Raycast() return nil end
+workspace.CurrentCamera={}
+''')
+source = (root / "src/moon/client/PlanetCameraController.luau").read_text()
+bundles.append(f'local Camera=(function()\n{source}\nend)()\n')
+bundles.append(r'''
+local root={Parent={}}
+for i=0,1200 do
+ local angle=i*2*math.pi/1200
+ local up=vec(math.sin(angle),math.cos(angle),0)
+ root.Position=center+up*603
+ root.CFrame=Surface.frame(root.Position,up)
+ Camera.step(root,1/60)
+ local camera=workspace.CurrentCamera.CFrame
+ assert(camera.Position.Magnitude==camera.Position.Magnitude)
+ assert(camera.UpVector:Dot(up)>.85,"Camera flipped during polar traverse")
+ assert(math.abs(camera.UpVector:Dot(camera.LookVector))<1e-6)
+end
+print("PASS: actual camera transform code over a complete polar loop; no obstruction/native rendering simulated")
+Config.SpawnDirection=vec(1,2,3).Unit
+''')
+source = (root / "src/moon/shared/PlanetRegionGenerator.luau").read_text()
+bundles.append(f'local rotatedRegions=(function()\n{source}\nend)()\n')
+bundles.append('assert(rotatedRegions.sample(Config.SpawnDirection)==1 and rotatedRegions.sample(-Config.SpawnDirection)==5)\nConfig.SpawnDirection=Vector3.yAxis\nprint("PASS: rotated starter and opposite Dark Side anchors")\n')
 # Run the actual voxel writer at a reduced test radius with fake engine IO.
 # This exercises array shape, grid alignment, bounded writes and cache behavior,
 # without representing the fake IO as a Roblox terrain/collision test.
-bundles.append('modules.PlanetConfig.Radius=120; modules.PlanetConfig.Center=vec(100,-80,300); modules.PlanetConfig.Terrain.Rocks=0\n')
+bundles.append('modules.PlanetConfig.Radius=120; modules.PlanetConfig.Center=vec(100,-80,300); modules.PlanetConfig.Terrain.Rocks=12\n')
 for name in ("CraterGenerator", "PlanetHeight"):
     source = (root / f"src/moon/shared/{name}.luau").read_text()
     bundles.append(f'modules["{name}"]=(function()\n{source}\nend)()\n')
@@ -201,12 +323,20 @@ function terrain:WriteVoxels(region,resolution,materials,occupancy)
 end
 local workspace={Terrain=terrain}
 function workspace:FindFirstChild(name) return self.current end
-local Instance={new=function() return node() end}
-local Random={new=function() return {} end}
-local CFrame={new=function(position) return position end}
+local created={}
+local Instance={new=function(class) local n=node(); n.class=class; table.insert(created,n); return n end}
+local Random={new=function(seed)
+ return {NextNumber=function(_,a,b)
+  seed=seed*16807%2147483647
+  return (a or 0)+((b or 1)-(a or 0))*seed/2147483647
+ end}
+end}
 local Region3={new=function(minimum,maximum) return {min=minimum,max=maximum} end}
 local task={wait=function() end}
 function script:FindFirstChild() return nil end
+modules.PlanetSurfaceUtilities.raycast=function(direction)
+ return {Position=modules.PlanetConfig.Center+direction*modules.PlanetHeight.sample(direction),Normal=direction}
+end
 -- ConfigureMaterials closes over the real-style workspace supplied above.
 modules.PlanetRegionGenerator.configureMaterials=function()
  for _,region in modules.PlanetRegionGenerator.Definitions do terrain:SetMaterialColor(region.Material,region.Color) end
@@ -221,6 +351,15 @@ assert(writes>0 and partials>0 and clears==1)
 workspace.current=world
 local previous=writes
 assert(Generator.build()==world and writes==previous)
+local rockCount=0
+for _,object in created do
+ if object.class=="Part" then
+  rockCount+=1
+  assert(object.Anchored and not object.CanCollide and not object.CanTouch and not object.CanQuery)
+ end
+end
+assert(rockCount>0)
+print(string.format("PASS: actual decoration construction with test-double properties, %d anchored noncolliding rocks",rockCount))
 print(string.format("PASS: actual voxel generator IO test, %d reduced-radius chunks, %d fractional cells, aligned arrays, cache reuse",writes,partials))
 ''')
 with tempfile.TemporaryDirectory(prefix="dustfall-moon-check-") as directory:

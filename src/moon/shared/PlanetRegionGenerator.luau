@@ -10,6 +10,15 @@ Regions.Definitions = {
 	{Name="The Dark Side",Level=5,Direction=-Vector3.yAxis,Color=Color3.fromRGB(48,55,71),Material=Enum.Material.Basalt,AreaBias=0.17,Roughness=1.05,CraterDensity=1.2,RockDensity=1.1},
 }
 
+-- Anchor geography to the configured starter direction, not global +Y.
+local up = Config.SpawnDirection.Unit
+local right = Surface.forward(Vector3.xAxis,up)
+local back = right:Cross(up)
+for _, region in Regions.Definitions do
+	local direction = region.Direction
+	region.Direction = right*direction.X+up*direction.Y+back*direction.Z
+end
+
 function Regions.sample(direction)
 	local best,second,bestScore,secondScore = 1,1,-math.huge,-math.huge
 	for index, region in Regions.Definitions do
