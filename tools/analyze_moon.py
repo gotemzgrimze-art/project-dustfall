@@ -19,6 +19,8 @@ if args.include_dust:
 result = subprocess.run([str(args.luau_dir / "luau-analyze"), *map(str, sources)], capture_output=True, text=True)
 known = {"game", "workspace", "script", "Vector3", "Color3", "CFrame", "Enum", "Instance", "RaycastParams", "Region3", "Random", "PhysicalProperties", "UDim", "UDim2", "task", "warn"}
 known.update({"Content", "ColorSequence", "NumberSequence", "NumberRange"})
+known.update({"ColorSequenceKeypoint", "NumberSequenceKeypoint", "Vector2", "UserSettings"})
+known.add("TweenInfo")
 missing = Counter()
 unexpected = []
 for line in (result.stdout + result.stderr).splitlines():

@@ -1,0 +1,228 @@
+local Players=game:GetService("Players")
+local Theme=require(script.Parent.LiquidGlassTheme)
+local Glass=require(script.Parent.GlassComponents)
+local Layout=require(script.Parent.HUDLayout)
+local Model=require(script.Parent.HUDModel)
+local HUD={}
+HUD.__index=HUD
+local singleton
+
+local function rectangle(object,rect)
+	object.Position=UDim2.fromOffset(rect[1],rect[2])
+	object.Size=UDim2.fromOffset(rect[3],rect[4])
+end
+
+function HUD:refresh()
+	local player=Players.LocalPlayer
+	local character=player.Character
+	local tool=character and character:FindFirstChildOfClass("Tool")
+	local values=Model.values({Credits=player:GetAttribute("Credits"),Dust=player:GetAttribute("Dust"),
+		DustCapacity=player:GetAttribute("DustCapacity"),ZoneCleaningPercent=player:GetAttribute("ZoneCleaningPercent")},tool and tool.Name,self.moonProgress)
+	self.values=values
+	self.creditValue.Text=values.credits
+	self.toolValue.Text=values.tool
+	self.storageValue.Text="DUST STORAGE   "..values.storage
+	self.storageBar(values.storageRatio,values.full)
+	self.progressTitle.Text=if self.loading~=nil then "PREPARING MOON" else values.progressTitle
+	self.progressValue.Text=if self.loading~=nil then string.format("%d%%",self.loading) else values.progressText
+	self.zoneBar(if self.loading~=nil then self.loading/100 else values.progress,false)
+	self.status.Text=self.diagnostic or self.worldStatus or "WASD · Space to jump · Right-drag to look"
+	if self.selected=="Tools" and self.menuText then self.menuText.Text="Equipped: "..values.tool.."\n\nEquipment purchases are not available in this build." end
+end
+
+function HUD:SetLoading(percent)
+	self.loading=percent
+	self.zoneName.Text="Preparing lunar surface…"
+	self.worldStatus="Generating terrain • please wait"
+	self:refresh()
+end
+
+function HUD:SetLocation(region,grounded)
+	self.loading=nil
+	self.locationTitle.Text="MOON   ·   LEVEL "..tostring(region.Level)
+	self.zoneName.Text=region.Name
+	self.worldStatus=if grounded then "Grounded · Space to jump" else "Airborne · Radial gravity active"
+	self:refresh()
+end
+
+function HUD:SetDustDiagnostics(faces,mesh,collected,progress)
+	self.diagnostic=string.format("Dust %d/6 · %s · Collected %d",faces,if mesh then "Mesh" else "Fallback",collected)
+	self.moonProgress=progress
+	self:refresh()
+end
+
+function HUD:close()
+	self.transition+=1
+	local token=self.transition
+	self.selected=nil
+	for _,select in self.selectors do select(false) end
+	Glass.animate(self.menuScale,{Scale=0.985},Theme.Animation.Menu)
+	task.delay(Theme.duration(Theme.Animation.Menu),function() if self.transition==token then self.menu.Visible=false end end)
+end
+
+function HUD:open(name)
+	if self.selected==name and self.menu.Visible then self:close(); return end
+	self.transition+=1
+	self.selected=name
+	for key,select in self.selectors do select(key==name) end
+	self.menu.Visible=true
+	self.menuScale.Scale=if Theme.preferences().reducedMotion then 1 else 0.985
+	Glass.animate(self.menuScale,{Scale=1},Theme.Animation.Menu)
+	self.menuTitle.Text=({Tools="Equipment",Base="Base construction",Robots="Robot management",Planets="Planets",Settings="Settings"})[name]
+	for _,child in self.body:GetChildren() do child:Destroy() end
+	local list=Instance.new("UIListLayout")
+	list.Padding=UDim.new(0,10)
+	list.SortOrder=Enum.SortOrder.LayoutOrder
+	list.Parent=self.body
+	local function paragraph(text)
+		local label=Glass.text(self.body,"Description",text,UDim2.new(1,-10,0,0),UDim2.new(),15,Theme.Colors.Secondary)
+		label.TextWrapped=true
+		label.TextTruncate=Enum.TextTruncate.None
+		label.AutomaticSize=Enum.AutomaticSize.Y
+		label.LayoutOrder=#self.body:GetChildren()
+		return label
+	end
+	if name=="Tools" then
+		self.menuText=paragraph("Equipped: "..self.values.tool.."\n\nEquipment purchases are not available in this build.")
+	elseif name=="Base" then paragraph("Base construction is not available in this build. No purchases or building actions are enabled.")
+	elseif name=="Robots" then paragraph("Robot management is not available in this build. Robot purchases and upgrades are not connected.")
+	elseif name=="Planets" then
+		local config=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetConfig)
+		paragraph(string.format("Current world: Moon\nRadius: %g studs\n\nAdditional planetary operations are not available in this build.",config.Radius))
+	else
+		paragraph("Interface preferences are local to this session. Roblox accessibility preferences remain respected.")
+		for _,item in {{"Opaque","Reduce transparency"},{"ReducedMotion","Reduce motion"},{"SimpleEffects","Simplify effects"}} do
+			local button=Glass.button(self.body,item[1],"",UDim2.new(1,-12,0,48),UDim2.new())
+			button.LayoutOrder=#self.body:GetChildren()
+			local function update() button.Text=item[2]..": "..(if Theme.Overrides[item[1]] then "On" else "Auto") end
+			update()
+			button.Activated:Connect(function() Theme.setOverride(item[1],not Theme.Overrides[item[1]]); update() end)
+		end
+		paragraph((self.diagnostic or "Dust renderer initializing").."\n"..(self.worldStatus or "Preparing Moon").."\nHold F in Studio to debug-clean dust.")
+		if self.checkpointRemote then
+			paragraph("Studio surface checkpoints")
+			local row=Instance.new("Frame")
+			row.Size=UDim2.new(1,-12,0,110)
+			row.BackgroundTransparency=1
+			row.LayoutOrder=#self.body:GetChildren()
+			row.Parent=self.body
+			for index,title in {"Start","+X","−X","+Z","−Z","Bottom"} do
+				local button=Glass.button(row,"Checkpoint"..index,title,UDim2.new(1/3,-8,0,48),UDim2.new((index-1)%3/3,0,0,math.floor((index-1)/3)*58))
+				button.Activated:Connect(function() self.checkpointRemote:FireServer("Checkpoint",index) end)
+			end
+		end
+	end
+	self.body.CanvasPosition=Vector2.zero
+end
+
+function HUD:checkpoints(remote) self.checkpointRemote=remote end
+
+function HUD:resize()
+	if self.root.AbsoluteSize.X<280 or self.root.AbsoluteSize.Y<240 then return end
+	local layout=Layout.calculate(self.root.AbsoluteSize.X,self.root.AbsoluteSize.Y)
+	self.layout=layout
+	rectangle(self.location,layout.location)
+	rectangle(self.credits,layout.credits)
+	rectangle(self.progress,layout.progress)
+	rectangle(self.storage,layout.storage)
+	rectangle(self.navToggle,layout.nav)
+	self.navToggle.Visible=layout.collapsed
+	rectangle(self.nav,if layout.collapsed then layout.navPopup else layout.nav)
+	self.nav.Visible=not layout.collapsed or self.navExpanded
+	rectangle(self.menu,layout.menu)
+end
+
+function HUD.get()
+	if singleton and singleton.gui.Parent then return singleton end
+	local player=Players.LocalPlayer
+	local playerGui=player:WaitForChild("PlayerGui")
+	for _,name in {"MoonExplorationHUD","DustDebugHUD","DustfallMovementHUD","DustfallCleaningHUD"} do
+		local old=playerGui:FindFirstChild(name)
+		if old then old:Destroy() end
+	end
+	local self=setmetatable({selectors={},connections={},transition=0,navExpanded=false},HUD)
+	singleton=self
+	local gui=Instance.new("ScreenGui")
+	gui.Name,gui.ResetOnSpawn="MoonExplorationHUD",false
+	gui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets
+	gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+	gui.Parent=playerGui
+	self.gui=gui
+	local root=Instance.new("Frame")
+	root.Name="SafeArea"
+	root.BackgroundTransparency=1
+	root.Size=UDim2.fromScale(1,1)
+	root.Parent=gui
+	self.root=root
+	local size,position=UDim2.fromOffset(240,74),UDim2.fromOffset(20,20)
+	self.location=Glass.panel(root,"Location",size,position)
+	self.locationTitle=Glass.text(self.location,"PlanetLevel","MOON   ·   LEVEL —",UDim2.new(1,-32,0,20),UDim2.fromOffset(16,10),12,Theme.Colors.Secondary)
+	self.zoneName=Glass.text(self.location,"Zone","Preparing Moon…",UDim2.new(1,-32,0,30),UDim2.fromOffset(16,33),17)
+	self.credits=Glass.panel(root,"Credits",size,position)
+	Glass.text(self.credits,"Title","CREDITS",UDim2.new(1,-32,0,18),UDim2.fromOffset(16,10),12,Theme.Colors.Secondary)
+	self.creditValue=Glass.text(self.credits,"Balance","—",UDim2.new(1,-32,0,30),UDim2.fromOffset(16,32),23,Theme.Colors.Credits)
+	self.progress=Glass.panel(root,"ZoneProgress",size,position)
+	self.progressTitle=Glass.text(self.progress,"Title","ZONE CLEANING",UDim2.new(0.7,-16,0,18),UDim2.fromOffset(14,10),11,Theme.Colors.Secondary)
+	self.progressValue=Glass.text(self.progress,"Percent","—",UDim2.new(0.3,-14,0,18),UDim2.new(0.7,0,0,10),12)
+	self.progressValue.TextXAlignment=Enum.TextXAlignment.Right
+	self.zoneBar=Glass.progress(self.progress,"ProgressBar",UDim2.fromOffset(14,34),UDim2.new(1,-28,0,7))
+	self.status=Glass.text(self.progress,"Status","Preparing Moon",UDim2.new(1,-28,0,18),UDim2.fromOffset(14,48),11,Theme.Colors.Secondary)
+	self.storage=Glass.panel(root,"VacuumStorage",size,position)
+	self.toolValue=Glass.text(self.storage,"EquippedVacuum","No vacuum equipped",UDim2.new(1,-32,0,22),UDim2.fromOffset(16,10),14)
+	self.storageValue=Glass.text(self.storage,"Storage","DUST STORAGE   — / —",UDim2.new(1,-32,0,18),UDim2.fromOffset(16,36),12,Theme.Colors.Secondary)
+	self.storageBar=Glass.progress(self.storage,"StorageBar",UDim2.fromOffset(16,64),UDim2.new(1,-32,0,7))
+	self.nav=Glass.panel(root,"Navigation",UDim2.fromOffset(124,282),position)
+	local scroll=Instance.new("ScrollingFrame")
+	scroll.BackgroundTransparency=1
+	scroll.Size=UDim2.new(1,-12,1,-12)
+	scroll.Position=UDim2.fromOffset(6,6)
+	scroll.CanvasSize=UDim2.fromOffset(0,270)
+	scroll.ScrollBarThickness=2
+	scroll.BorderSizePixel=0
+	scroll.Parent=self.nav
+	for index,name in {"Tools","Base","Robots","Planets","Settings"} do
+		local button,select=Glass.button(scroll,name,name,UDim2.new(1,-4,0,46),UDim2.fromOffset(0,(index-1)*54))
+		self.selectors[name]=select
+		button.Activated:Connect(function() self:open(name); self.navExpanded=false; self:resize() end)
+	end
+	self.navToggle=Glass.button(root,"OpenNavigation","Menu",UDim2.fromOffset(124,46),position)
+	self.navToggle.Activated:Connect(function() self.navExpanded=not self.navExpanded; self:resize() end)
+	self.menu=Glass.panel(root,"Menu",UDim2.fromOffset(540,430),position)
+	self.menu.ZIndex=20
+	self.menu.Visible=false
+	self.menuScale=Instance.new("UIScale")
+	self.menuScale.Parent=self.menu
+	self.menuTitle=Glass.text(self.menu,"Title","Equipment",UDim2.new(1,-100,0,32),UDim2.fromOffset(20,16),22)
+	local close=Glass.button(self.menu,"Close","×",UDim2.fromOffset(44,44),UDim2.new(1,-58,0,14))
+	close.Activated:Connect(function() self:close() end)
+	self.body=Instance.new("ScrollingFrame")
+	self.body.Name="MenuBody"
+	self.body.Size,self.body.Position=UDim2.new(1,-40,1,-86),UDim2.fromOffset(20,72)
+	self.body.BackgroundTransparency=1
+	self.body.BorderSizePixel=0
+	self.body.ScrollBarThickness=3
+	self.body.CanvasSize=UDim2.new()
+	self.body.AutomaticCanvasSize=Enum.AutomaticSize.Y
+	self.body.Parent=self.menu
+	for _,name in {"Credits","Dust","DustCapacity","ZoneCleaningPercent"} do
+		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
+	end
+	local characterConnections={}
+	local function characterAdded(character)
+		for _,connection in characterConnections do connection:Disconnect() end
+		characterConnections={character.ChildAdded:Connect(function() self:refresh() end),character.ChildRemoved:Connect(function() self:refresh() end)}
+		self:refresh()
+	end
+	table.insert(self.connections,player.CharacterAdded:Connect(characterAdded))
+	if player.Character then characterAdded(player.Character) end
+	table.insert(self.connections,root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() self:resize() end))
+	gui.Destroying:Once(function()
+		for _,connection in self.connections do connection:Disconnect() end
+		for _,connection in characterConnections do connection:Disconnect() end
+	end)
+	self:resize()
+	self:refresh()
+	return self
+end
+
+return HUD

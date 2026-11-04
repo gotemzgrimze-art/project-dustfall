@@ -53,17 +53,8 @@ renderer=Renderer.new(State.fromSnapshot(data))
 for _,event in pending do changes(event[1],event[2]) end
 pending={}
 
-local gui=Instance.new("ScreenGui")
-gui.Name,gui.ResetOnSpawn="DustDebugHUD",false
-gui.Parent=player:WaitForChild("PlayerGui")
-local label=Instance.new("TextLabel")
-label.Size,label.Position=UDim2.fromOffset(390,36),UDim2.new(0,16,1,-80)
-label.BackgroundColor3=Color3.fromRGB(11,16,32)
-label.BackgroundTransparency=0.2
-label.TextColor3=Color3.fromRGB(232,237,240)
-label.TextSize=14
-label.Text="Building full-Moon dust…"
-label.Parent=gui
+local hud=require(player.PlayerScripts:WaitForChild("MoonRuntime"):WaitForChild("LiquidGlassHUD")).get()
+local gui=hud.gui
 
 local held=false
 if Config.DebugEnabled and RunService:IsStudio() then
@@ -73,6 +64,7 @@ if Config.DebugEnabled and RunService:IsStudio() then
 		return Enum.ContextActionResult.Sink
 	end,true,Enum.KeyCode.F)
 	Actions:SetTitle("DustDebugClean","Clean dust")
+	Actions:SetPosition("DustDebugClean",UDim2.new(1,-70,1,-160))
 end
 game:GetService("UserInputService").WindowFocusReleased:Connect(function() held=false; intent:FireServer(false) end)
 task.spawn(function()
@@ -119,6 +111,7 @@ while gui.Parent do
 	end
 	local complete=0
 	for _ in built do complete+=1 end
-	label.Text=string.format("Dust %d/6 faces • %s • F: debug clean (%d)",complete,if renderer.mesh then "mesh" else "coarse fallback",player:GetAttribute("DebugDustCollected") or 0)
+	hud:SetDustDiagnostics(complete,renderer.mesh,player:GetAttribute("DebugDustCollected") or 0,
+		renderer.state.version/(6*Config.CellsPerFace^2))
 	task.wait(if worked then 0.05 else Config.RefreshSeconds)
 end

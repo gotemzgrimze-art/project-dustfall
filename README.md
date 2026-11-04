@@ -2,6 +2,10 @@
 
 A Roblox Luau game.
 
+The active HUD uses [Liquid Glass styling](docs/LIQUID_GLASS_UI.md), with shared
+components, responsive menus and accessibility policies. Missing economy/storage
+data is shown as unavailable; the redesign does not activate new game mechanics.
+
 ## Active build: one large Moon
 
 The active build now also includes [full-Moon removable dust](docs/FULL_MOON_DUST.md).

@@ -1,0 +1,102 @@
+"""Exercise actual HUD layout, data projection and accessibility policy modules.
+
+These headless checks do not measure Roblox text layout, visuals or interaction.
+"""
+import argparse
+import ast
+from pathlib import Path
+import subprocess
+import tempfile
+
+parser=argparse.ArgumentParser()
+parser.add_argument("--luau-dir",type=Path,required=True)
+args=parser.parse_args()
+root=Path(__file__).resolve().parents[1]
+files=[root/f"src/moon/client/{name}.luau" for name in ("LiquidGlassTheme","GlassComponents","HUDModel","HUDLayout","LiquidGlassHUD")]
+subprocess.run([str(args.luau_dir/"luau-compile"),"--null",*map(str,files)],check=True)
+tree=ast.parse((root/"tools/check_moon.py").read_text())
+prefix=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="prefix" for t in n.targets))
+parts=[prefix]
+for name in ("HUDModel","HUDLayout"):
+    source=(root/f"src/moon/client/{name}.luau").read_text()
+    parts.append(f'local {name}=(function()\n{source}\nend)()')
+parts.append(r'''
+local function overlaps(a,b)
+ return a[1]<b[1]+b[3] and a[1]+a[3]>b[1] and a[2]<b[2]+b[4] and a[2]+a[4]>b[2]
+end
+for _,viewport in {{320,480},{360,640},{390,760},{600,800},{760,520},{844,320},{1024,768},{1280,720},{1920,1080},{2560,1440}} do
+ local w,h=viewport[1],viewport[2]
+ local layout=HUDLayout.calculate(w,h)
+ for _,name in {"location","credits","progress","nav","storage","menu","navPopup"} do
+  local r=layout[name]
+  assert(r[1]>=0 and r[2]>=0 and r[3]>0 and r[4]>0 and r[1]+r[3]<=w and r[2]+r[4]<=h,"out of bounds: "..name.." at "..w.."x"..h)
+ end
+ local names={"location","credits","progress","nav","storage"}
+ for i=1,#names do for j=i+1,#names do assert(not overlaps(layout[names[i]],layout[names[j]]),"overlapping HUD: "..names[i].."/"..names[j]) end end
+ if layout.collapsed then assert(not overlaps(layout.navPopup,layout.storage)) end
+end
+local absent=HUDModel.values({},nil,nil)
+assert(absent.credits=="—" and absent.storage=="— / —" and absent.progress==nil)
+assert(absent.tool=="No vacuum equipped")
+local full=HUDModel.values({Credits=124,Dust=30,DustCapacity=30,ZoneCleaningPercent=42},"Lunar Vacuum",.2)
+assert(full.credits=="124" and full.storage=="30 / 30" and full.full and full.storageRatio==1)
+assert(full.progress==.42 and full.progressTitle=="ZONE CLEANING" and full.tool=="Lunar Vacuum")
+local empty=HUDModel.values({Credits=0,Dust=0,DustCapacity=30},nil,.005)
+assert(empty.credits=="0" and empty.storageRatio==0 and not empty.full and empty.progressTitle=="MOON CLEANING")
+local invalid=HUDModel.values({Credits=0/0,Dust=-1,DustCapacity=0,ZoneCleaningPercent=math.huge},nil,math.huge)
+assert(invalid.credits=="—" and invalid.storageRatio==nil and invalid.progress==nil)
+print("PASS: HUD rectangles at 10 desktop/mobile resolutions, no base-panel overlap, truthful missing/zero/full/invalid data, zone-vs-Moon labels")
+
+local function signal()
+ local listeners={}
+ return {
+  Connect=function(_,callback)
+   local record={callback=callback,active=true}; table.insert(listeners,record)
+   return {Disconnect=function() record.active=false end}
+  end,
+  Fire=function() for _,record in listeners do if record.active then record.callback() end end end,
+ }
+end
+local preferenceSignal=signal()
+local motionSignal=signal()
+local guiService={PreferredTransparency=.5,ReducedMotionEnabled=false,GetPropertyChangedSignal=function(_,name) return if name=="PreferredTransparency" then preferenceSignal else motionSignal end}
+local inputService={TouchEnabled=false,KeyboardEnabled=true}
+local quality={SavedQualityLevel={Value=8},GetPropertyChangedSignal=function() return signal() end}
+local function UserSettings() return {GetService=function() return quality end} end
+local Instance={new=function(class)
+ assert(class=="BindableEvent")
+ local event=signal()
+ return {Event=event,Fire=function() event:Fire() end}
+end}
+game.GetService=function(_,name) return if name=="GuiService" then guiService else inputService end
+''')
+source=(root/"src/moon/client/LiquidGlassTheme.luau").read_text()
+parts.append(f'local Theme=(function()\n{source}\nend)()')
+parts.append(r'''
+assert(Theme.preferences().transparency==.5 and Theme.duration(.2)==.2)
+local changed=0
+Theme.Changed:Connect(function() changed+=1 end)
+Theme.setOverride("Opaque",true)
+assert(Theme.preferences().transparency==0 and changed==1)
+Theme.setOverride("Opaque",false)
+guiService.PreferredTransparency=0
+preferenceSignal:Fire()
+assert(Theme.preferences().transparency==0 and changed==3)
+guiService.ReducedMotionEnabled=true
+assert(Theme.duration(.2)==0)
+guiService.ReducedMotionEnabled=false
+Theme.setOverride("ReducedMotion",true)
+assert(Theme.duration(.2)==0)
+Theme.setOverride("ReducedMotion",false)
+quality.SavedQualityLevel.Value=2
+assert(Theme.preferences().simple and Theme.duration(.2)==0)
+quality.SavedQualityLevel.Value=0
+inputService.TouchEnabled,inputService.KeyboardEnabled=true,false
+assert(Theme.preferences().simple)
+print("PASS: actual theme policy honors transparency, reduced motion, preference changes, low-quality and touch simplification")
+''')
+with tempfile.TemporaryDirectory(prefix="dustfall-ui-check-") as directory:
+    harness=Path(directory)/"check.luau"
+    harness.write_text("\n".join(parts))
+    subprocess.run([str(args.luau_dir/"luau"),str(harness)],check=True)
+print("NOT TESTED: native rendering/readability, input interactions, animation appearance, CoreGui overlap and respawn behavior in Studio")
