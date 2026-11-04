@@ -4,7 +4,13 @@ A Roblox Luau game.
 
 ## Active build: one large Moon
 
-The active Rojo project now loads only `src/moon`: a 600-stud-radius Moon with
+The active build now also includes [full-Moon removable dust](docs/FULL_MOON_DUST.md).
+It adds sparse authoritative cleaning data, adaptive client visuals and a Studio
+hold-F debug cleaner. No vacuum/shop/economy systems are enabled. Preferred mesh
+rendering needs Mesh/Image APIs; a labelled coarse wedge fallback is provided.
+Native visual quality, seams and performance still require Studio acceptance.
+
+The active Rojo project loads `src/moon` and `src/dust`: a 600-stud-radius Moon with
 recessed terrain craters, five regions, radial gravity, normal jumping, a planetary
 camera and brighter lighting. Follow [the current setup and Studio checklist](docs/LARGE_MOON.md).
 

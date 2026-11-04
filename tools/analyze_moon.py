@@ -10,11 +10,15 @@ import subprocess
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--luau-dir", type=Path, required=True)
+parser.add_argument("--include-dust", action="store_true")
 args = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
 sources = sorted((root / "src/moon").rglob("*.luau"))
+if args.include_dust:
+    sources += sorted((root / "src/dust").rglob("*.luau"))
 result = subprocess.run([str(args.luau_dir / "luau-analyze"), *map(str, sources)], capture_output=True, text=True)
 known = {"game", "workspace", "script", "Vector3", "Color3", "CFrame", "Enum", "Instance", "RaycastParams", "Region3", "Random", "PhysicalProperties", "UDim", "UDim2", "task", "warn"}
+known.update({"Content", "ColorSequence", "NumberSequence", "NumberRange"})
 missing = Counter()
 unexpected = []
 for line in (result.stdout + result.stderr).splitlines():

@@ -940,4 +940,636 @@ end
 
 return Movement
 ]=])
-print("Large Moon source installed. Use BakeMoon in Edit mode, or Play to generate.")
+local dustshared=folder(game:GetService("ReplicatedStorage"),"DustfallDust")
+local dustserver=folder(game:GetService("ServerScriptService"),"DustRuntime")
+local dustclient=folder(game:GetService("StarterPlayer").StarterPlayerScripts,"DustRuntime")
+install(dustshared,"ModuleScript","DustConfig",[=[return {
+	CellsPerFace = 512,
+	ChunkCells = 16,
+	MeanDepth = 0.65,
+	MinDepth = 0.4,
+	MaxDepth = 1.0,
+	Color = Color3.fromRGB(153,152,154),
+	NearDistance = 28,
+	FarLevel = 4,
+	MeshMaxFarLevel = 5,
+	MaxLevel = 9,
+	SurfaceError = 0.2,
+	MaxQuadsPerFace = 4500,
+	FallbackMaxQuadsPerFace = 850,
+	FallbackNearDistance = 10,
+	RefreshSeconds = 1,
+	DebugEnabled = true,
+	DebugRadius = 2.5,
+	DebugRate = 5,
+}
+]=])
+install(dustshared,"ModuleScript","DustGrid",[=[local Config = require(script.Parent.DustConfig)
+local Grid = {}
+Grid.Faces = {
+	{Vector3.xAxis,-Vector3.zAxis,Vector3.yAxis},
+	{-Vector3.xAxis,Vector3.zAxis,Vector3.yAxis},
+	{Vector3.yAxis,Vector3.xAxis,-Vector3.zAxis},
+	{-Vector3.yAxis,Vector3.xAxis,Vector3.zAxis},
+	{Vector3.zAxis,Vector3.xAxis,Vector3.yAxis},
+	{-Vector3.zAxis,-Vector3.xAxis,Vector3.yAxis},
+}
+
+function Grid.direction(face,x,y)
+	local axes = Grid.Faces[face]
+	return (axes[1]+axes[2]*(x/Config.CellsPerFace*2-1)+axes[3]*(y/Config.CellsPerFace*2-1)).Unit
+end
+
+function Grid.cell(direction)
+	local face,best = 1,-math.huge
+	for index,axes in Grid.Faces do
+		local dot = direction:Dot(axes[1])
+		if dot>best then face,best=index,dot end
+	end
+	local axes = Grid.Faces[face]
+	local x = math.floor((direction:Dot(axes[2])/best+1)*0.5*Config.CellsPerFace)
+	local y = math.floor((direction:Dot(axes[3])/best+1)*0.5*Config.CellsPerFace)
+	return face,math.clamp(x,0,Config.CellsPerFace-1),math.clamp(y,0,Config.CellsPerFace-1)
+end
+
+function Grid.address(face,x,y)
+	local size = Config.ChunkCells
+	local width = Config.CellsPerFace/size
+	return (face-1)*width*width+math.floor(y/size)*width+math.floor(x/size)+1,(y%size)*size+x%size
+end
+
+return Grid
+]=])
+install(dustshared,"ModuleScript","DustPlanner",[=[local Config=require(script.Parent.DustConfig)
+local Planner={}
+
+-- Returns a complete partition, never a partially built face. The cell state
+-- drives subdivision even at a distance, so narrow cleaned paths stay holes.
+function Planner.face(face,state,focus,sample,settings)
+	local quads={}
+	local failed=false
+	local function visit(x,y,size,level)
+		if failed then return end
+		local removed=state:count(face,x,y,size)
+		if removed==size*size then return end
+		local a=sample(face,x,y)
+		local b=sample(face,x+size,y)
+		local c=sample(face,x+size,y+size)
+		local d=sample(face,x,y+size)
+		local mid=sample(face,x+size/2,y+size/2)
+		local near=focus and (mid.position-focus).Magnitude<settings.near+(a.position-c.position).Magnitude/2
+		local error=(mid.position-(a.position+b.position+c.position+d.position)/4).Magnitude
+		local split=removed>0 or level<Config.FarLevel or (near and level<Config.MaxLevel)
+			or (level<settings.farLevel and error>Config.SurfaceError)
+		if size>1 and split then
+			local half=size/2
+			visit(x,y,half,level+1); visit(x+half,y,half,level+1)
+			visit(x+half,y+half,half,level+1); visit(x,y+half,half,level+1)
+		else
+			table.insert(quads,{a,b,c,d,face=face,x=x,y=y,size=size})
+			if #quads>settings.budget then failed=true end
+		end
+	end
+	visit(0,0,Config.CellsPerFace,0)
+	return if failed then nil else quads
+end
+
+return Planner
+]=])
+install(dustshared,"ModuleScript","DustState",[=[local Config = require(script.Parent.DustConfig)
+local Grid = require(script.Parent.DustGrid)
+local State = {}
+State.__index = State
+
+function State.new()
+	return setmetatable({chunks={},counts={},version=0},State)
+end
+
+function State:removed(face,x,y)
+	local id,bit = Grid.address(face,x,y)
+	local data = self.chunks[id]
+	return data ~= nil and bit32.band(buffer.readu8(data,math.floor(bit/8)),2^(bit%8))~=0
+end
+
+function State:remove(face,x,y)
+	if self:removed(face,x,y) then return false end
+	local id,bit = Grid.address(face,x,y)
+	local data = self.chunks[id]
+	if not data then data=buffer.create(Config.ChunkCells^2/8); self.chunks[id]=data end
+	local offset = math.floor(bit/8)
+	buffer.writeu8(data,offset,bit32.bor(buffer.readu8(data,offset),2^(bit%8)))
+	self.counts[id] = (self.counts[id] or 0)+1
+	self.version += 1
+	return true
+end
+
+function State:count(face,x,y,size)
+	local chunk = Config.ChunkCells
+	if size>=chunk then
+		local count=0
+		for yy=y,y+size-1,chunk do
+			for xx=x,x+size-1,chunk do
+				local id=Grid.address(face,xx,yy)
+				count += self.counts[id] or 0
+			end
+		end
+		return count
+	end
+	local count=0
+	for yy=y,y+size-1 do for xx=x,x+size-1 do if self:removed(face,xx,yy) then count+=1 end end end
+	return count
+end
+
+function State:snapshot()
+	local chunks={}
+	for id,data in self.chunks do chunks[id]={buffer.tostring(data),self.counts[id]} end
+	return {version=self.version,chunks=chunks}
+end
+
+function State.fromSnapshot(snapshot)
+	local state=State.new()
+	state.version=snapshot.version
+	for id,record in snapshot.chunks do
+		state.chunks[id]=buffer.fromstring(record[1])
+		state.counts[id]=record[2]
+	end
+	return state
+end
+
+return State
+]=])
+install(dustshared,"ModuleScript","DustSurface",[=[local Moon = game:GetService("ReplicatedStorage").DustfallMoon
+local Planet = require(Moon.PlanetConfig)
+local Height = require(Moon.PlanetHeight)
+local Utilities = require(Moon.PlanetSurfaceUtilities)
+local Config = require(script.Parent.DustConfig)
+local Surface = {}
+
+function Surface.depth(direction)
+	-- Zero-mean bounded variation: 0.4–0.9 around a 0.65 average.
+	return math.clamp(Config.MeanDepth+Utilities.noise(direction,47,3.4)*0.25,Config.MinDepth,Config.MaxDepth)
+end
+
+function Surface.analytic(direction)
+	return Planet.Center+direction*Height.sample(direction)
+end
+
+function Surface.sample(direction)
+	local hit=Utilities.raycast(direction)
+	if hit then return hit.Position+hit.Normal*Surface.depth(direction),hit.Position,hit.Normal,true end
+	-- Distant streaming gaps may not yet have native terrain available. Near
+	-- geometry is refreshed as the player approaches; never modify the terrain.
+	local ground=Surface.analytic(direction)
+	return ground+direction*Surface.depth(direction),ground,direction,false
+end
+
+return Surface
+]=])
+install(dustserver,"Script","DustLayer",[=[local Players=game:GetService("Players")
+local RunService=game:GetService("RunService")
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallDust")
+local Moon=game:GetService("ReplicatedStorage"):WaitForChild("DustfallMoon")
+local Config=require(Shared.DustConfig)
+local Planet=require(Moon.PlanetConfig)
+local Service=require(script.Parent.DustService)
+
+local world=workspace:WaitForChild("DustfallMoonWorld")
+while not world:GetAttribute("Ready") do world:GetAttributeChangedSignal("Ready"):Wait() end
+local events=Instance.new("RemoteEvent")
+events.Name,events.Parent="DustChanges",Shared
+local intent=Instance.new("RemoteEvent")
+intent.Name,intent.Parent="DebugClean",Shared
+local snapshot=Instance.new("RemoteFunction")
+snapshot.Name,snapshot.Parent="DustSnapshot",Shared
+local clients={}
+Players.PlayerRemoving:Connect(function(player) clients[player]=nil end)
+snapshot.OnServerInvoke=function(player)
+	local state=clients[player] or {time=0,tokens=0,last=0,snapshot=-math.huge}
+	clients[player]=state
+	if os.clock()-state.snapshot<5 then return nil end
+	state.snapshot=os.clock()
+	return Service.state:snapshot()
+end
+intent.OnServerEvent:Connect(function(player,active)
+	if not Config.DebugEnabled or not RunService:IsStudio() or typeof(active)~="boolean" then return end
+	local state=clients[player]
+	if not state then return end
+	local now=os.clock()
+	if not active then state.active=false; state.tokens=0; return end
+	if now-state.last<0.08 then return end
+	state.last,state.time,state.active=now,now,true
+end)
+local elapsed=0
+RunService.Heartbeat:Connect(function(dt)
+	elapsed+=dt
+	if elapsed<0.1 then return end
+	local step=elapsed
+	elapsed=0
+	for player,state in clients do
+		local character=player.Character
+		local root=character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+		if not state.active or os.clock()-state.time>0.6 or not root or not humanoid or humanoid.Health<=0 then state.tokens=0; continue end
+		state.tokens=math.min(1,state.tokens+step*Config.DebugRate)
+		if state.tokens<1 then continue end
+		local up=(root.Position-Planet.Center).Unit
+		local ray=RaycastParams.new()
+		ray.FilterType=Enum.RaycastFilterType.Include
+		ray.FilterDescendantsInstances={workspace.Terrain}
+		local hit=workspace:Raycast(root.Position+root.CFrame.LookVector*2.5,-up*10,ray)
+		if not hit or (hit.Position-root.Position).Magnitude>8 then continue end
+		local removed=Service.cleanAt(hit.Position,Config.DebugRadius,1)
+		if #removed>0 then
+			state.tokens-=1
+			player:SetAttribute("DebugDustCollected",(player:GetAttribute("DebugDustCollected") or 0)+#removed)
+			events:FireAllClients(Service.state.version,removed)
+		end
+	end
+end)
+]=])
+install(dustserver,"ModuleScript","DustService",[=[local Shared = game:GetService("ReplicatedStorage").DustfallDust
+local Moon = game:GetService("ReplicatedStorage").DustfallMoon
+local Planet = require(Moon.PlanetConfig)
+local Grid = require(Shared.DustGrid)
+local Surface = require(Shared.DustSurface)
+local State = require(Shared.DustState)
+local Service = {state=State.new()}
+
+-- Server-internal API for future vacuums. Callers supply a validated position;
+-- clients never supply cell IDs, amounts or rewards.
+function Service.cleanAt(position,radius,limit)
+	local direction=(position-Planet.Center).Unit
+	local candidates,seen = {},{}
+	-- Sample a small tangent disk, including across cube-face boundaries.
+	local tangent=direction:Cross(if math.abs(direction.Y)<0.9 then Vector3.yAxis else Vector3.xAxis).Unit
+	local other=direction:Cross(tangent)
+	for y=-4,4 do for x=-4,4 do
+		local sample=(direction+(tangent*x+other*y)*(radius/4/Planet.Radius)).Unit
+		local face,xx,yy=Grid.cell(sample)
+		local key=face..":"..xx..":"..yy
+		if seen[key] then continue end
+		seen[key]=true
+		if Service.state:removed(face,xx,yy) then continue end
+		local cellDirection=Grid.direction(face,xx+0.5,yy+0.5)
+		local _,point=Surface.sample(cellDirection)
+		local distance=(point-position).Magnitude
+		if distance<=radius then table.insert(candidates,{face,xx,yy,distance,point}) end
+	end end
+	table.sort(candidates,function(a,b) return a[4]<b[4] end)
+	local removed={}
+	for _,cell in candidates do
+		if #removed>=limit then break end
+		if Service.state:remove(cell[1],cell[2],cell[3]) then table.insert(removed,cell) end
+	end
+	return removed
+end
+
+return Service
+]=])
+install(dustclient,"ModuleScript","DustBackend",[=[local AssetService=game:GetService("AssetService")
+local Config=require(game:GetService("ReplicatedStorage").DustfallDust.DustConfig)
+local Backend={}
+
+local function decorate(part)
+	part.Name="DustVisual"
+	part.Anchored=true
+	part.CanCollide,part.CanTouch,part.CanQuery=false,false,false
+	part.CastShadow=false
+	part.Material=Enum.Material.Sand
+	part.Color=Config.Color
+	part.Reflectance=0
+end
+
+function Backend.probe()
+	local ok,mesh=pcall(function() return AssetService:CreateEditableMesh() end)
+	if ok and mesh then mesh:Destroy(); return true end
+	return false
+end
+
+function Backend.mesh(quads,parent)
+	local mesh
+	local part
+	local cells={}
+	local ok,message=pcall(function()
+		mesh=AssetService:CreateEditableMesh()
+		assert(mesh,"EditableMesh memory budget exhausted")
+		local anchor=quads[1][1].position
+		local vertices={}
+		local activeFaces
+		local activeColor
+		local colors={}
+		local function vertex(position)
+			local key=string.format("%.7f:%.7f:%.7f",position.X,position.Y,position.Z)
+			local id=vertices[key]
+			if not id then id=mesh:AddVertex(position-anchor); vertices[key]=id end
+			return id
+		end
+		local function triangle(a,b,c)
+			local id=mesh:AddTriangle(vertex(a),vertex(b),vertex(c))
+			mesh:SetFaceColors(id,{activeColor,activeColor,activeColor})
+			if activeFaces then table.insert(activeFaces,id) end
+		end
+		for index,q in quads do
+			local variation=(q.x*13+q.y*7+q.face)%7-3
+			activeColor=colors[variation]
+			if not activeColor then
+				activeColor=mesh:AddColor(Color3.fromRGB(153+variation,152+variation,154+variation),1)
+				colors[variation]=activeColor
+			end
+			activeFaces=if q.size==1 then {} else nil
+			if activeFaces then cells[q.x..":"..q.y]=activeFaces end
+			triangle(q[1].position,q[2].position,q[3].position)
+			triangle(q[1].position,q[3].position,q[4].position)
+			-- Narrow side skirts close LOD T-junctions down to the permanent
+			-- surface. They disappear with the same leaf as the top dust face.
+			for i=1,4 do
+				local j=i%4+1
+				triangle(q[i].position,q[i].ground,q[j].position)
+				triangle(q[i].ground,q[j].ground,q[j].position)
+			end
+			if index%100==0 then task.wait() end
+		end
+		part=AssetService:CreateMeshPartAsync(Content.fromObject(mesh))
+		decorate(part)
+		part.Color=Color3.new(1,1,1)
+		part.CFrame=CFrame.new(anchor+mesh:GetCenter())
+		part.Size=mesh:GetSize()
+		-- Top faces have verified outward winding; no restricted DoubleSided
+		-- authoring-property write is required at runtime.
+		part.Parent=parent
+	end)
+	if not ok then
+		if part then part:Destroy() end
+		if mesh then mesh:Destroy() end
+		return nil,message
+	end
+	return {
+		Destroy=function() part:Destroy(); mesh:Destroy() end,
+		RemoveCell=function(_,x,y)
+			local key=x..":"..y
+			local faces=cells[key]
+			if not faces then return false end
+			for _,id in faces do mesh:RemoveFace(id) end
+			cells[key]=nil
+			return true
+		end,
+	}
+end
+
+-- Two thin WedgeParts form one triangle. This uses built-in geometry and needs
+-- neither mesh uploads nor Editable APIs. Lower distant detail is explicit.
+local function triangle(a,b,c,parent,color)
+	local ab,ac,bc=b-a,c-a,c-b
+	if ab:Dot(ab)>ac:Dot(ac) and ab:Dot(ab)>bc:Dot(bc) then a,c=c,a
+	elseif ac:Dot(ac)>bc:Dot(bc) then a,b=b,a end
+	ab,ac,bc=b-a,c-a,c-b
+	local normal=ac:Cross(ab)
+	if normal.Magnitude<1e-6 or bc.Magnitude<1e-6 then return end
+	local right=normal.Unit
+	local back=bc.Unit
+	local up=back:Cross(right).Unit
+	local height=math.abs(ab:Dot(up))
+	for _,data in {{(a+b)/2,right,back,math.abs(ab:Dot(back))},{(a+c)/2,-right,-back,math.abs(ac:Dot(back))}} do
+		if height<0.001 or data[4]<0.001 then continue end
+		local wedge=Instance.new("WedgePart")
+		decorate(wedge)
+		wedge.Color=color
+		wedge.Size=Vector3.new(0.05,height,data[4])
+		wedge.CFrame=CFrame.fromMatrix(data[1],data[2],up,data[3])
+		wedge.Parent=parent
+	end
+end
+
+function Backend.wedges(quads,parent)
+	local folder=Instance.new("Folder")
+	folder.Name="SegmentedDustFallback"
+	local cells={}
+	for index,q in quads do
+		local variation=(q.x*13+q.y*7+q.face)%7-3
+		local color=Color3.fromRGB(153+variation,152+variation,154+variation)
+		local target=folder
+		if q.size==1 then
+			target=Instance.new("Folder")
+			target.Name="FineCell"
+			target.Parent=folder
+			cells[q.x..":"..q.y]=target
+		end
+		triangle(q[1].position,q[2].position,q[3].position,target,color)
+		triangle(q[1].position,q[3].position,q[4].position,target,color)
+		if index%50==0 then task.wait() end
+	end
+	folder.Parent=parent
+	return {
+		Destroy=function() folder:Destroy() end,
+		RemoveCell=function(_,x,y)
+			local key=x..":"..y
+			if not cells[key] then return false end
+			cells[key]:Destroy(); cells[key]=nil
+			return true
+		end,
+	}
+end
+
+return Backend
+]=])
+install(dustclient,"LocalScript","DustLayer",[=[local Players=game:GetService("Players")
+local Actions=game:GetService("ContextActionService")
+local RunService=game:GetService("RunService")
+local Debris=game:GetService("Debris")
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallDust")
+local Config=require(Shared.DustConfig)
+local State=require(Shared.DustState)
+local Renderer=require(script.Parent.DustRenderer)
+local Grid=require(Shared.DustGrid)
+local Planet=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetConfig)
+local player=Players.LocalPlayer
+local events=Shared:WaitForChild("DustChanges")
+local snapshot=Shared:WaitForChild("DustSnapshot")
+local intent=Shared:WaitForChild("DebugClean")
+local pending={}
+local renderer
+
+local function changes(version,cells)
+	if not renderer then table.insert(pending,{version,cells}); return end
+	if version<=renderer.state.version then return end
+	for _,cell in cells do
+		renderer.state:remove(cell[1],cell[2],cell[3])
+		local handle=renderer.faces[cell[1]]
+		if handle then handle:RemoveCell(cell[2],cell[3]) end
+		renderer.dirty[cell[1]]=true
+		local character=player.Character
+		local root=character and character:FindFirstChild("HumanoidRootPart")
+		if root and (root.Position-cell[5]).Magnitude<60 then
+			local puff=Instance.new("Part")
+			puff.Anchored=true
+			puff.Transparency=1
+			puff.CanCollide,puff.CanTouch,puff.CanQuery=false,false,false
+			puff.Position=cell[5]
+			puff.Parent=workspace
+			local emitter=Instance.new("ParticleEmitter")
+			emitter.Texture="rbxasset://textures/particles/smoke_main.dds"
+			emitter.Color=ColorSequence.new(Config.Color)
+			emitter.Size=NumberSequence.new(0.2)
+			emitter.Lifetime=NumberRange.new(0.15,0.3)
+			emitter.Speed=NumberRange.new(0.5,1)
+			emitter.Rate=0
+			emitter.Parent=puff
+			emitter:Emit(4)
+			Debris:AddItem(puff,0.5)
+		end
+	end
+	renderer.state.version=version
+end
+events.OnClientEvent:Connect(changes)
+local data=snapshot:InvokeServer()
+assert(data,"Dust snapshot was rate limited; rejoin to initialize")
+renderer=Renderer.new(State.fromSnapshot(data))
+for _,event in pending do changes(event[1],event[2]) end
+pending={}
+
+local gui=Instance.new("ScreenGui")
+gui.Name,gui.ResetOnSpawn="DustDebugHUD",false
+gui.Parent=player:WaitForChild("PlayerGui")
+local label=Instance.new("TextLabel")
+label.Size,label.Position=UDim2.fromOffset(390,36),UDim2.new(0,16,1,-80)
+label.BackgroundColor3=Color3.fromRGB(11,16,32)
+label.BackgroundTransparency=0.2
+label.TextColor3=Color3.fromRGB(232,237,240)
+label.TextSize=14
+label.Text="Building full-Moon dust…"
+label.Parent=gui
+
+local held=false
+if Config.DebugEnabled and RunService:IsStudio() then
+	Actions:BindAction("DustDebugClean",function(_,state)
+		if state==Enum.UserInputState.Begin then held=true; intent:FireServer(true)
+		elseif state==Enum.UserInputState.End or state==Enum.UserInputState.Cancel then held=false; intent:FireServer(false) end
+		return Enum.ContextActionResult.Sink
+	end,true,Enum.KeyCode.F)
+	Actions:SetTitle("DustDebugClean","Clean dust")
+end
+game:GetService("UserInputService").WindowFocusReleased:Connect(function() held=false; intent:FireServer(false) end)
+task.spawn(function()
+	while gui.Parent do
+		if held then intent:FireServer(true) end
+		task.wait(0.25)
+	end
+end)
+
+local built={}
+local lastFace=0
+local priorNear={}
+while gui.Parent do
+	local character=player.Character
+	local root=character and character:FindFirstChild("HumanoidRootPart")
+	local focus=root and root.Position
+	local moved=focus and (not renderer.lastFocus or (focus-renderer.lastFocus).Magnitude>6)
+	if moved then
+		local direction=(focus-Planet.Center).Unit
+		local current=Grid.cell(direction)
+		local dominant=direction:Dot(Grid.Faces[current][1])
+		local near={}
+		for face,axes in Grid.Faces do
+			if direction:Dot(axes[1])>dominant-0.15 then near[face]=true end
+			if near[face] or priorNear[face] then renderer.dirty[face]=true end
+		end
+		priorNear=near
+		renderer.lastFocus=focus
+		-- Bounded cache; native samples are reconstructed on the next sweep.
+		renderer.cache={}
+	end
+	local worked=false
+	for offset=1,6 do
+		local face=(lastFace+offset-1)%6+1
+		if not built[face] or renderer.dirty[face] then
+			local version=renderer.state.version
+			renderer.dirty[face]=nil
+			if Renderer.face(renderer,face,focus) then built[face]=true else renderer.dirty[face]=true end
+			if renderer.state.version~=version then renderer.dirty[face]=true end
+			lastFace=face
+			worked=true
+			break
+		end
+	end
+	local complete=0
+	for _ in built do complete+=1 end
+	label.Text=string.format("Dust %d/6 faces • %s • F: debug clean (%d)",complete,if renderer.mesh then "mesh" else "coarse fallback",player:GetAttribute("DebugDustCollected") or 0)
+	task.wait(if worked then 0.05 else Config.RefreshSeconds)
+end
+]=])
+install(dustclient,"ModuleScript","DustRenderer",[=[local Shared=game:GetService("ReplicatedStorage").DustfallDust
+local Config=require(Shared.DustConfig)
+local Grid=require(Shared.DustGrid)
+local Surface=require(Shared.DustSurface)
+local Planner=require(Shared.DustPlanner)
+local Backend=require(script.Parent.DustBackend)
+local Renderer={}
+
+function Renderer.new(state)
+	local folder=Instance.new("Folder")
+	folder.Name="LocalMoonDust"
+	folder.Parent=workspace
+	return {state=state,folder=folder,faces={},mesh=Backend.probe(),cache={},dirty={},lastFocus=nil}
+end
+
+function Renderer.face(renderer,face,focus)
+	local cache=renderer.cache
+	local lastYield=os.clock()
+	local function sample(f,x,y)
+		local direction=Grid.direction(f,x,y)
+		-- Canonical direction cache shares vertices at cube-face edges.
+		local key=string.format("%.7f:%.7f:%.7f",direction.X,direction.Y,direction.Z)
+		local record=cache[key]
+		local near=focus and (Surface.analytic(direction)-focus).Magnitude<Config.NearDistance*2
+		if not record or (near and (not record.native or record.far)) then
+			local position,ground,normal,native=Surface.sample(direction)
+			record={position=position,ground=ground,normal=normal,native=native,far=not near}
+			cache[key]=record
+			if os.clock()-lastYield>0.006 then task.wait(); lastYield=os.clock() end
+		end
+		return record
+	end
+	local function plan()
+		return Planner.face(face,renderer.state,focus,sample,{
+			near=if renderer.mesh then Config.NearDistance else Config.FallbackNearDistance,
+			farLevel=if renderer.mesh then Config.MeshMaxFarLevel else Config.FarLevel,
+			budget=if renderer.mesh then Config.MaxQuadsPerFace else Config.FallbackMaxQuadsPerFace,
+		})
+	end
+	local quads=plan()
+	if not quads then
+		warn("Dust face budget exceeded; retaining previous visual. Masked/prebaked renderer required for very fragmented cleaning.")
+		return false
+	end
+	local replacement
+	if #quads>0 then
+		if renderer.mesh then
+			local message
+			replacement,message=Backend.mesh(quads,renderer.folder)
+			if not replacement then
+				warn("Dust EditableMesh unavailable; using coarse segmented fallback: "..tostring(message))
+				renderer.mesh=false
+				quads=plan()
+				if not quads then return false end
+			end
+		end
+		if not replacement then replacement=Backend.wedges(quads,renderer.folder) end
+		-- Events can arrive while mesh creation yields. Do not repaint a cell
+		-- that was collected during this build.
+		for _,q in quads do
+			local removed=renderer.state:count(face,q.x,q.y,q.size)
+			if removed>0 then
+				if q.size==1 then replacement:RemoveCell(q.x,q.y)
+				else replacement:Destroy(); return false end
+			end
+		end
+	end
+	local old=renderer.faces[face]
+	renderer.faces[face]=replacement
+	if old then old:Destroy() end
+	return true
+end
+
+return Renderer
+]=])
+print("Moon and dust source installed. BakeMoon is optional; Play generates missing terrain.")

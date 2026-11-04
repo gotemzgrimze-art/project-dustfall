@@ -47,7 +47,20 @@ for directory, parent in [("shared", "shared"), ("server", "server"), ("client",
         elif name.endswith(".client"):
             name, kind = name.removesuffix(".client"), "LocalScript"
         lines.append(f'install({parent},"{kind}","{name}",{quote(path.read_text())})')
-lines.append('print("Large Moon source installed. Use BakeMoon in Edit mode, or Play to generate.")')
+lines.extend([
+    'local dustshared=folder(game:GetService("ReplicatedStorage"),"DustfallDust")',
+    'local dustserver=folder(game:GetService("ServerScriptService"),"DustRuntime")',
+    'local dustclient=folder(game:GetService("StarterPlayer").StarterPlayerScripts,"DustRuntime")',
+])
+for directory, parent in [("shared", "dustshared"), ("server", "dustserver"), ("client", "dustclient")]:
+    for path in sorted((ROOT / "src/dust" / directory).glob("*.luau")):
+        name, kind = path.stem, "ModuleScript"
+        if name.endswith(".server"):
+            name, kind = name.removesuffix(".server"), "Script"
+        elif name.endswith(".client"):
+            name, kind = name.removesuffix(".client"), "LocalScript"
+        lines.append(f'install({parent},"{kind}","{name}",{quote(path.read_text())})')
+lines.append('print("Moon and dust source installed. BakeMoon is optional; Play generates missing terrain.")')
 output = ROOT / "studio/InstallLargeMoon.luau"
 output.write_text("\n".join(lines) + "\n")
 print(output)
