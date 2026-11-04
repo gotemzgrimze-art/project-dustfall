@@ -2,6 +2,29 @@
 
 A Roblox Luau game.
 
+## Active build: one large Moon
+
+The active Rojo project now loads only `src/moon`: a 600-stud-radius Moon with
+recessed terrain craters, five regions, radial gravity, normal jumping, a planetary
+camera and brighter lighting. Follow [the current setup and Studio checklist](docs/LARGE_MOON.md).
+
+Run `rojo serve default.project.json`, synchronize in Edit mode, optionally run
+`studio/BakeMoon.luau` in the Command Bar and save, then Play. Otherwise terrain
+generates before characters spawn. First generation can take several minutes.
+Change radius, center and movement tuning in `src/moon/shared/PlanetConfig.luau`.
+
+The optional `studio/InstallLargeMoon.luau` installs the same modular source
+without Rojo. Regenerate it with `python3 tools/build_moon_installer.py`.
+
+Validation: `python3 tools/check_moon.py --luau-dir /path/to/luau/binaries` and
+`rojo build default.project.json -o /tmp/dustfall-large-moon.rbxlx`.
+Native collision, controller stability and visual quality still need Studio tests.
+
+**The sections below describe archived work.** Old `src/server`, `src/client`,
+`src/shared`, Phase 1/2 installers and the small GLB assets remain saved but are
+not active. Do not run the older installers over the current build. Dust,
+vacuums, selling, credits and additional planets are disabled.
+
 ## Phase 2 cleaning prototype
 
 Use [the Phase 2 installation and test guide](docs/PHASE2.md) and

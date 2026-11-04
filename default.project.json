@@ -3,14 +3,19 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Dustfall": { "$path": "src/shared" }
+      "$ignoreUnknownInstances": true,
+      "DustfallMoon": { "$path": "src/moon/shared" }
     },
     "StarterPlayer": {
-      "StarterPlayerScripts": { "$path": "src/client" }
+      "StarterPlayerScripts": {
+        "$ignoreUnknownInstances": true,
+        "MoonRuntime": { "$path": "src/moon/client" }
+      }
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
-      "$path": "src/server"
+      "$ignoreUnknownInstances": true,
+      "MoonRuntime": { "$path": "src/moon/server" }
     }
   }
 }

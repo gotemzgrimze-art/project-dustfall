@@ -1,0 +1,44 @@
+local Players = game:GetService("Players")
+local Input = game:GetService("UserInputService")
+local Actions = game:GetService("ContextActionService")
+local RunService = game:GetService("RunService")
+local Shared = game:GetService("ReplicatedStorage").DustfallMoon
+local Surface = require(Shared.PlanetSurfaceUtilities)
+local Movement = {}
+
+function Movement.start(cameraController,remote)
+	local player = Players.LocalPlayer
+	local controls = require(player.PlayerScripts:WaitForChild("PlayerModule")):GetControls()
+	local jumpHeld,focused = false,true
+	Actions:BindActionAtPriority("DustfallNormalJump",function(_,state)
+		if state==Enum.UserInputState.Begin and not jumpHeld and not Input:GetFocusedTextBox() and focused then
+			jumpHeld=true
+			remote:FireServer("Jump")
+		elseif state==Enum.UserInputState.End or state==Enum.UserInputState.Cancel then jumpHeld=false end
+		return Enum.ContextActionResult.Sink
+	end,true,3000,Enum.KeyCode.Space,Enum.KeyCode.ButtonA)
+	Actions:SetTitle("DustfallNormalJump","Jump")
+	Actions:SetPosition("DustfallNormalJump",UDim2.new(1,-150,1,-160))
+	Input.WindowFocusReleased:Connect(function() focused=false; jumpHeld=false; remote:FireServer("Move",Vector3.zero) end)
+	Input.WindowFocused:Connect(function() focused=true end)
+	local elapsed = 0
+	RunService:BindToRenderStep("DustfallMoonCameraAndInput",Enum.RenderPriority.Camera.Value+1,function(dt)
+		local character = player.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if not root or not root:GetAttribute("PlanetControllerReady") or not humanoid or humanoid.Health<=0 then return end
+		cameraController.step(root,dt)
+		elapsed += dt
+		if elapsed < 1/20 then return end
+		elapsed = 0
+		local up = Surface.up(root.Position)
+		local forward = Surface.forward(workspace.CurrentCamera.CFrame.LookVector,up)
+		local right = forward:Cross(up).Unit
+		local input = controls:GetMoveVector()
+		local movement = right*input.X-forward*input.Z
+		if Input:GetFocusedTextBox() or not focused then movement=Vector3.zero end
+		remote:FireServer("Move",movement)
+	end)
+end
+
+return Movement
