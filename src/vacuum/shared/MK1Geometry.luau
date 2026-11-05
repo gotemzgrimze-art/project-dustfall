@@ -1,0 +1,2 @@
+-- Generated index; components are split to avoid oversized Source properties.
+return {parts={require(script.Parent.MK1Geometry_MotorHousing),require(script.Parent.MK1Geometry_WhiteShell),require(script.Parent.MK1Geometry_Mechanicals),require(script.Parent.MK1Geometry_ChamberGlass),require(script.Parent.MK1Geometry_SafetyTrim),require(script.Parent.MK1Geometry_Turbine),require(script.Parent.MK1Geometry_StatusLights),require(script.Parent.MK1Geometry_Trigger),require(script.Parent.MK1Geometry_DustFill),require(script.Parent.MK1Geometry_LogoPlate)},nozzle={0,-0.4,-1.66}}

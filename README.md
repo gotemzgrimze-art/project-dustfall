@@ -2,6 +2,12 @@
 
 A Roblox Luau game.
 
+The free [Handheld Lunar Vacuum MK1](docs/VACUUM_MK1.md) now connects the real dust
+ledger to a 30-unit inventory, animated chamber and server-validated Tool input.
+Actual GLB assets include a 48,544-triangle master and 8,296-triangle gameplay
+model. Import the game model for production visuals, or enable runtime mesh APIs.
+Native Tool/IK/gameplay acceptance still requires Roblox Studio.
+
 The active HUD uses [Liquid Glass styling](docs/LIQUID_GLASS_UI.md), with shared
 components, responsive menus and accessibility policies. Missing economy/storage
 data is shown as unavailable; the redesign does not activate new game mechanics.
@@ -10,11 +16,11 @@ data is shown as unavailable; the redesign does not activate new game mechanics.
 
 The active build now also includes [full-Moon removable dust](docs/FULL_MOON_DUST.md).
 It adds sparse authoritative cleaning data, adaptive client visuals and a Studio
-hold-F debug cleaner. No vacuum/shop/economy systems are enabled. Preferred mesh
+hold-F debug cleaner. MK1 adds the working Tool/inventory; shops and economy remain inactive. Preferred mesh
 rendering needs Mesh/Image APIs; a labelled coarse wedge fallback is provided.
 Native visual quality, seams and performance still require Studio acceptance.
 
-The active Rojo project loads `src/moon` and `src/dust`: a 600-stud-radius Moon with
+The active Rojo project loads `src/moon`, `src/dust` and `src/vacuum`: a 600-stud-radius Moon with
 recessed terrain craters, five regions, radial gravity, normal jumping, a planetary
 camera and brighter lighting. Follow [the current setup and Studio checklist](docs/LARGE_MOON.md).
 

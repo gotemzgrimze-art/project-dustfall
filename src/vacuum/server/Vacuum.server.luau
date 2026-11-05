@@ -1,0 +1,110 @@
+local Players=game:GetService("Players")
+local RunService=game:GetService("RunService")
+local Replicated=game:GetService("ReplicatedStorage")
+local Shared=Replicated:WaitForChild("DustfallVacuum")
+local Config=require(Shared.VacuumConfig)
+local Budget=require(Shared.CollectionBudget)
+local Inventory=require(script.Parent.VacuumInventory)
+local Model=require(script.Parent.VacuumModel)
+local Planet=require(Replicated.DustfallMoon.PlanetConfig)
+-- The existing dust service remains the single authoritative resource ledger.
+Replicated:WaitForChild("DustfallDust"):WaitForChild("DustChanges")
+local Dust=require(game:GetService("ServerScriptService").DustRuntime.DustService)
+local intent=Instance.new("RemoteEvent")
+intent.Name,intent.Parent="VacuumIntent",Shared
+local states={}
+
+local function stop(state)
+	state.active,state.tokens=false,0
+	if state.tool then state.tool:SetAttribute("SuctionActive",false) end
+end
+
+local function valid(player,state)
+	local character=player.Character
+	local root=character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+	return character and root and humanoid and humanoid.Health>0 and state.tool and state.tool.Parent==character
+		and state.nozzle and state.nozzle.Parent and (state.nozzle.WorldPosition-root.Position).Magnitude<=Config.MaxNozzleDistance
+end
+
+local function spawn(player,character)
+	local backpack=player:WaitForChild("Backpack")
+	if player.Character~=character then return end
+	local old=states[player]
+	if old then stop(old); Model.releasePose(old); if old.tool then old.tool:Destroy() end end
+	local tool,nozzle=Model.create()
+	local state={tool=tool,nozzle=nozzle,active=false,tokens=0,lastIntent=0,lastPacket=-math.huge,lastDiscard=-math.huge}
+	states[player]=state
+	tool.Unequipped:Connect(function() stop(state); Model.releasePose(state) end)
+	tool.Parent=backpack
+end
+
+local function added(player)
+	Inventory.add(player)
+	player.CharacterAdded:Connect(function(character) task.spawn(spawn,player,character) end)
+	if player.Character then task.spawn(spawn,player,player.Character) end
+end
+Players.PlayerAdded:Connect(added)
+Players.PlayerRemoving:Connect(function(player)
+	local state=states[player]
+	if state then Model.releasePose(state) end
+	states[player]=nil
+	Inventory.remove(player)
+end)
+for _,player in Players:GetPlayers() do added(player) end
+
+intent.OnServerEvent:Connect(function(player,action)
+	local state=states[player]
+	if not state then return end
+	if action==false then stop(state); return end
+	local now=os.clock()
+	if not valid(player,state) then return end
+	if action=="Empty" then
+		if now-state.lastDiscard<Config.DiscardCooldown then return end
+		state.lastDiscard=now
+		stop(state)
+		Inventory.discard(player)
+	elseif action==true then
+		if now-state.lastPacket<0.08 then return end
+		state.lastPacket=now
+		state.active,state.lastIntent=true,now
+	end
+end)
+
+local accumulated=0
+RunService.PreSimulation:Connect(function(dt)
+	accumulated+=dt
+	local collect=accumulated>=Config.Tick
+	local elapsed=accumulated
+	if collect then accumulated=0 end
+	for player,state in states do
+		local character=player.Character
+		local root=character and character:FindFirstChild("HumanoidRootPart")
+		if not valid(player,state) then stop(state); Model.releasePose(state); continue end
+		Model.pose(character,state.tool,root,state)
+		local active=state.active and os.clock()-state.lastIntent<=Config.HoldTimeout and Inventory.room(player)>0
+		state.tool:SetAttribute("SuctionActive",active)
+		if not collect then continue end
+		state.tokens=Budget.advance(state.tokens,elapsed,Config.Rate,active)
+		if state.tokens<1 then continue end
+		local up=(root.Position-Planet.Center).Unit
+		local origin=state.nozzle.WorldPosition
+		local ray=RaycastParams.new()
+		ray.FilterType=Enum.RaycastFilterType.Include
+		ray.FilterDescendantsInstances={workspace.Terrain}
+		-- A short nozzle-forward probe angled down in the local planetary frame.
+		local direction=state.nozzle.WorldCFrame.LookVector*1.1-up*2
+		local hit=workspace:Raycast(origin,direction.Unit*Config.Radius,ray)
+		if not hit or (hit.Position-origin).Magnitude>Config.Radius then continue end
+		local removed=Dust.cleanAt(hit.Position,Config.Radius,math.min(1,Inventory.room(player)),function(point)
+			local delta=point-origin
+			if delta.Magnitude>Config.Radius or delta:Dot(state.nozzle.WorldCFrame.LookVector)<-0.25 then return false end
+			local obstruction=workspace:Raycast(origin,delta,ray)
+			return not obstruction or (obstruction.Position-point).Magnitude<0.5
+		end)
+		if #removed>0 then
+			state.tokens-=#removed
+			Inventory.collect(player,#removed)
+		end
+	end
+end)

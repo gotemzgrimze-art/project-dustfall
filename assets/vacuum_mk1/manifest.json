@@ -1,0 +1,27 @@
+{
+  "high_triangles": 48544,
+  "game_triangles": 8296,
+  "game_meshes": {
+    "MotorHousing": 3488,
+    "WhiteShell": 1484,
+    "Mechanicals": 1048,
+    "ChamberGlass": 512,
+    "SafetyTrim": 832,
+    "Turbine": 496,
+    "StatusLights": 280,
+    "Trigger": 48,
+    "DustFill": 96,
+    "LogoPlate": 12
+  },
+  "high_objects": 82,
+  "formats_generated": [
+    "GLB",
+    "PNG",
+    "Luau triangle data"
+  ],
+  "formats_not_generated": [
+    "FBX",
+    ".blend",
+    "normal map"
+  ]
+}

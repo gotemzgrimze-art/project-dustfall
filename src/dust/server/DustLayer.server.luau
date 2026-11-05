@@ -10,6 +10,7 @@ local world=workspace:WaitForChild("DustfallMoonWorld")
 while not world:GetAttribute("Ready") do world:GetAttributeChangedSignal("Ready"):Wait() end
 local events=Instance.new("RemoteEvent")
 events.Name,events.Parent="DustChanges",Shared
+Service.subscribe(function(version,cells) events:FireAllClients(version,cells) end)
 local intent=Instance.new("RemoteEvent")
 intent.Name,intent.Parent="DebugClean",Shared
 local snapshot=Instance.new("RemoteFunction")
@@ -55,7 +56,6 @@ RunService.Heartbeat:Connect(function(dt)
 		if #removed>0 then
 			state.tokens-=1
 			player:SetAttribute("DebugDustCollected",(player:GetAttribute("DebugDustCollected") or 0)+#removed)
-			events:FireAllClients(Service.state.version,removed)
 		end
 	end
 end)

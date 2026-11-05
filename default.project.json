@@ -2,23 +2,27 @@
   "name": "Project Dustfall",
   "tree": {
     "$className": "DataModel",
+    "ServerStorage": { "$className": "ServerStorage", "$ignoreUnknownInstances": true },
     "ReplicatedStorage": {
       "$ignoreUnknownInstances": true,
       "DustfallMoon": { "$path": "src/moon/shared" },
-      "DustfallDust": { "$path": "src/dust/shared" }
+      "DustfallDust": { "$path": "src/dust/shared" },
+      "DustfallVacuum": { "$path": "src/vacuum/shared" }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
         "$ignoreUnknownInstances": true,
         "MoonRuntime": { "$path": "src/moon/client" },
-        "DustRuntime": { "$path": "src/dust/client" }
+        "DustRuntime": { "$path": "src/dust/client" },
+        "VacuumRuntime": { "$path": "src/vacuum/client" }
       }
     },
     "ServerScriptService": {
       "$className": "ServerScriptService",
       "$ignoreUnknownInstances": true,
       "MoonRuntime": { "$path": "src/moon/server" },
-      "DustRuntime": { "$path": "src/dust/server" }
+      "DustRuntime": { "$path": "src/dust/server" },
+      "VacuumRuntime": { "$path": "src/vacuum/server" }
     }
   }
 }

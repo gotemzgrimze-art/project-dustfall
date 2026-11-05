@@ -142,12 +142,18 @@ print("PASS: all six actual cratered height-field faces retain complete logical 
 
 local service=modules.DustService
 local target=Surface.analytic(Grid.direction(3,256.5,256.5))
+local notifications=0
+local disconnect=service.subscribe(function() notifications+=1 end)
+assert(#service.cleanAt(target,2.5,1,function() return false end)==0)
+assert(notifications==0)
 local removed=service.cleanAt(target,2.5,1)
 assert(#removed==1)
 local cell=removed[1]
 assert(service.state:removed(cell[1],cell[2],cell[3]))
 assert(not service.state:remove(cell[1],cell[2],cell[3]))
 assert(service.state.version==1)
+assert(notifications==1)
+disconnect()
 print("PASS: actual server collection API radius/limit and single-authoritative removal")
 ''')
 with tempfile.TemporaryDirectory(prefix="dustfall-dust-check-") as directory:
