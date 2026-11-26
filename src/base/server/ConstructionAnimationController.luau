@@ -1,0 +1,32 @@
+local Tween=game:GetService("TweenService")
+local Config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
+local Animation={}
+function Animation.play(model,frame,mode)
+	local parts={}
+	for _,part in model:GetDescendants() do if part:IsA("BasePart") then table.insert(parts,part) end end
+	table.sort(parts,function(a,b) return a:GetAttribute("AssemblyOrder")<b:GetAttribute("AssemblyOrder") end)
+	local finishes={}
+	for index,part in parts do
+		local target,alpha,collision=part.CFrame,part.Transparency,part.CanCollide
+		finishes[part]={target,alpha,collision}
+		local offset=if mode=="Lower" then Vector3.new(0,5,0) elseif mode=="Slide" then Vector3.new(0,-3,-2) else Vector3.new(0,-2,0)
+		part.CFrame=target+frame:VectorToWorldSpace(offset)
+		part.Transparency=1
+		part.CanCollide=false
+		-- A bounded stagger keeps even detailed assemblies near two seconds.
+		task.delay((index-1)/math.max(1,#parts)*.9,function()
+			if not part.Parent then return end
+			Tween:Create(part,TweenInfo.new(.8,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{CFrame=target,Transparency=alpha}):Play()
+		end)
+	end
+	if Config.ConstructionSoundId~="" then
+		local source=model:FindFirstChildWhichIsA("BasePart",true)
+		if source then local sound=Instance.new("Sound"); sound.SoundId=Config.ConstructionSoundId; sound.Volume=.3; sound.Parent=source; sound:Play(); game:GetService("Debris"):AddItem(sound,6) end
+	end
+	task.wait(Config.ConstructionSeconds)
+	if not model.Parent then return end
+	for part,finish in finishes do
+		if part.Parent then part.CFrame,part.Transparency,part.CanCollide=finish[1],finish[2],finish[3] end
+	end
+end
+return Animation

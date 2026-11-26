@@ -25,9 +25,9 @@ if args.place:
     place = ET.parse(args.place).getroot()
     entries = sorted((node.attrib["class"], node.findtext('./Properties/string[@name="Name"]'))
                      for node in place.iter("Item") if node.attrib.get("class") in ("Script", "LocalScript"))
-    expected = [("LocalScript", "DustLayer"), ("LocalScript", "Moon"), ("LocalScript", "Vacuum"), ("Script", "DustLayer"), ("Script", "Moon"), ("Script", "Vacuum")]
+    expected = [("LocalScript", "Base"), ("LocalScript", "DustLayer"), ("LocalScript", "Moon"), ("LocalScript", "Vacuum"), ("Script", "Base"), ("Script", "DustLayer"), ("Script", "Moon"), ("Script", "Vacuum")]
     assert entries == expected, entries
-    print("PASS: built place has only Moon, DustLayer and Vacuum server/client entry scripts")
+    print("PASS: built place has only Moon, DustLayer, Vacuum and Base server/client entry scripts")
 
 prefix = r'''
 local mt = {}

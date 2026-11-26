@@ -13,7 +13,7 @@ end
 function Model.create()
 	local tool=Instance.new("Tool")
 	tool.Name=Config.Name
-	tool.ToolTip="Hold to vacuum • 30 dust capacity • R: empty chamber (discard dust)"
+	tool.ToolTip="Hold to vacuum • 30 dust capacity • Sell Dust in the HUD"
 	tool.CanBeDropped=false
 	tool.RequiresHandle=true
 	tool.Grip=CFrame.identity

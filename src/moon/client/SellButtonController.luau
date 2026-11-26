@@ -1,0 +1,32 @@
+-- The client sends intent only. Inventory and rewards never travel to the server.
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum")
+local Controller={}
+
+function Controller.start(hud)
+	task.spawn(function()
+		local request=Shared:WaitForChild("SellDust")
+		local result=Shared:WaitForChild("SaleResult")
+		if not hud.gui.Parent then return end
+		hud.sellConnected=true
+		local lastClick=-math.huge
+		table.insert(hud.connections,hud.sell.Activated:Connect(function()
+			if not hud.sellEnabled or os.clock()-lastClick<.75 then return end
+			lastClick=os.clock()
+			hud.sellPending=true
+			hud:refresh()
+			request:FireServer()
+		end))
+		table.insert(hud.connections,result.OnClientEvent:Connect(function(status,amount)
+			hud.sellPending=status=="Pending" or status=="SessionLost"
+			if status=="Sold" then hud:notifySale(string.format("+%d Coins",amount),true)
+			elseif status=="Pending" then hud:notifySale("Saving sale…",false)
+			elseif status=="SessionLost" then hud:notifySale("Please rejoin",false)
+			elseif status=="Unavailable" then hud:notifySale("Coins reconnecting",false)
+			elseif status=="Empty" then hud:notifySale("No dust to sell",false) end
+			hud:refresh()
+		end))
+		hud:refresh()
+	end)
+end
+
+return Controller

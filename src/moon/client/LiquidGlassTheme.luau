@@ -4,7 +4,7 @@ local Theme={
 	Colors={
 		Tint=Color3.fromRGB(184,216,237),Deep=Color3.fromRGB(38,60,82),
 		White=Color3.fromRGB(243,250,255),Cyan=Color3.fromRGB(131,241,230),
-		Secondary=Color3.fromRGB(173,197,212),Credits=Color3.fromRGB(255,213,138),
+		Secondary=Color3.fromRGB(173,197,212),Coins=Color3.fromRGB(255,213,138),
 		Warning=Color3.fromRGB(246,184,93),
 	},
 	Transparency=0.34,Radius=22,ButtonRadius=18,Border=1,

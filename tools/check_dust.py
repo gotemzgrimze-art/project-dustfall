@@ -155,6 +155,19 @@ assert(service.state.version==1)
 assert(notifications==1)
 disconnect()
 print("PASS: actual server collection API radius/limit and single-authoritative removal")
+local footprint={
+ PointToWorldSpace=function(_,v) return planet.Center+vec(v.X,600,v.Z) end,
+ PointToObjectSpace=function(_,v) return v-planet.Center-vec(0,600,0) end,
+}
+local silentCount=0
+local silence=service.subscribe(function(_,cells,silent) assert(silent==true); silentCount+=#cells end)
+local previous=service.state.version
+local cleared=service.clearFootprint(footprint,34,42)
+assert(cleared>100 and service.state.version==previous+cleared and silentCount==cleared)
+assert(service.clearFootprint(footprint,34,42)==0)
+assert(not pcall(service.clearFootprint,footprint,500,500))
+silence()
+print("PASS: bounded construction footprint clears actual dust cells once, broadcasts silently and never calls inventory/economy")
 ''')
 with tempfile.TemporaryDirectory(prefix="dustfall-dust-check-") as directory:
     harness=Path(directory)/"check.luau"

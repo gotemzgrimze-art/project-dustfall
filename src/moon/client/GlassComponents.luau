@@ -120,7 +120,7 @@ function Glass.text(parent,name,text,size,position,fontSize,color)
 	return label
 end
 
-function Glass.button(parent,name,text,size,position)
+function Glass.button(parent,name,text,size,position,accent)
 	local button=Glass.panel(parent,name,size,position,true)
 	button.AutoButtonColor=false
 	button.Text=text
@@ -130,14 +130,15 @@ function Glass.button(parent,name,text,size,position)
 	local scale=Instance.new("UIScale")
 	scale.Parent=button
 	local selected,hovered=false,false
+	accent=accent or Theme.Colors.Cyan
 	local stroke=button.ReflectiveBorder
 	local gradient=button:FindFirstChildOfClass("UIGradient")
 	local defaultGradient=gradient.Color
 	local function update()
 		local policy=Theme.preferences()
-		gradient.Color=if selected then ColorSequence.new(Theme.Colors.Deep:Lerp(Theme.Colors.Cyan,0.28),Theme.Colors.Deep) else defaultGradient
+		gradient.Color=if selected then ColorSequence.new(Theme.Colors.Deep:Lerp(accent,0.28),Theme.Colors.Deep) else defaultGradient
 		Glass.animate(button,{BackgroundTransparency=math.max(0,(Theme.Transparency-(if hovered then 0.06 else 0))*policy.transparency)},Theme.Animation.Hover)
-		Glass.animate(stroke,{Color=if selected then Theme.Colors.Cyan else Theme.Colors.White,Transparency=if selected or hovered then 0.24 else 0.48},Theme.Animation.Hover)
+		Glass.animate(stroke,{Color=if selected then accent else Theme.Colors.White,Transparency=if selected or hovered then 0.24 else 0.48},Theme.Animation.Hover)
 	end
 	button.MouseEnter:Connect(function() hovered=true; update() end)
 	button.MouseLeave:Connect(function() hovered=false; Glass.animate(scale,{Scale=1},0.12); update() end)

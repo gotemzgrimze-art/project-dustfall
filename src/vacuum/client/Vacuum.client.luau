@@ -1,6 +1,5 @@
 local Players=game:GetService("Players")
 local RunService=game:GetService("RunService")
-local Actions=game:GetService("ContextActionService")
 local Input=game:GetService("UserInputService")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum")
 local Config=require(Shared.VacuumConfig)
@@ -34,13 +33,6 @@ local function bind(tool)
 	table.insert(inputConnections,tool.Destroying:Connect(stop))
 end
 
-Actions:BindAction("EmptyMK1Chamber",function(_,state)
-	if not boundTool or boundTool.Parent~=player.Character or Input:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
-	if state==Enum.UserInputState.Begin then stop(); intent:FireServer("Empty") end
-	return Enum.ContextActionResult.Sink
-end,true,Enum.KeyCode.R)
-Actions:SetTitle("EmptyMK1Chamber","Empty dust")
-Actions:SetPosition("EmptyMK1Chamber",UDim2.new(1,-70,1,-230))
 Input.WindowFocusReleased:Connect(stop)
 local characterConnections={}
 local function watchCharacter(character)

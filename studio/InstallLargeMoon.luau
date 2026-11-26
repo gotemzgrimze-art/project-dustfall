@@ -653,6 +653,10 @@ function Controller.step(dt)
 		end
 		local smoothUp = Surface.unit(state.manager.UpDirection:Lerp(up,1-math.exp(-dt*18)),up)
 		state.manager.UpDirection = smoothUp
+		local floors={workspace.Terrain}
+		local bases=workspace:FindFirstChild("DustfallBases")
+		if bases then table.insert(floors,bases) end
+		state.ray.FilterDescendantsInstances=floors
 		local hit = workspace:Raycast(root.Position,-up*(state.ground.GroundOffset+Config.Movement.GroundMargin),state.ray)
 		local floorOK = hit and hit.Normal:Dot(up) >= math.cos(math.rad(Config.Movement.MaxSlopeDegrees))
 		state.grounded = floorOK and now >= state.ignoreGround and root.AssemblyLinearVelocity:Dot(hit.Normal) <= 3 or false
@@ -850,7 +854,7 @@ function Glass.text(parent,name,text,size,position,fontSize,color)
 	return label
 end
 
-function Glass.button(parent,name,text,size,position)
+function Glass.button(parent,name,text,size,position,accent)
 	local button=Glass.panel(parent,name,size,position,true)
 	button.AutoButtonColor=false
 	button.Text=text
@@ -860,14 +864,15 @@ function Glass.button(parent,name,text,size,position)
 	local scale=Instance.new("UIScale")
 	scale.Parent=button
 	local selected,hovered=false,false
+	accent=accent or Theme.Colors.Cyan
 	local stroke=button.ReflectiveBorder
 	local gradient=button:FindFirstChildOfClass("UIGradient")
 	local defaultGradient=gradient.Color
 	local function update()
 		local policy=Theme.preferences()
-		gradient.Color=if selected then ColorSequence.new(Theme.Colors.Deep:Lerp(Theme.Colors.Cyan,0.28),Theme.Colors.Deep) else defaultGradient
+		gradient.Color=if selected then ColorSequence.new(Theme.Colors.Deep:Lerp(accent,0.28),Theme.Colors.Deep) else defaultGradient
 		Glass.animate(button,{BackgroundTransparency=math.max(0,(Theme.Transparency-(if hovered then 0.06 else 0))*policy.transparency)},Theme.Animation.Hover)
-		Glass.animate(stroke,{Color=if selected then Theme.Colors.Cyan else Theme.Colors.White,Transparency=if selected or hovered then 0.24 else 0.48},Theme.Animation.Hover)
+		Glass.animate(stroke,{Color=if selected then accent else Theme.Colors.White,Transparency=if selected or hovered then 0.24 else 0.48},Theme.Animation.Hover)
 	end
 	button.MouseEnter:Connect(function() hovered=true; update() end)
 	button.MouseLeave:Connect(function() hovered=false; Glass.animate(scale,{Scale=1},0.12); update() end)
@@ -916,28 +921,30 @@ return Glass
 install(client,"ModuleScript","HUDLayout",[=[local Layout={}
 
 -- Pixel geometry is relative to a CoreUISafeInsets root, never raw screen size.
-function Layout.calculate(width,height)
+function Layout.calculate(width,height,touch)
 	local margin=if width<600 then 12 else 20
 	local wide=width>=760
 	local collapsed=width<600 or height<520
-	local creditsWidth=if width<600 then 120 else 160
-	local locationWidth=math.min(248,width-creditsWidth-margin*3)
-	local progressWidth=if wide then math.min(280,width-locationWidth-creditsWidth-margin*4) else math.min(360,width-margin*2)
+	local coinsWidth=if width<600 then 120 else 160
+	local locationWidth=math.min(248,width-coinsWidth-margin*3)
+	local progressWidth=if wide then math.min(280,width-locationWidth-coinsWidth-margin*4) else math.min(360,width-margin*2)
 	local progressY=if wide then margin else margin+84
-	local progressX=if wide then math.clamp((width-progressWidth)/2,margin*2+locationWidth,width-creditsWidth-margin*2-progressWidth) else (width-progressWidth)/2
+	local progressX=if wide then math.clamp((width-progressWidth)/2,margin*2+locationWidth,width-coinsWidth-margin*2-progressWidth) else (width-progressWidth)/2
 	local navY=if wide then margin+100 else progressY+84
 	local storageWidth=math.min(244,width-margin*2)
 	local storageX=width-margin-storageWidth
 	local storageY=height-margin-84
+	local sellY=if touch then math.max(height-232,margin+86) else storageY-58
 	local popupHeight=math.max(48,math.min(282,height-navY-64))
 	if margin+150>storageX then popupHeight=math.max(48,math.min(popupHeight,storageY-navY-52-margin)) end
 	return {
 		location={margin,margin,locationWidth,74},
-		credits={width-margin-creditsWidth,margin,creditsWidth,74},
+		coins={width-margin-coinsWidth,margin,coinsWidth,74},
 		progress={progressX,progressY,progressWidth,74},
 		nav={margin,navY,124,if collapsed then 46 else 282},
 		navPopup={margin,navY+52,150,popupHeight},
 		storage={storageX,storageY,storageWidth,84},
+		sell={storageX,sellY,storageWidth,48},
 		menu={math.max(margin,(width-math.min(540,width-margin*2))/2),margin,math.min(540,width-margin*2),math.max(180,math.min(430,height-margin*2))},
 		collapsed=collapsed,
 	}
@@ -951,15 +958,18 @@ local function number(value)
 	return typeof(value)=="number" and value==value and math.abs(value)<math.huge
 end
 
-function Model.values(attributes,toolName,moonProgress)
-	local credits=attributes.Credits
+function Model.values(attributes,toolName,moonProgress,coinRate)
+	local coins=attributes.Coins
 	local dust,capacity=attributes.Dust,attributes.DustCapacity
 	local storage=number(dust) and number(capacity) and capacity>0 and dust>=0
 	local zone=attributes.ZoneCleaningPercent
 	local zoneAvailable=number(zone)
 	local progress=if zoneAvailable then math.clamp(zone/100,0,1) elseif number(moonProgress) then math.clamp(moonProgress,0,1) else nil
 	return {
-		credits=if number(credits) then string.format("%s",math.floor(credits)) else "—",
+		coins=if number(coins) then string.format("%s",math.floor(coins)) else "—",
+		canSell=storage and dust>0 and attributes.CoinsReady==true and attributes.SellingDust~=true,
+		earnings=if storage then math.floor(dust*(coinRate or 1)) else 0,
+		selling=attributes.SellingDust==true,
 		storage=if storage then string.format("%d / %d",math.floor(dust),math.floor(capacity)) else "— / —",
 		storageRatio=if storage then math.clamp(dust/capacity,0,1) else nil,
 		full=storage and dust>=capacity,
@@ -977,6 +987,9 @@ local Theme=require(script.Parent.LiquidGlassTheme)
 local Glass=require(script.Parent.GlassComponents)
 local Layout=require(script.Parent.HUDLayout)
 local Model=require(script.Parent.HUDModel)
+local EconomyConfig=require(game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum").EconomyConfig)
+local SellButton=require(script.Parent.SellButtonController)
+local Input=game:GetService("UserInputService")
 local HUD={}
 HUD.__index=HUD
 local singleton
@@ -990,18 +1003,43 @@ function HUD:refresh()
 	local player=Players.LocalPlayer
 	local character=player.Character
 	local tool=character and character:FindFirstChildOfClass("Tool")
-	local values=Model.values({Credits=player:GetAttribute("Credits"),Dust=player:GetAttribute("Dust"),
-		DustCapacity=player:GetAttribute("DustCapacity"),ZoneCleaningPercent=player:GetAttribute("ZoneCleaningPercent")},tool and tool.Name,self.moonProgress)
+	local values=Model.values({Coins=player:GetAttribute("Coins"),Dust=player:GetAttribute("Dust"),
+		CoinsReady=player:GetAttribute("CoinsReady"),SellingDust=player:GetAttribute("SellingDust"),
+		DustCapacity=player:GetAttribute("DustCapacity"),ZoneCleaningPercent=player:GetAttribute("ZoneCleaningPercent")},tool and tool.Name,self.moonProgress,EconomyConfig.DUST_TO_COIN_RATE)
 	self.values=values
-	self.creditValue.Text=values.credits
+	self.coinValue.Text=values.coins
 	self.toolValue.Text=values.tool
-	self.storageValue.Text="DUST STORAGE   "..values.storage
+	self.storageValue.Text=(if values.full then "STORAGE FULL   " else "DUST STORAGE   ")..values.storage
+	self.storageValue.TextColor3=if values.full then Theme.Colors.Warning else Theme.Colors.Secondary
+	local pending=values.selling or self.sellPending
+	self.sellEnabled=values.canSell and self.sellConnected and not pending
+	self.sell.Text=if pending then "SAVING SALE…" elseif player:GetAttribute("CoinsReady")~=true then "COINS CONNECTING…" else string.format("SELL DUST — +%d COINS",values.earnings)
+	self.sell.TextTransparency=if self.sellEnabled then 0 else 0.45
+	self.sell.Active=self.sellEnabled==true
+	self.sell.Selectable=self.sellEnabled==true
+	self.sellSelect(values.full or self.sellEnabled==true)
 	self.storageBar(values.storageRatio,values.full)
 	self.progressTitle.Text=if self.loading~=nil then "PREPARING MOON" else values.progressTitle
 	self.progressValue.Text=if self.loading~=nil then string.format("%d%%",self.loading) else values.progressText
 	self.zoneBar(if self.loading~=nil then self.loading/100 else values.progress,false)
-	self.status.Text=self.diagnostic or self.worldStatus or "WASD · Space to jump · Right-drag to look"
+	self.status.Text=if self.baseNotice and os.clock()<self.baseNotice.untilTime then self.baseNotice.text else self.diagnostic or self.worldStatus or "WASD · Space to jump · Right-drag to look"
 	if self.selected=="Tools" and self.menuText then self.menuText.Text="Equipped: "..values.tool.."\n\nEquipment purchases are not available in this build." end
+end
+
+function HUD:notifyBase(text)
+	self.baseNotice={text=text,untilTime=os.clock()+4}
+	self:refresh()
+end
+
+function HUD:notifySale(text,earned)
+	self.noticeToken=(self.noticeToken or 0)+1
+	local token=self.noticeToken
+	self.saleNotice.Text=text
+	self.saleNotice.TextColor3=if earned then Theme.Colors.Coins else Theme.Colors.Secondary
+	self.saleNotice.TextTransparency=0
+	task.delay(4,function()
+		if self.gui.Parent and self.noticeToken==token then Glass.animate(self.saleNotice,{TextTransparency=1},.3) end
+	end)
 end
 
 function HUD:SetLoading(percent)
@@ -1058,7 +1096,15 @@ function HUD:open(name)
 	end
 	if name=="Tools" then
 		self.menuText=paragraph("Equipped: "..self.values.tool.."\n\nEquipment purchases are not available in this build.")
-	elseif name=="Base" then paragraph("Base construction is not available in this build. No purchases or building actions are enabled.")
+	elseif name=="Base" then
+		local config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
+		paragraph("Your lunar habitat • walk onto ground pads to build.\nAll four starter stages are FREE.")
+		local rows={}
+		for _,definition in config.Buildings do
+			table.insert(rows,(if Players.LocalPlayer:GetAttribute(definition.SaveKey) then "✓ " else "○ ")..definition.Name)
+		end
+		paragraph(table.concat(rows,"\n"))
+		paragraph("The collector and Sell Dust button share your 1 Dust = 1 Coin inventory. Future paid expansions are not enabled.")
 	elseif name=="Robots" then paragraph("Robot management is not available in this build. Robot purchases and upgrades are not connected.")
 	elseif name=="Planets" then
 		local config=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetConfig)
@@ -1093,12 +1139,13 @@ function HUD:checkpoints(remote) self.checkpointRemote=remote end
 
 function HUD:resize()
 	if self.root.AbsoluteSize.X<280 or self.root.AbsoluteSize.Y<240 then return end
-	local layout=Layout.calculate(self.root.AbsoluteSize.X,self.root.AbsoluteSize.Y)
+	local layout=Layout.calculate(self.root.AbsoluteSize.X,self.root.AbsoluteSize.Y,Input.TouchEnabled)
 	self.layout=layout
 	rectangle(self.location,layout.location)
-	rectangle(self.credits,layout.credits)
+	rectangle(self.coins,layout.coins)
 	rectangle(self.progress,layout.progress)
 	rectangle(self.storage,layout.storage)
+	rectangle(self.sell,layout.sell)
 	rectangle(self.navToggle,layout.nav)
 	self.navToggle.Visible=layout.collapsed
 	rectangle(self.nav,if layout.collapsed then layout.navPopup else layout.nav)
@@ -1132,9 +1179,10 @@ function HUD.get()
 	self.location=Glass.panel(root,"Location",size,position)
 	self.locationTitle=Glass.text(self.location,"PlanetLevel","MOON   ·   LEVEL —",UDim2.new(1,-32,0,20),UDim2.fromOffset(16,10),12,Theme.Colors.Secondary)
 	self.zoneName=Glass.text(self.location,"Zone","Preparing Moon…",UDim2.new(1,-32,0,30),UDim2.fromOffset(16,33),17)
-	self.credits=Glass.panel(root,"Credits",size,position)
-	Glass.text(self.credits,"Title","CREDITS",UDim2.new(1,-32,0,18),UDim2.fromOffset(16,10),12,Theme.Colors.Secondary)
-	self.creditValue=Glass.text(self.credits,"Balance","—",UDim2.new(1,-32,0,30),UDim2.fromOffset(16,32),23,Theme.Colors.Credits)
+	self.coins=Glass.panel(root,"Coins",size,position)
+	Glass.text(self.coins,"Title","COINS",UDim2.new(1,-32,0,18),UDim2.fromOffset(16,7),12,Theme.Colors.Secondary)
+	self.coinValue=Glass.text(self.coins,"Balance","—",UDim2.new(1,-32,0,26),UDim2.fromOffset(16,27),23,Theme.Colors.Coins)
+	self.saleNotice=Glass.text(self.coins,"SaleNotice","",UDim2.new(1,-24,0,16),UDim2.fromOffset(12,54),11,Theme.Colors.Coins)
 	self.progress=Glass.panel(root,"ZoneProgress",size,position)
 	self.progressTitle=Glass.text(self.progress,"Title","ZONE CLEANING",UDim2.new(0.7,-16,0,18),UDim2.fromOffset(14,10),11,Theme.Colors.Secondary)
 	self.progressValue=Glass.text(self.progress,"Percent","—",UDim2.new(0.3,-14,0,18),UDim2.new(0.7,0,0,10),12)
@@ -1145,6 +1193,15 @@ function HUD.get()
 	self.toolValue=Glass.text(self.storage,"EquippedVacuum","No vacuum equipped",UDim2.new(1,-32,0,22),UDim2.fromOffset(16,10),14)
 	self.storageValue=Glass.text(self.storage,"Storage","DUST STORAGE   — / —",UDim2.new(1,-32,0,18),UDim2.fromOffset(16,36),12,Theme.Colors.Secondary)
 	self.storageBar=Glass.progress(self.storage,"StorageBar",UDim2.fromOffset(16,64),UDim2.new(1,-32,0,7))
+	self.sell,self.sellSelect=Glass.button(root,"SellDust","COINS CONNECTING…",UDim2.fromOffset(244,48),position,Theme.Colors.Coins)
+	self.sell.TextSize=12
+	local coin=Glass.text(self.sell,"CoinIcon","C",UDim2.fromOffset(16,18),UDim2.new(0,8,.5,-9),11,Theme.Colors.Coins)
+	coin.TextXAlignment=Enum.TextXAlignment.Center
+	coin.BackgroundColor3=Theme.Colors.Coins
+	coin.BackgroundTransparency=.85
+	local coinCorner=Instance.new("UICorner")
+	coinCorner.CornerRadius=UDim.new(1,0)
+	coinCorner.Parent=coin
 	self.nav=Glass.panel(root,"Navigation",UDim2.fromOffset(124,282),position)
 	local scroll=Instance.new("ScrollingFrame")
 	scroll.BackgroundTransparency=1
@@ -1178,7 +1235,7 @@ function HUD.get()
 	self.body.CanvasSize=UDim2.new()
 	self.body.AutomaticCanvasSize=Enum.AutomaticSize.Y
 	self.body.Parent=self.menu
-	for _,name in {"Credits","Dust","DustCapacity","ZoneCleaningPercent"} do
+	for _,name in {"Coins","CoinsReady","SellingDust","Dust","DustCapacity","ZoneCleaningPercent"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end
 	local characterConnections={}
@@ -1196,6 +1253,7 @@ function HUD.get()
 	end)
 	self:resize()
 	self:refresh()
+	SellButton.start(self)
 	return self
 end
 
@@ -1207,7 +1265,7 @@ local Theme={
 	Colors={
 		Tint=Color3.fromRGB(184,216,237),Deep=Color3.fromRGB(38,60,82),
 		White=Color3.fromRGB(243,250,255),Cyan=Color3.fromRGB(131,241,230),
-		Secondary=Color3.fromRGB(173,197,212),Credits=Color3.fromRGB(255,213,138),
+		Secondary=Color3.fromRGB(173,197,212),Coins=Color3.fromRGB(255,213,138),
 		Warning=Color3.fromRGB(246,184,93),
 	},
 	Transparency=0.34,Radius=22,ButtonRadius=18,Border=1,
@@ -1440,6 +1498,39 @@ end
 
 return Movement
 ]=])
+install(client,"ModuleScript","SellButtonController",[=[-- The client sends intent only. Inventory and rewards never travel to the server.
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum")
+local Controller={}
+
+function Controller.start(hud)
+	task.spawn(function()
+		local request=Shared:WaitForChild("SellDust")
+		local result=Shared:WaitForChild("SaleResult")
+		if not hud.gui.Parent then return end
+		hud.sellConnected=true
+		local lastClick=-math.huge
+		table.insert(hud.connections,hud.sell.Activated:Connect(function()
+			if not hud.sellEnabled or os.clock()-lastClick<.75 then return end
+			lastClick=os.clock()
+			hud.sellPending=true
+			hud:refresh()
+			request:FireServer()
+		end))
+		table.insert(hud.connections,result.OnClientEvent:Connect(function(status,amount)
+			hud.sellPending=status=="Pending" or status=="SessionLost"
+			if status=="Sold" then hud:notifySale(string.format("+%d Coins",amount),true)
+			elseif status=="Pending" then hud:notifySale("Saving sale…",false)
+			elseif status=="SessionLost" then hud:notifySale("Please rejoin",false)
+			elseif status=="Unavailable" then hud:notifySale("Coins reconnecting",false)
+			elseif status=="Empty" then hud:notifySale("No dust to sell",false) end
+			hud:refresh()
+		end))
+		hud:refresh()
+	end)
+end
+
+return Controller
+]=])
 local dustshared=folder(game:GetService("ReplicatedStorage"),"DustfallDust")
 local dustserver=folder(game:GetService("ServerScriptService"),"DustRuntime")
 local dustclient=folder(game:GetService("StarterPlayer").StarterPlayerScripts,"DustRuntime")
@@ -1637,7 +1728,7 @@ local world=workspace:WaitForChild("DustfallMoonWorld")
 while not world:GetAttribute("Ready") do world:GetAttributeChangedSignal("Ready"):Wait() end
 local events=Instance.new("RemoteEvent")
 events.Name,events.Parent="DustChanges",Shared
-Service.subscribe(function(version,cells) events:FireAllClients(version,cells) end)
+Service.subscribe(function(version,cells,silent) events:FireAllClients(version,cells,silent) end)
 local intent=Instance.new("RemoteEvent")
 intent.Name,intent.Parent="DebugClean",Shared
 local snapshot=Instance.new("RemoteFunction")
@@ -1733,6 +1824,25 @@ function Service.cleanAt(position,radius,limit,eligible)
 	return removed
 end
 
+-- Construction removes surface cells without touching inventory or issuing rewards.
+function Service.clearFootprint(frame,width,depth)
+	assert(width>0 and width<=50 and depth>0 and depth<=60,"Unbounded construction footprint")
+	local removed,seen={},{}
+	for x=-width/2,width/2,1 do for z=-depth/2,depth/2,1 do
+		local direction=(frame:PointToWorldSpace(Vector3.new(x,0,z))-Planet.Center).Unit
+		local face,xx,yy=Grid.cell(direction)
+		local key=face..":"..xx..":"..yy
+		if seen[key] then continue end
+		seen[key]=true
+		local _,point=Surface.sample(Grid.direction(face,xx+.5,yy+.5))
+		local localPoint=frame:PointToObjectSpace(point)
+		if math.abs(localPoint.X)<=width/2+1.5 and math.abs(localPoint.Z)<=depth/2+1.5 and Service.state:remove(face,xx,yy) then
+			table.insert(removed,{face,xx,yy,0,point})
+		end
+	end end
+	if #removed>0 then for callback in listeners do callback(Service.state.version,removed,true) end end
+	return #removed
+end
 return Service
 ]=])
 install(dustclient,"ModuleScript","DustBackend",[=[local AssetService=game:GetService("AssetService")
@@ -1898,8 +2008,8 @@ local intent=Shared:WaitForChild("DebugClean")
 local pending={}
 local renderer
 
-local function changes(version,cells)
-	if not renderer then table.insert(pending,{version,cells}); return end
+local function changes(version,cells,silent)
+	if not renderer then table.insert(pending,{version,cells,silent}); return end
 	if version<=renderer.state.version then return end
 	for _,cell in cells do
 		renderer.state:remove(cell[1],cell[2],cell[3])
@@ -1908,7 +2018,7 @@ local function changes(version,cells)
 		renderer.dirty[cell[1]]=true
 		local character=player.Character
 		local root=character and character:FindFirstChild("HumanoidRootPart")
-		if root and (root.Position-cell[5]).Magnitude<60 then
+		if not silent and root and (root.Position-cell[5]).Magnitude<60 then
 			local puff=Instance.new("Part")
 			puff.Anchored=true
 			puff.Transparency=1
@@ -1933,7 +2043,7 @@ events.OnClientEvent:Connect(changes)
 local data=snapshot:InvokeServer()
 assert(data,"Dust snapshot was rate limited; rejoin to initialize")
 renderer=Renderer.new(State.fromSnapshot(data))
-for _,event in pending do changes(event[1],event[2]) end
+for _,event in pending do changes(event[1],event[2],event[3]) end
 pending={}
 
 local hud=require(player.PlayerScripts:WaitForChild("MoonRuntime"):WaitForChild("LiquidGlassHUD")).get()
@@ -2084,6 +2194,17 @@ function Budget.advance(tokens,dt,rate,active)
 end
 return Budget
 ]=])
+install(vacuumshared,"ModuleScript","EconomyConfig",[=[return {
+	DUST_TO_COIN_RATE=1,
+	StoreName="DustfallPlayerData_v1",
+	StudioSuffix="_Studio",
+	LeaseSeconds=120,
+	RefreshSeconds=30,
+	RetrySeconds=5,
+	RequestCooldown=0.75,
+	MaxCoins=9000000000000000,
+}
+]=])
 install(vacuumshared,"ModuleScript","MK1Geometry",[=[-- Generated index; components are split to avoid oversized Source properties.
 return {parts={require(script.Parent.MK1Geometry_MotorHousing),require(script.Parent.MK1Geometry_WhiteShell),require(script.Parent.MK1Geometry_Mechanicals),require(script.Parent.MK1Geometry_ChamberGlass),require(script.Parent.MK1Geometry_SafetyTrim),require(script.Parent.MK1Geometry_Turbine),require(script.Parent.MK1Geometry_StatusLights),require(script.Parent.MK1Geometry_Trigger),require(script.Parent.MK1Geometry_DustFill),require(script.Parent.MK1Geometry_LogoPlate)},nozzle={0,-0.4,-1.66}}
 ]=])
@@ -2124,10 +2245,332 @@ install(vacuumshared,"ModuleScript","VacuumConfig",[=[return {
 	HoldOffset=CFrame.new(0.85,-0.45,-0.8)*CFrame.Angles(math.rad(-25),0,0),
 	HandContact=CFrame.new(0,-0.30,0.17),
 	NozzleOffset=CFrame.new(0,-0.40,-1.66),
-	DiscardCooldown=1,
 	SuctionSoundId="", -- Set only an audio ID the experience is authorized to use.
 	TurbineSpeed=32,
 }
+]=])
+install(vacuumserver,"ModuleScript","CoinLedger",[=[-- Pure DataStore transformations. No callback mutates the input, yields,
+-- assigns defaults to failed reads, or overwrites unknown future player fields.
+local Config=require(game:GetService("ReplicatedStorage").DustfallVacuum.EconomyConfig)
+local Ledger={}
+assert(Config.DUST_TO_COIN_RATE==1,"This economy requires exactly 1 Dust = 1 Coin")
+
+local function integer(value)
+	return type(value)=="number" and value==value and value>=0 and value%1==0 and value<=Config.MaxCoins
+end
+
+local function read(value)
+	if value==nil then return {schemaVersion=1,Coins=0,saleSequence=0,saleAmount=0} end
+	assert(type(value)=="table" and integer(value.Coins),"Invalid saved Coins data; refusing default overwrite")
+	assert(value.schemaVersion==nil or value.schemaVersion==1,"Unsupported saved data schema")
+	local record=table.clone(value)
+	record.schemaVersion=1
+	record.saleSequence=record.saleSequence or 0
+	record.saleAmount=record.saleAmount or 0
+	assert(integer(record.saleSequence) and integer(record.saleAmount),"Invalid transaction sequence")
+	if record.sessionId~=nil then
+		assert(type(record.sessionId)=="string" and integer(record.leaseUntil),"Invalid saved session lock")
+	end
+	return record
+end
+
+function Ledger.base(value,owner)
+	local source=value.base
+	if source==nil then return {version=1,ownerId=owner,purchased={},levels={},expansions={}} end
+	assert(type(source)=="table" and source.version==1 and source.ownerId==owner,"Invalid base ownership/schema")
+	assert(type(source.purchased)=="table" and type(source.levels)=="table" and type(source.expansions)=="table","Invalid saved base")
+	local base=table.clone(source)
+	base.purchased,base.levels,base.expansions=table.clone(source.purchased),table.clone(source.levels),table.clone(source.expansions)
+	return base
+end
+
+function Ledger.claim(value,session,now,owner)
+	local record=read(value)
+	if record.sessionId and record.sessionId~=session and record.leaseUntil>now then return nil,"SessionBusy" end
+	if record.sessionId~=session then record.saleSequence,record.saleAmount=0,0 end
+	record.sessionId,record.leaseUntil=session,now+Config.LeaseSeconds
+	if owner then record.base=Ledger.base(record,owner) end
+	return record
+end
+
+function Ledger.build(value,session,owner,definition,now)
+	local record=read(value)
+	if record.sessionId~=session then return nil,"SessionLost" end
+	local base=Ledger.base(record,owner)
+	-- Purchase flag is the idempotency key, so unknown-outcome retries never charge twice.
+	if base.purchased[definition.SaveKey]~=true then
+		for _,key in definition.Prerequisites do if base.purchased[key]~=true then return nil,"Prerequisite" end end
+		assert(integer(definition.Price),"Invalid server building price")
+		if record.Coins<definition.Price then return nil,"InsufficientCoins" end
+		record.Coins-=definition.Price
+		base.purchased[definition.SaveKey]=true
+		base.levels[definition.Id]=1
+	end
+	record.base=base
+	record.leaseUntil=now+Config.LeaseSeconds
+	return record
+end
+
+function Ledger.renew(value,session,now)
+	local record=read(value)
+	if record.sessionId~=session then return nil,"SessionLost" end
+	record.leaseUntil=now+Config.LeaseSeconds
+	return record
+end
+
+function Ledger.sell(value,session,sequence,dust,now)
+	local record=read(value)
+	if record.sessionId~=session then return nil,"SessionLost" end
+	assert(integer(sequence) and sequence>0 and integer(dust) and dust>0,"Invalid server sale")
+	if sequence==record.saleSequence then
+		assert(record.saleAmount==dust,"Sale retry amount changed")
+	elseif sequence==record.saleSequence+1 then
+		local amount=dust*Config.DUST_TO_COIN_RATE
+		assert(record.Coins<=Config.MaxCoins-amount,"Coins overflow")
+		record.Coins+=amount
+		record.saleSequence,record.saleAmount=sequence,dust
+	else return nil,"SequenceMismatch" end
+	-- UpdateAsync rechecks ownership atomically, including after an expired lease.
+	-- If a new server claimed first, the callback above rejects the old owner.
+	record.leaseUntil=now+Config.LeaseSeconds
+	return record
+end
+
+function Ledger.release(value,session)
+	if value==nil then return nil end
+	local record=read(value)
+	if record.sessionId~=session then return nil,"SessionLost" end
+	record.sessionId,record.leaseUntil=nil,nil
+	return record
+end
+
+return Ledger
+]=])
+install(vacuumserver,"ModuleScript","EconomyService",[=[local Players=game:GetService("Players")
+local RunService=game:GetService("RunService")
+local HttpService=game:GetService("HttpService")
+local Config=require(game:GetService("ReplicatedStorage").DustfallVacuum.EconomyConfig)
+local Ledger=require(script.Parent.CoinLedger)
+local BaseConfig=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
+local name=Config.StoreName..(if RunService:IsStudio() then Config.StudioSuffix else "")
+local DataStores=game:GetService("DataStoreService")
+local store
+local Economy={}
+local accounts={}
+local shuttingDown=false
+
+local function publish(player,account)
+	if accounts[player]~=account or not player.Parent then return end
+	player:SetAttribute("CoinsReady",account.ready and account.expires>os.time() and not account.closing)
+	player:SetAttribute("EconomyStatus",account.status)
+	if account.coins~=nil then player:SetAttribute("Coins",account.coins) end
+end
+
+local function update(player,account,transform)
+	if account.busy then return nil,"Busy" end
+	account.busy=true
+	local outcome,reason
+	for attempt=1,3 do
+		local ok,result=pcall(function()
+			-- An unpublished Studio place can reject GetDataStore itself. Keep
+			-- that failure inside the retry boundary so the vacuum still loads.
+			store=store or DataStores:GetDataStore(name)
+			return store:UpdateAsync("player_"..player.UserId,function(old)
+				local value,message=transform(old)
+				reason=message
+				return value
+			end)
+		end)
+		if ok then outcome=result; if not outcome then reason=reason or "Unavailable" end; break end
+		reason="Unavailable"
+		warn("Dustfall Coins request failed for "..player.UserId..": "..tostring(result))
+		if attempt<3 then task.wait(attempt*0.5) end
+	end
+	account.busy=false
+	if accounts[player]~=account then return nil,"Closed" end
+	return outcome,reason
+end
+
+function Economy.ready(player)
+	local account=accounts[player]
+	return account~=nil and account.ready and not account.closing and not shuttingDown and account.expires>os.time()
+end
+
+function Economy.open(player)
+	if accounts[player] or shuttingDown then return end
+	local account={session=HttpService:GenerateGUID(false),ready=false,busy=false,expires=0,status="Loading Coins"}
+	accounts[player]=account
+	player:SetAttribute("Coins",nil)
+	publish(player,account)
+	while accounts[player]==account and player.Parent==Players and not account.closing do
+		local result,reason=update(player,account,function(old) return Ledger.claim(old,account.session,os.time(),player.UserId) end)
+		if result then
+			account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+			account.base=Ledger.base(result,player.UserId)
+			account.ready,account.status=true,"Ready"
+			publish(player,account)
+			return
+		end
+		account.status=if reason=="SessionBusy" then "Waiting for previous session" else "Coins unavailable; retrying"
+		publish(player,account)
+		task.wait(Config.RetrySeconds)
+	end
+end
+
+function Economy.base(player)
+	local account=accounts[player]
+	return if Economy.ready(player) then Ledger.base({base=account.base},player.UserId) else nil
+end
+
+function Economy.build(player,id)
+	local account=accounts[player]
+	if not account or account.closing then return nil,"Closed" end
+	local definition
+	for _,item in BaseConfig.Buildings do if item.Id==id then definition=item; break end end
+	if not definition then return nil,"UnknownBuilding" end
+	local result,reason=update(player,account,function(old)
+		return Ledger.build(old,account.session,player.UserId,definition,os.time())
+	end)
+	if not result then
+		if reason=="SessionLost" then account.ready=false; publish(player,account) end
+		return nil,reason
+	end
+	account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+	account.base=Ledger.base(result,player.UserId)
+	account.ready,account.status=true,"Ready"
+	publish(player,account)
+	return Ledger.base(result,player.UserId)
+end
+
+function Economy.transaction(player,dust)
+	if not Economy.ready(player) then return nil end
+	local account=accounts[player]
+	return {session=account.session,sequence=account.sequence+1,dust=dust}
+end
+
+function Economy.commit(player,transaction)
+	local account=accounts[player]
+	if not account or account.closing or account.session~=transaction.session then return nil,"Closed" end
+	local result,reason=update(player,account,function(old)
+		return Ledger.sell(old,transaction.session,transaction.sequence,transaction.dust,os.time())
+	end)
+	if result then
+		account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+		account.ready,account.status=true,"Ready"
+		publish(player,account)
+		return result.Coins
+	end
+	if reason=="SessionLost" or reason=="SequenceMismatch" then account.ready=false end
+	account.status="Sale pending; retrying save"
+	publish(player,account)
+	return nil,reason
+end
+
+function Economy.close(player)
+	local account=accounts[player]
+	if not account or account.closing then return end
+	account.closing=true
+	account.ready=false
+	publish(player,account)
+	local deadline=os.clock()+20
+	while account.busy and os.clock()<deadline do task.wait(0.1) end
+	if not account.busy then update(player,account,function(old) return Ledger.release(old,account.session) end) end
+	if accounts[player]==account then accounts[player]=nil end
+end
+
+task.spawn(function()
+	while not shuttingDown do
+		task.wait(Config.RefreshSeconds)
+		for player,account in accounts do
+			if account.ready and not account.closing and not account.busy then
+				task.spawn(function()
+					local result,reason=update(player,account,function(old) return Ledger.renew(old,account.session,os.time()) end)
+					if result then account.expires=result.leaseUntil; account.status="Ready"
+					elseif reason=="SessionLost" then account.ready=false; account.status="Coins session unavailable"
+					else account.status="Coins connection interrupted" end
+					publish(player,account)
+				end)
+			end
+		end
+	end
+end)
+
+game:BindToClose(function()
+	shuttingDown=true
+	for player in accounts do task.spawn(Economy.close,player) end
+	local deadline=os.clock()+25
+	while next(accounts) and os.clock()<deadline do task.wait(0.1) end
+end)
+
+return Economy
+]=])
+install(vacuumserver,"ModuleScript","SellService",[=[local Players=game:GetService("Players")
+local Shared=game:GetService("ReplicatedStorage").DustfallVacuum
+local Config=require(Shared.EconomyConfig)
+local Inventory=require(script.Parent.VacuumInventory)
+local Economy=require(script.Parent.EconomyService)
+local Sell={}
+local jobs={}
+local lastRequest={}
+local request,result
+
+function Sell.remove(player)
+	if jobs[player] then jobs[player].cancelled=true end
+	jobs[player],lastRequest[player]=nil,nil
+	task.spawn(Economy.close,player)
+end
+
+function Sell.request(player)
+		if not result then return end
+		if jobs[player] then return end
+		local now=os.clock()
+		if now-(lastRequest[player] or -math.huge)<Config.RequestCooldown then result:FireClient(player,"RateLimited",0); return end
+		lastRequest[player]=now
+		if not Economy.ready(player) then result:FireClient(player,"Unavailable",0); return end
+		local quantity=Inventory.beginSale(player)
+		if not quantity then result:FireClient(player,"Empty",0); return end
+		local transaction=Economy.transaction(player,quantity)
+		if not transaction then
+			Inventory.cancelSale(player)
+			result:FireClient(player,"Unavailable",0)
+			return
+		end
+		local job={quantity=quantity,transaction=transaction}
+		jobs[player]=job
+		task.spawn(function()
+			while not job.cancelled and player.Parent==Players do
+				local balance,reason=Economy.commit(player,transaction)
+				if balance~=nil then
+					if not job.cancelled then
+						Inventory.finishSale(player,quantity)
+						jobs[player]=nil
+						result:FireClient(player,"Sold",quantity*Config.DUST_TO_COIN_RATE)
+					end
+					return
+				end
+				if reason=="Closed" then return end
+				if reason=="SessionLost" or reason=="SequenceMismatch" then
+					result:FireClient(player,"SessionLost",0)
+					return -- Keep dust locked; never retry with a new sale ID.
+				end
+				result:FireClient(player,"Pending",0)
+				task.wait(Config.RetrySeconds)
+			end
+		end)
+end
+
+function Sell.start()
+	request=Instance.new("RemoteEvent")
+	request.Name,request.Parent="SellDust",Shared
+	result=Instance.new("RemoteEvent")
+	result.Name,result.Parent="SaleResult",Shared
+	request.OnServerEvent:Connect(function(player,...)
+		if select("#",...)~=0 then return end
+		Sell.request(player)
+	end)
+end
+
+return Sell
 ]=])
 install(vacuumserver,"Script","Vacuum",[=[local Players=game:GetService("Players")
 local RunService=game:GetService("RunService")
@@ -2136,6 +2579,8 @@ local Shared=Replicated:WaitForChild("DustfallVacuum")
 local Config=require(Shared.VacuumConfig)
 local Budget=require(Shared.CollectionBudget)
 local Inventory=require(script.Parent.VacuumInventory)
+local Economy=require(script.Parent.EconomyService)
+local Sell=require(script.Parent.SellService)
 local Model=require(script.Parent.VacuumModel)
 local Planet=require(Replicated.DustfallMoon.PlanetConfig)
 -- The existing dust service remains the single authoritative resource ledger.
@@ -2144,6 +2589,7 @@ local Dust=require(game:GetService("ServerScriptService").DustRuntime.DustServic
 local intent=Instance.new("RemoteEvent")
 intent.Name,intent.Parent="VacuumIntent",Shared
 local states={}
+Sell.start()
 
 local function stop(state)
 	state.active,state.tokens=false,0
@@ -2164,7 +2610,7 @@ local function spawn(player,character)
 	local old=states[player]
 	if old then stop(old); Model.releasePose(old); if old.tool then old.tool:Destroy() end end
 	local tool,nozzle=Model.create()
-	local state={tool=tool,nozzle=nozzle,active=false,tokens=0,lastIntent=0,lastPacket=-math.huge,lastDiscard=-math.huge}
+	local state={tool=tool,nozzle=nozzle,active=false,tokens=0,lastIntent=0,lastPacket=-math.huge}
 	states[player]=state
 	tool.Unequipped:Connect(function() stop(state); Model.releasePose(state) end)
 	tool.Parent=backpack
@@ -2172,6 +2618,7 @@ end
 
 local function added(player)
 	Inventory.add(player)
+	task.spawn(Economy.open,player)
 	player.CharacterAdded:Connect(function(character) task.spawn(spawn,player,character) end)
 	if player.Character then task.spawn(spawn,player,player.Character) end
 end
@@ -2180,6 +2627,7 @@ Players.PlayerRemoving:Connect(function(player)
 	local state=states[player]
 	if state then Model.releasePose(state) end
 	states[player]=nil
+	Sell.remove(player)
 	Inventory.remove(player)
 end)
 for _,player in Players:GetPlayers() do added(player) end
@@ -2190,12 +2638,7 @@ intent.OnServerEvent:Connect(function(player,action)
 	if action==false then stop(state); return end
 	local now=os.clock()
 	if not valid(player,state) then return end
-	if action=="Empty" then
-		if now-state.lastDiscard<Config.DiscardCooldown then return end
-		state.lastDiscard=now
-		stop(state)
-		Inventory.discard(player)
-	elseif action==true then
+	if action==true then
 		if now-state.lastPacket<0.08 then return end
 		state.lastPacket=now
 		state.active,state.lastIntent=true,now
@@ -2243,6 +2686,7 @@ end)
 install(vacuumserver,"ModuleScript","VacuumInventory",[=[local Config=require(game:GetService("ReplicatedStorage").DustfallVacuum.VacuumConfig)
 local Inventory={}
 local records={}
+local locked={}
 
 local function sync(player)
 	player:SetAttribute("Dust",records[player])
@@ -2252,18 +2696,35 @@ function Inventory.add(player)
 	if records[player]==nil then records[player]=0 end
 	sync(player)
 end
-function Inventory.room(player) return Config.Capacity-(records[player] or Config.Capacity) end
+function Inventory.room(player)
+	return if locked[player] then 0 else Config.Capacity-(records[player] or Config.Capacity)
+end
 function Inventory.collect(player,units)
 	assert(units>=0 and units%1==0 and units<=Inventory.room(player),"Invalid server dust transaction")
 	records[player]+=units
 	sync(player)
 end
-function Inventory.discard(player)
-	if records[player]==nil then return end
-	records[player]=0
-	sync(player)
+function Inventory.beginSale(player)
+	if locked[player] or not records[player] or records[player]<=0 then return nil end
+	locked[player]=true
+	player:SetAttribute("SellingDust",true)
+	return records[player]
 end
-function Inventory.remove(player) records[player]=nil end
+function Inventory.finishSale(player,quantity)
+	if records[player]==nil then return false end
+	assert(locked[player] and records[player]==quantity,"Inventory changed during a sale")
+	records[player]=0
+	locked[player]=nil
+	player:SetAttribute("SellingDust",false)
+	sync(player)
+	return true
+end
+function Inventory.cancelSale(player)
+	-- Only for preflight rejection before any persistent transaction is started.
+	locked[player]=nil
+	player:SetAttribute("SellingDust",false)
+end
+function Inventory.remove(player) records[player]=nil; locked[player]=nil end
 return Inventory
 ]=])
 install(vacuumserver,"ModuleScript","VacuumModel",[=[local Shared=game:GetService("ReplicatedStorage").DustfallVacuum
@@ -2281,7 +2742,7 @@ end
 function Model.create()
 	local tool=Instance.new("Tool")
 	tool.Name=Config.Name
-	tool.ToolTip="Hold to vacuum • 30 dust capacity • R: empty chamber (discard dust)"
+	tool.ToolTip="Hold to vacuum • 30 dust capacity • Sell Dust in the HUD"
 	tool.CanBeDropped=false
 	tool.RequiresHandle=true
 	tool.Grip=CFrame.identity
@@ -2386,7 +2847,6 @@ return Model
 ]=])
 install(vacuumclient,"LocalScript","Vacuum",[=[local Players=game:GetService("Players")
 local RunService=game:GetService("RunService")
-local Actions=game:GetService("ContextActionService")
 local Input=game:GetService("UserInputService")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum")
 local Config=require(Shared.VacuumConfig)
@@ -2420,13 +2880,6 @@ local function bind(tool)
 	table.insert(inputConnections,tool.Destroying:Connect(stop))
 end
 
-Actions:BindAction("EmptyMK1Chamber",function(_,state)
-	if not boundTool or boundTool.Parent~=player.Character or Input:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
-	if state==Enum.UserInputState.Begin then stop(); intent:FireServer("Empty") end
-	return Enum.ContextActionResult.Sink
-end,true,Enum.KeyCode.R)
-Actions:SetTitle("EmptyMK1Chamber","Empty dust")
-Actions:SetPosition("EmptyMK1Chamber",UDim2.new(1,-70,1,-230))
 Input.WindowFocusReleased:Connect(stop)
 local characterConnections={}
 local function watchCharacter(character)
@@ -2702,4 +3155,532 @@ end
 
 return Visuals
 ]=])
-print("Moon, dust and MK1 source installed. BakeMoon is optional; Play generates missing terrain.")
+local baseshared=folder(game:GetService("ReplicatedStorage"),"DustfallBase")
+local baseserver=folder(game:GetService("ServerScriptService"),"BaseRuntime")
+local baseclient=folder(game:GetService("StarterPlayer").StarterPlayerScripts,"BaseRuntime")
+install(baseshared,"ModuleScript","BaseConfig",[=[-- All prices, dependencies, placement and animation timings are server definitions.
+return {
+	MaxPlots=4,
+	PlotOffsets={{-40,-35},{40,-35},{-40,35},{40,35}},
+	FloorSize=Vector3.new(30,1,26),
+	FoundationClearance=1.4,
+	PadOffset=Vector3.new(-10,0,-20),
+	PadRadius=2.35,
+	PollSeconds=.05,
+	ConstructionSeconds=2,
+	ConstructionSoundId="", -- Insert your owned/licensed sound; no invented IDs.
+	Colors={White=Color3.fromRGB(232,237,240),Navy=Color3.fromRGB(50,78,100),
+		Dark=Color3.fromRGB(37,44,56),Cyan=Color3.fromRGB(93,212,208),Orange=Color3.fromRGB(246,184,93),
+		Green=Color3.fromRGB(116,216,153),Red=Color3.fromRGB(219,108,108),Grey=Color3.fromRGB(122,139,151)},
+	Buildings={
+		{Id="Floor",Name="FLOOR",Price=0,Prerequisites={},Model="Floor",SaveKey="FloorBuilt",Position=Vector3.zero,Animation="Rise",Message="FLOOR CONSTRUCTED"},
+		{Id="Walls",Name="WALLS",Price=0,Prerequisites={"FloorBuilt"},Model="Walls",SaveKey="WallsBuilt",Position=Vector3.zero,Animation="Slide",Message="WALLS CONSTRUCTED"},
+		{Id="Roof",Name="ROOF",Price=0,Prerequisites={"WallsBuilt"},Model="Roof",SaveKey="RoofBuilt",Position=Vector3.zero,Animation="Lower",Message="ROOF COMPLETE"},
+		{Id="Collector",Name="DUST COLLECTOR",Price=0,Prerequisites={"RoofBuilt"},Model="Collector",SaveKey="DustCollectorBuilt",Position=Vector3.new(8,0,5),Animation="Rise",Message="DUST COLLECTOR ONLINE"},
+	},
+	-- Deliberately not live pads: add models/functions before enabling paid content.
+	FutureBuildings={
+		{Id="Storage",Price=250,Prerequisites={"DustCollectorBuilt"}},
+		{Id="Solar",Price=500,Prerequisites={"DustCollectorBuilt"}},
+		{Id="Workshop",Price=1000,Prerequisites={"DustCollectorBuilt"}},
+		{Id="Garage",Price=3000,Prerequisites={"DustCollectorBuilt"}},
+		{Id="Factory",Price=5000,Prerequisites={"DustCollectorBuilt"}},
+	},
+}
+]=])
+install(baseshared,"ModuleScript","BaseRecipes",[=[-- Generated by tools/build_base.py. Native geometry fallback + import bounds.
+return {["components"]={["FloorPlate"]={{["shape"]="Panel",["size"]={7.35,0.55,6.35},["position"]={0,0,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={6.95,0.22,5.95},["position"]={0,0.35,0},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.055,0.025,5.5},["position"]={-2.7,0.48,0},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={5.6,0.025,0.06},["position"]={0,0.48,2.5},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0}},["EdgeTrim"]={{["shape"]="Panel",["size"]={7.5,0.6,0.75},["position"]={0,0,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={6.7,0.08,0.12},["position"]={0,0.36,0},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.7,0.05,0.42},["position"]={-2.7,0.34,0},["color"]="Orange",["rotation"]={0,25,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.7,0.05,0.42},["position"]={2.7,0.34,0},["color"]="Orange",["rotation"]={0,25,0},["alpha"]=0}},["Support"]={{["shape"]="Cylinder",["size"]={1.16,1.6,1.16},["position"]={0,-0.6,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.7,0.22,1.7},["position"]={0,-1.5,0},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Ring",["size"]={1.1,0.12,1.1},["position"]={0,-0.1,0},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.6,0.25,1.6},["position"]={0,0.1,0},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0}},["Column"]={{["shape"]="Panel",["size"]={0.9,10.8,0.9},["position"]={0,5.4,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.45,0.55,1.45},["position"]={0,0.3,0},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.35,0.5,1.35},["position"]={0,10.55,0},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.22,6.9,0.12},["position"]={0,5.4,-0.5},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0}},["WallPanel"]={{["shape"]="Panel",["size"]={7.15,10.6,0.65},["position"]={0,5.5,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={6.65,7.1,0.3},["position"]={0,6.7,-0.42},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={6.65,2.4,0.35},["position"]={0,1.8,-0.43},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={5.8,0.09,0.06},["position"]={0,3.15,-0.64},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2,0.09,0.08},["position"]={1.2,1.1,-0.66},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2,0.09,0.08},["position"]={1.2,1.35,-0.66},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2,0.09,0.08},["position"]={1.2,1.6,-0.66},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0}},["Window"]={{["shape"]="Panel",["size"]={7.15,3.1,0.7},["position"]={0,1.8,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={6.6,2.5,0.3},["position"]={0,1.8,-0.4},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={7.15,0.6,0.7},["position"]={0,10.5,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.45,7,0.7},["position"]={-3.3,6.6,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.45,7,0.7},["position"]={3.3,6.6,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={6.2,6.5,0.18},["position"]={0,6.6,0},["color"]="Glass",["rotation"]={0,0,0},["alpha"]=0.42},{["shape"]="Panel",["size"]={6,0.075,0.08},["position"]={0,3.45,-0.4},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0}},["Corner"]={{["shape"]="Cylinder",["size"]={1.44,10.8,1.44},["position"]={0,5.4,0},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.6,0.55,1.6},["position"]={0,0.35,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.6,0.5,1.6},["position"]={0,10.5,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,6,0.12},["position"]={0.57,6,-0.57},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0}},["DoorFrame"]={{["shape"]="Panel",["size"]={1,10.5,1.3},["position"]={-4,5.25,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1,10.5,1.3},["position"]={4,5.25,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={9,1.2,1.4},["position"]={0,10.1,0},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={7,0.16,0.14},["position"]={0,9.3,-0.8},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.3,1.5,0.14},["position"]={-4,5,-0.75},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.3,1.5,0.14},["position"]={4,5,-0.75},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0}},["EntranceJamb"]={{["shape"]="Panel",["size"]={2.8,10.6,0.65},["position"]={0,5.5,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2.4,9,0.3},["position"]={0,5.5,-0.4},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.8,0.08,0.1},["position"]={0,2,-0.6},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.08,5,0.08},["position"]={0,6,-0.6},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0}},["SlidingDoor"]={{["shape"]="Panel",["size"]={3.45,8.5,0.38},["position"]={0,4.5,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2.95,6.9,0.2},["position"]={0,4.7,-0.28},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.08,6.1,0.06},["position"]={1.3,4.7,-0.42},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.3,1.2,0.12},["position"]={0,6,-0.42},["color"]="Glass",["rotation"]={0,0,0},["alpha"]=0.42}},["RoofPanel"]={{["shape"]="Panel",["size"]={7.6,0.55,6.6},["position"]={0,0,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={7.15,0.3,6.1},["position"]={0,0.4,0},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={6.4,0.035,0.09},["position"]={0,0.59,2.6},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0}},["RoofBeam"]={{["shape"]="Panel",["size"]={7.6,0.7,0.8},["position"]={0,0,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={6.7,0.09,0.14},["position"]={0,-0.4,0},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0}},["RoofGable"]={{["shape"]="Arch",["size"]={30,2.4,0.55},["position"]={0,0,0},["color"]="White",["rotation"]={0,0,0},["alpha"]=0}},["RoofVent"]={{["shape"]="Panel",["size"]={4,1.1,3},["position"]={0,0.5,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={3.5,0.3,2.5},["position"]={0,1.15,0},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.13,0.2,2.1},["position"]={-1.4,1.4,0},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.13,0.2,2.1},["position"]={-1.0,1.4,0},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.13,0.2,2.1},["position"]={-0.6,1.4,0},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.13,0.2,2.1},["position"]={-0.19999999999999996,1.4,0},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.13,0.2,2.1},["position"]={0.19999999999999996,1.4,0},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.13,0.2,2.1},["position"]={0.5999999999999999,1.4,0},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.13,0.2,2.1},["position"]={1.0,1.4,0},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.13,0.2,2.1},["position"]={1.4,1.4,0},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0}},["Antenna"]={{["shape"]="Panel",["size"]={2.2,0.5,2.2},["position"]={0,0.25,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.28,3.5,0.28},["position"]={0,2,0},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.56,0.35,0.56},["position"]={0,3.9,0},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Ring",["size"]={2.1,0.1,2.1},["position"]={0,2.5,0},["color"]="White",["rotation"]={0,0,25},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.6,0.12,1.6},["position"]={0,2.5,0},["color"]="Navy",["rotation"]={0,0,25},["alpha"]=0}},["ExteriorLight"]={{["shape"]="Panel",["size"]={0.5,1.2,0.5},["position"]={0,0,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.3,0.8,0.12},["position"]={0,0,-0.32},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0}},["Pipe"]={{["shape"]="Cylinder",["size"]={0.32,3,0.32},["position"]={0,1.5,0},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.32,1.6,0.32},["position"]={0.8,3,0},["color"]="Metal",["rotation"]={0,0,90},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.5,0.3,0.5},["position"]={0,0.3,0},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Ring",["size"]={0.46,0.08,0.46},["position"]={1.5,3,0},["color"]="Navy",["rotation"]={0,0,90},["alpha"]=0}},["Mechanical"]={{["shape"]="Panel",["size"]={1.6,1.8,0.12},["position"]={0,0,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.2,0.08,0.04},["position"]={0,0.5,-0.09},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0}},["Collector"]={{["shape"]="Panel",["size"]={6,0.65,4.2},["position"]={0,0.35,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2.9,6.7,3.2},["position"]={-1.25,4,0},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2.6,6.7,1},["position"]={1.4,4,0.9},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={5,1.2,3.5},["position"]={0,7.6,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Ring",["size"]={2.5,0.2,2.5},["position"]={-1.3,3.2,-1.95},["color"]="Orange",["rotation"]={90,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={2.1,0.3,2.1},["position"]={-1.3,3.2,-1.8},["color"]="Dark",["rotation"]={90,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.66,4.6,1.66},["position"]={1.5,4.3,-1.2},["color"]="Glass",["rotation"]={0,0,0},["alpha"]=0.52},{["shape"]="Cylinder",["size"]={0.72,4,0.72},["position"]={1.5,4.3,-1.2},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Ring",["size"]={1.72,0.14,1.72},["position"]={1.5,2,-1.2},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Ring",["size"]={1.72,0.14,1.72},["position"]={1.5,6.6,-1.2},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2.2,1.3,0.2},["position"]={-1.3,5.8,-1.75},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.8,0.08,0.05},["position"]={-1.3,5.9,-1.89},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={4.4,0.18,0.1},["position"]={0,1.1,-2.17},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.16,0.55,0.2},["position"]={-1.8,7.6,-1.85},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.16,0.55,0.2},["position"]={-1.2000000000000002,7.6,-1.85},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.16,0.55,0.2},["position"]={-0.6000000000000001,7.6,-1.85},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.16,0.55,0.2},["position"]={-2.220446049250313e-16,7.6,-1.85},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.16,0.55,0.2},["position"]={0.5999999999999999,7.6,-1.85},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.16,0.55,0.2},["position"]={1.2,7.6,-1.85},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.16,0.55,0.2},["position"]={1.8,7.6,-1.85},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0}},["PurchasePad"]={{["shape"]="Cylinder",["size"]={4.7,0.24,4.7},["position"]={0,0.12,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={4.1,0.12,4.1},["position"]={0,0.3,0},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={3.7,0.08,3.7},["position"]={0,0.41,0},["color"]="Green",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Ring",["size"]={4.34,0.09,4.34},["position"]={0,0.32,0},["color"]="Green",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.15,0.035,0.7},["position"]={0.0,0.46,1.7},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.15,0.035,0.7},["position"]={1.7,0.46,1.0409497792752501e-16},["color"]="White",["rotation"]={0,90,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.15,0.035,0.7},["position"]={2.0818995585505003e-16,0.46,-1.7},["color"]="White",["rotation"]={0,180,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.15,0.035,0.7},["position"]={-1.7,0.46,-3.1228493378257504e-16},["color"]="White",["rotation"]={0,270,0},["alpha"]=0}}},["assemblies"]={["Floor"]={{["component"]="FloorPlate",["position"]={-11.25,0,-9.75},["rotation"]={0,0,0},["order"]=2},{["component"]="FloorPlate",["position"]={-11.25,0,-3.25},["rotation"]={0,0,0},["order"]=2},{["component"]="FloorPlate",["position"]={-11.25,0,3.25},["rotation"]={0,0,0},["order"]=2},{["component"]="FloorPlate",["position"]={-11.25,0,9.75},["rotation"]={0,0,0},["order"]=2},{["component"]="EdgeTrim",["position"]={-11.25,0.1,-13},["rotation"]={0,0,0},["order"]=3},{["component"]="EdgeTrim",["position"]={-11.25,0.1,13},["rotation"]={0,0,0},["order"]=3},{["component"]="FloorPlate",["position"]={-3.75,0,-9.75},["rotation"]={0,0,0},["order"]=2},{["component"]="FloorPlate",["position"]={-3.75,0,-3.25},["rotation"]={0,0,0},["order"]=2},{["component"]="FloorPlate",["position"]={-3.75,0,3.25},["rotation"]={0,0,0},["order"]=2},{["component"]="FloorPlate",["position"]={-3.75,0,9.75},["rotation"]={0,0,0},["order"]=2},{["component"]="EdgeTrim",["position"]={-3.75,0.1,-13},["rotation"]={0,0,0},["order"]=3},{["component"]="EdgeTrim",["position"]={-3.75,0.1,13},["rotation"]={0,0,0},["order"]=3},{["component"]="FloorPlate",["position"]={3.75,0,-9.75},["rotation"]={0,0,0},["order"]=2},{["component"]="FloorPlate",["position"]={3.75,0,-3.25},["rotation"]={0,0,0},["order"]=2},{["component"]="FloorPlate",["position"]={3.75,0,3.25},["rotation"]={0,0,0},["order"]=2},{["component"]="FloorPlate",["position"]={3.75,0,9.75},["rotation"]={0,0,0},["order"]=2},{["component"]="EdgeTrim",["position"]={3.75,0.1,-13},["rotation"]={0,0,0},["order"]=3},{["component"]="EdgeTrim",["position"]={3.75,0.1,13},["rotation"]={0,0,0},["order"]=3},{["component"]="FloorPlate",["position"]={11.25,0,-9.75},["rotation"]={0,0,0},["order"]=2},{["component"]="FloorPlate",["position"]={11.25,0,-3.25},["rotation"]={0,0,0},["order"]=2},{["component"]="FloorPlate",["position"]={11.25,0,3.25},["rotation"]={0,0,0},["order"]=2},{["component"]="FloorPlate",["position"]={11.25,0,9.75},["rotation"]={0,0,0},["order"]=2},{["component"]="EdgeTrim",["position"]={11.25,0.1,-13},["rotation"]={0,0,0},["order"]=3},{["component"]="EdgeTrim",["position"]={11.25,0.1,13},["rotation"]={0,0,0},["order"]=3},{["component"]="EdgeTrim",["position"]={-15,0.1,-9.75},["rotation"]={0,90,0},["order"]=3},{["component"]="EdgeTrim",["position"]={-15,0.1,-3.25},["rotation"]={0,90,0},["order"]=3},{["component"]="EdgeTrim",["position"]={-15,0.1,3.25},["rotation"]={0,90,0},["order"]=3},{["component"]="EdgeTrim",["position"]={-15,0.1,9.75},["rotation"]={0,90,0},["order"]=3},{["component"]="EdgeTrim",["position"]={15,0.1,-9.75},["rotation"]={0,90,0},["order"]=3},{["component"]="EdgeTrim",["position"]={15,0.1,-3.25},["rotation"]={0,90,0},["order"]=3},{["component"]="EdgeTrim",["position"]={15,0.1,3.25},["rotation"]={0,90,0},["order"]=3},{["component"]="EdgeTrim",["position"]={15,0.1,9.75},["rotation"]={0,90,0},["order"]=3},{["component"]="Support",["position"]={-14,-0.4,-12},["rotation"]={0,0,0},["order"]=0},{["component"]="Support",["position"]={-14,-0.4,0},["rotation"]={0,0,0},["order"]=0},{["component"]="Support",["position"]={-14,-0.4,12},["rotation"]={0,0,0},["order"]=0},{["component"]="Support",["position"]={14,-0.4,-12},["rotation"]={0,0,0},["order"]=0},{["component"]="Support",["position"]={14,-0.4,0},["rotation"]={0,0,0},["order"]=0},{["component"]="Support",["position"]={14,-0.4,12},["rotation"]={0,0,0},["order"]=0}},["Walls"]={{["component"]="Corner",["position"]={-15,0.5,-13},["rotation"]={0,0,0},["order"]=0},{["component"]="Corner",["position"]={-15,0.5,13},["rotation"]={0,0,0},["order"]=0},{["component"]="WallPanel",["position"]={-15,0.5,-9.75},["rotation"]={0,90,0},["order"]=2},{["component"]="Window",["position"]={-15,0.5,-3.25},["rotation"]={0,90,0},["order"]=2},{["component"]="Window",["position"]={-15,0.5,3.25},["rotation"]={0,90,0},["order"]=2},{["component"]="WallPanel",["position"]={-15,0.5,9.75},["rotation"]={0,90,0},["order"]=2},{["component"]="Column",["position"]={-15,0.5,-6.5},["rotation"]={0,0,0},["order"]=1},{["component"]="Column",["position"]={-15,0.5,6.5},["rotation"]={0,0,0},["order"]=1},{["component"]="Corner",["position"]={15,0.5,-13},["rotation"]={0,0,0},["order"]=0},{["component"]="Corner",["position"]={15,0.5,13},["rotation"]={0,0,0},["order"]=0},{["component"]="WallPanel",["position"]={15,0.5,-9.75},["rotation"]={0,-90,0},["order"]=2},{["component"]="Window",["position"]={15,0.5,-3.25},["rotation"]={0,-90,0},["order"]=2},{["component"]="Window",["position"]={15,0.5,3.25},["rotation"]={0,-90,0},["order"]=2},{["component"]="WallPanel",["position"]={15,0.5,9.75},["rotation"]={0,-90,0},["order"]=2},{["component"]="Column",["position"]={15,0.5,-6.5},["rotation"]={0,0,0},["order"]=1},{["component"]="Column",["position"]={15,0.5,6.5},["rotation"]={0,0,0},["order"]=1},{["component"]="Window",["position"]={-11.25,0.5,13},["rotation"]={0,180,0},["order"]=2},{["component"]="Window",["position"]={-3.75,0.5,13},["rotation"]={0,180,0},["order"]=2},{["component"]="Window",["position"]={3.75,0.5,13},["rotation"]={0,180,0},["order"]=2},{["component"]="Window",["position"]={11.25,0.5,13},["rotation"]={0,180,0},["order"]=2},{["component"]="WallPanel",["position"]={-11,0.5,-13},["rotation"]={0,0,0},["order"]=2},{["component"]="WallPanel",["position"]={11,0.5,-13},["rotation"]={0,0,0},["order"]=2},{["component"]="EntranceJamb",["position"]={-6,0.5,-13},["rotation"]={0,0,0},["order"]=2},{["component"]="EntranceJamb",["position"]={6,0.5,-13},["rotation"]={0,0,0},["order"]=2},{["component"]="DoorFrame",["position"]={0,0.5,-13},["rotation"]={0,0,0},["order"]=4},{["component"]="SlidingDoor",["position"]={-1.75,0.5,-13},["rotation"]={0,0,0},["order"]=4},{["component"]="SlidingDoor",["position"]={1.75,0.5,-13},["rotation"]={0,0,0},["order"]=4},{["component"]="ExteriorLight",["position"]={-5,8,-13.9},["rotation"]={0,0,0},["order"]=5},{["component"]="ExteriorLight",["position"]={5,8,-13.9},["rotation"]={0,0,0},["order"]=5}},["Roof"]={{["component"]="RoofPanel",["position"]={-11.25,12.375,-9.75},["rotation"]={0,0,11.309932474020215},["order"]=2},{["component"]="RoofPanel",["position"]={-11.25,12.375,-3.25},["rotation"]={0,0,11.309932474020215},["order"]=2},{["component"]="RoofPanel",["position"]={-11.25,12.375,3.25},["rotation"]={0,0,11.309932474020215},["order"]=2},{["component"]="RoofPanel",["position"]={-11.25,12.375,9.75},["rotation"]={0,0,11.309932474020215},["order"]=2},{["component"]="RoofBeam",["position"]={-11.25,12.075,-13},["rotation"]={0,0,11.309932474020215},["order"]=1},{["component"]="RoofBeam",["position"]={-11.25,12.075,0},["rotation"]={0,0,11.309932474020215},["order"]=1},{["component"]="RoofBeam",["position"]={-11.25,12.075,13},["rotation"]={0,0,11.309932474020215},["order"]=1},{["component"]="RoofPanel",["position"]={-3.75,13.375,-9.75},["rotation"]={0,0,3.8140748342903543},["order"]=2},{["component"]="RoofPanel",["position"]={-3.75,13.375,-3.25},["rotation"]={0,0,3.8140748342903543},["order"]=2},{["component"]="RoofPanel",["position"]={-3.75,13.375,3.25},["rotation"]={0,0,3.8140748342903543},["order"]=2},{["component"]="RoofPanel",["position"]={-3.75,13.375,9.75},["rotation"]={0,0,3.8140748342903543},["order"]=2},{["component"]="RoofBeam",["position"]={-3.75,13.075,-13},["rotation"]={0,0,3.8140748342903543},["order"]=1},{["component"]="RoofBeam",["position"]={-3.75,13.075,0},["rotation"]={0,0,3.8140748342903543},["order"]=1},{["component"]="RoofBeam",["position"]={-3.75,13.075,13},["rotation"]={0,0,3.8140748342903543},["order"]=1},{["component"]="RoofPanel",["position"]={3.75,13.375,-9.75},["rotation"]={0,0,-3.8140748342903543},["order"]=2},{["component"]="RoofPanel",["position"]={3.75,13.375,-3.25},["rotation"]={0,0,-3.8140748342903543},["order"]=2},{["component"]="RoofPanel",["position"]={3.75,13.375,3.25},["rotation"]={0,0,-3.8140748342903543},["order"]=2},{["component"]="RoofPanel",["position"]={3.75,13.375,9.75},["rotation"]={0,0,-3.8140748342903543},["order"]=2},{["component"]="RoofBeam",["position"]={3.75,13.075,-13},["rotation"]={0,0,-3.8140748342903543},["order"]=1},{["component"]="RoofBeam",["position"]={3.75,13.075,0},["rotation"]={0,0,-3.8140748342903543},["order"]=1},{["component"]="RoofBeam",["position"]={3.75,13.075,13},["rotation"]={0,0,-3.8140748342903543},["order"]=1},{["component"]="RoofPanel",["position"]={11.25,12.375,-9.75},["rotation"]={0,0,-11.309932474020215},["order"]=2},{["component"]="RoofPanel",["position"]={11.25,12.375,-3.25},["rotation"]={0,0,-11.309932474020215},["order"]=2},{["component"]="RoofPanel",["position"]={11.25,12.375,3.25},["rotation"]={0,0,-11.309932474020215},["order"]=2},{["component"]="RoofPanel",["position"]={11.25,12.375,9.75},["rotation"]={0,0,-11.309932474020215},["order"]=2},{["component"]="RoofBeam",["position"]={11.25,12.075,-13},["rotation"]={0,0,-11.309932474020215},["order"]=1},{["component"]="RoofBeam",["position"]={11.25,12.075,0},["rotation"]={0,0,-11.309932474020215},["order"]=1},{["component"]="RoofBeam",["position"]={11.25,12.075,13},["rotation"]={0,0,-11.309932474020215},["order"]=1},{["component"]="RoofVent",["position"]={-6,14,2},["rotation"]={0,0,0},["order"]=3},{["component"]="RoofVent",["position"]={6,14,2},["rotation"]={0,0,0},["order"]=3},{["component"]="Antenna",["position"]={0,14,8},["rotation"]={0,0,0},["order"]=4},{["component"]="RoofGable",["position"]={0,11.2,-13},["rotation"]={0,0,0},["order"]=2},{["component"]="RoofGable",["position"]={0,11.2,13},["rotation"]={0,0,0},["order"]=2}},["Collector"]={{["component"]="Collector",["position"]={0,0.5,0},["rotation"]={0,0,0},["order"]=2},{["component"]="Pipe",["position"]={-3.3,0.5,0.5},["rotation"]={0,0,0},["order"]=3}}},["colors"]={["White"]={232,237,240},["Navy"]={50,78,100},["Dark"]={37,44,56},["Cyan"]={93,212,208},["Orange"]={246,184,93},["Glass"]={151,199,214},["Metal"]={143,159,173},["Green"]={116,216,153}},["bounds"]={["FloorPlate__Navy"]={["center"]={0.0,0.0,0.0},["size"]={7.35,0.55,6.35},["alpha"]=0,["color"]="Navy"},["FloorPlate__White"]={["center"]={0.0,0.35,0.0},["size"]={6.95,0.22,5.95},["alpha"]=0,["color"]="White"},["FloorPlate__Cyan"]={["center"]={-2.7,0.48,0.0},["size"]={0.054999999999999716,0.025000000000000022,5.5},["alpha"]=0,["color"]="Cyan"},["FloorPlate__Metal"]={["center"]={0.0,0.48,2.5},["size"]={5.6,0.025000000000000022,0.05999999999999961},["alpha"]=0,["color"]="Metal"},["EdgeTrim__Navy"]={["center"]={0.0,0.0,0.0},["size"]={7.5,0.6,0.75},["alpha"]=0,["color"]="Navy"},["EdgeTrim__Cyan"]={["center"]={0.0,0.36,0.0},["size"]={6.7,0.07999999999999996,0.12},["alpha"]=0,["color"]="Cyan"},["EdgeTrim__Orange"]={["center"]={0.0,0.34,0.0},["size"]={6.211915120856749,0.050000000000000044,0.6764820537738825},["alpha"]=0,["color"]="Orange"},["Support__Navy"]={["center"]={0.0,-0.5999999999999999,0.0},["size"]={1.16,1.6,1.16},["alpha"]=0,["color"]="Navy"},["Support__Dark"]={["center"]={0.0,-1.5,0.0},["size"]={1.7,0.2200000000000002,1.7},["alpha"]=0,["color"]="Dark"},["Support__Orange"]={["center"]={0.0,-0.09999999999999999,0.0},["size"]={1.34,0.20784609690826525,1.34},["alpha"]=0,["color"]="Orange"},["Support__Metal"]={["center"]={0.0,0.1,0.0},["size"]={1.6,0.25,1.6},["alpha"]=0,["color"]="Metal"},["Column__Navy"]={["center"]={0.0,5.4,0.0},["size"]={0.9,10.8,0.9},["alpha"]=0,["color"]="Navy"},["Column__Dark"]={["center"]={0.0,0.29999999999999993,0.0},["size"]={1.45,0.55,1.45},["alpha"]=0,["color"]="Dark"},["Column__Metal"]={["center"]={0.0,10.55,0.0},["size"]={1.35,0.5,1.35},["alpha"]=0,["color"]="Metal"},["Column__Cyan"]={["center"]={0.0,5.4,-0.5},["size"]={0.22000000000000003,6.900000000000001,0.12000000000000005},["alpha"]=0,["color"]="Cyan"},["WallPanel__Navy"]={["center"]={0.0,5.5,0.0},["size"]={7.15,10.600000000000001,0.65},["alpha"]=0,["color"]="Navy"},["WallPanel__White"]={["center"]={0.0,6.7,-0.42},["size"]={6.65,7.1,0.29999999999999993},["alpha"]=0,["color"]="White"},["WallPanel__Metal"]={["center"]={0.0,1.8,-0.43},["size"]={6.65,2.4,0.35},["alpha"]=0,["color"]="Metal"},["WallPanel__Orange"]={["center"]={0.0,3.15,-0.64},["size"]={5.8,0.08999999999999986,0.06000000000000005},["alpha"]=0,["color"]="Orange"},["WallPanel__Dark"]={["center"]={1.2000000000000002,1.35,-0.66},["size"]={2.0,0.5899999999999999,0.08000000000000007},["alpha"]=0,["color"]="Dark"},["Window__Navy"]={["center"]={0.0,5.525,0.0},["size"]={7.15,10.55,0.7},["alpha"]=0,["color"]="Navy"},["Window__White"]={["center"]={0.0,1.7999999999999998,-0.4},["size"]={6.6,2.5,0.30000000000000004},["alpha"]=0,["color"]="White"},["Window__Glass"]={["center"]={0.0,6.6,0.0},["size"]={6.2,6.5,0.18},["alpha"]=0.42,["color"]="Glass"},["Window__Cyan"]={["center"]={0.0,3.45,-0.4},["size"]={6.0,0.07500000000000018,0.07999999999999996},["alpha"]=0,["color"]="Cyan"},["Corner__White"]={["center"]={0.0,5.4,0.0},["size"]={1.44,10.8,1.4400000000000006},["alpha"]=0,["color"]="White"},["Corner__Navy"]={["center"]={0.0,5.4125,0.0},["size"]={1.6,10.675,1.6},["alpha"]=0,["color"]="Navy"},["Corner__Orange"]={["center"]={0.57,6.0,-0.57},["size"]={0.11999999999999988,6.0,0.11999999999999988},["alpha"]=0,["color"]="Orange"},["DoorFrame__Navy"]={["center"]={0.0,5.25,0.0},["size"]={9.0,10.5,1.3},["alpha"]=0,["color"]="Navy"},["DoorFrame__White"]={["center"]={0.0,10.1,0.0},["size"]={9.0,1.1999999999999993,1.4},["alpha"]=0,["color"]="White"},["DoorFrame__Cyan"]={["center"]={0.0,9.3,-0.8},["size"]={7.0,0.16000000000000014,0.14000000000000012},["alpha"]=0,["color"]="Cyan"},["DoorFrame__Orange"]={["center"]={0.0,5.0,-0.75},["size"]={8.3,1.5,0.14000000000000012},["alpha"]=0,["color"]="Orange"},["EntranceJamb__Navy"]={["center"]={0.0,5.5,0.0},["size"]={2.8,10.600000000000001,0.65},["alpha"]=0,["color"]="Navy"},["EntranceJamb__White"]={["center"]={0.0,5.5,-0.4},["size"]={2.4,9.0,0.30000000000000004},["alpha"]=0,["color"]="White"},["EntranceJamb__Orange"]={["center"]={0.0,2.0,-0.6},["size"]={1.8,0.08000000000000007,0.10000000000000009},["alpha"]=0,["color"]="Orange"},["EntranceJamb__Cyan"]={["center"]={0.0,6.0,-0.6},["size"]={0.08,5.0,0.08000000000000007},["alpha"]=0,["color"]="Cyan"},["SlidingDoor__Navy"]={["center"]={0.0,4.5,0.0},["size"]={3.45,8.5,0.38},["alpha"]=0,["color"]="Navy"},["SlidingDoor__White"]={["center"]={0.0,4.7,-0.28},["size"]={2.95,6.9,0.19999999999999998},["alpha"]=0,["color"]="White"},["SlidingDoor__Cyan"]={["center"]={1.3,4.7,-0.42},["size"]={0.08000000000000007,6.1,0.05999999999999994},["alpha"]=0,["color"]="Cyan"},["SlidingDoor__Glass"]={["center"]={0.0,6.0,-0.42},["size"]={1.3,1.1999999999999993,0.12},["alpha"]=0.42,["color"]="Glass"},["RoofPanel__Navy"]={["center"]={0.0,0.0,0.0},["size"]={7.6,0.55,6.6},["alpha"]=0,["color"]="Navy"},["RoofPanel__White"]={["center"]={0.0,0.4,0.0},["size"]={7.15,0.30000000000000004,6.1},["alpha"]=0,["color"]="White"},["RoofPanel__Metal"]={["center"]={0.0,0.59,2.6},["size"]={6.4,0.03499999999999992,0.08999999999999986},["alpha"]=0,["color"]="Metal"},["RoofBeam__Navy"]={["center"]={0.0,0.0,0.0},["size"]={7.6,0.7,0.8},["alpha"]=0,["color"]="Navy"},["RoofBeam__Cyan"]={["center"]={0.0,-0.4,0.0},["size"]={6.7,0.08999999999999997,0.14},["alpha"]=0,["color"]="Cyan"},["RoofGable__White"]={["center"]={0.0,1.2,0.0},["size"]={30.0,2.4,0.55},["alpha"]=0,["color"]="White"},["RoofVent__Navy"]={["center"]={0.0,0.5,0.0},["size"]={4.0,1.1,3.0},["alpha"]=0,["color"]="Navy"},["RoofVent__Metal"]={["center"]={0.0,1.15,0.0},["size"]={3.5,0.29999999999999993,2.5},["alpha"]=0,["color"]="Metal"},["RoofVent__Dark"]={["center"]={0.0,1.4,0.0},["size"]={2.9299999999999997,0.20000000000000018,2.1},["alpha"]=0,["color"]="Dark"},["Antenna__Navy"]={["center"]={0.0,1.4462365383073794,0.0},["size"]={2.2,2.892473076614759,2.2},["alpha"]=0,["color"]="Navy"},["Antenna__Metal"]={["center"]={0.0,2.0,0.0},["size"]={0.28,3.5,0.28000000000000025},["alpha"]=0,["color"]="Metal"},["Antenna__Cyan"]={["center"]={0.0,3.9000000000000004,0.0},["size"]={0.56,0.3500000000000001,0.56},["alpha"]=0,["color"]="Cyan"},["Antenna__White"]={["center"]={0.0,2.5,0.0},["size"]={2.084507910184295,1.0867372892738183,2.3000000000000003},["alpha"]=0,["color"]="White"},["ExteriorLight__Navy"]={["center"]={0.0,0.0,0.0},["size"]={0.5,1.2,0.5},["alpha"]=0,["color"]="Navy"},["ExteriorLight__Cyan"]={["center"]={0.0,0.0,-0.32},["size"]={0.3,0.8,0.12},["alpha"]=0,["color"]="Cyan"},["Pipe__Metal"]={["center"]={0.7200000000000001,1.58,0.0},["size"]={1.76,3.16,0.3200000000000002},["alpha"]=0,["color"]="Metal"},["Pipe__Orange"]={["center"]={0.0,0.3,0.0},["size"]={0.5,0.30000000000000004,0.5},["alpha"]=0,["color"]="Orange"},["Pipe__Navy"]={["center"]={1.5,3.0,0.0},["size"]={0.1385640646055104,0.6200000000000001,0.62},["alpha"]=0,["color"]="Navy"},["Mechanical__Navy"]={["center"]={0.0,0.0,0.0},["size"]={1.6,1.8,0.12},["alpha"]=0,["color"]="Navy"},["Mechanical__Cyan"]={["center"]={0.0,0.5,-0.09},["size"]={1.2,0.08000000000000002,0.04000000000000001},["alpha"]=0,["color"]="Cyan"},["Collector__Navy"]={["center"]={0.0,4.1125,-0.050000000000000044},["size"]={6.0,8.174999999999999,4.300000000000001},["alpha"]=0,["color"]="Navy"},["Collector__White"]={["center"]={-1.25,4.0,0.0},["size"]={2.9000000000000004,6.699999999999999,3.2},["alpha"]=0,["color"]="White"},["Collector__Orange"]={["center"]={-0.2749999999999999,2.83,-1.998397459621556},["size"]={4.95,3.6400000000000006,0.4432050807568877},["alpha"]=0,["color"]="Orange"},["Collector__Dark"]={["center"]={-0.2600000000000001,5.0125,-1.8},["size"]={4.28,5.725,0.30000000000000027},["alpha"]=0,["color"]="Dark"},["Collector__Glass"]={["center"]={1.5,4.3,-1.2000000000000002},["size"]={1.6600000000000001,4.6,1.6600000000000004},["alpha"]=0.52,["color"]="Glass"},["Collector__Metal"]={["center"]={1.5,4.3,-1.2},["size"]={0.7199999999999998,4.0,0.7200000000000002},["alpha"]=0,["color"]="Metal"},["Collector__Cyan"]={["center"]={0.1499999999999999,6.29062177826491,-1.2000000000000002},["size"]={4.7,0.8612435565298204,2.0},["alpha"]=0,["color"]="Cyan"},["PurchasePad__Navy"]={["center"]={0.0,0.12,0.0},["size"]={4.7,0.24000000000000027,4.7},["alpha"]=0,["color"]="Navy"},["PurchasePad__Dark"]={["center"]={0.0,0.3,0.0},["size"]={4.1,0.12000000000000022,4.1},["alpha"]=0,["color"]="Dark"},["PurchasePad__Green"]={["center"]={0.0,0.3460288568297003,0.0},["size"]={4.52,0.20794228634059952,4.52},["alpha"]=0,["color"]="Green"},["PurchasePad__White"]={["center"]={0.0,0.46,0.0},["size"]={4.1,0.03500000000000003,4.1},["alpha"]=0,["color"]="White"}}}
+]=])
+install(baseshared,"ModuleScript","BaseRules",[=[local Rules={}
+function Rules.available(definition,purchased)
+	for _,key in definition.Prerequisites do if purchased[key]~=true then return false end end
+	return purchased[definition.SaveKey]~=true
+end
+function Rules.color(definition,purchased,coins,allowed,ready)
+	if not allowed or not ready or not Rules.available(definition,purchased) then return "Grey" end
+	return if definition.Price<=coins then "Green" else "Red"
+end
+-- Edge-triggered purchase: a newly enabled pad must see the owner outside first.
+function Rules.entry(state,inside,eligible)
+	if not inside then state.armed=true; return false end
+	if state.armed then state.armed=false; return eligible end
+	return false
+end
+return Rules
+]=])
+install(baseserver,"Script","Base",[=[local Players=game:GetService("Players")
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallBase")
+local folder=workspace:FindFirstChild("DustfallBases") or Instance.new("Folder")
+folder.Name,folder.Parent="DustfallBases",workspace
+local notices=Instance.new("RemoteEvent")
+notices.Name,notices.Parent="BaseNotice",Shared
+local world=workspace:WaitForChild("DustfallMoonWorld")
+while not world:GetAttribute("Ready") do world:GetAttributeChangedSignal("Ready"):Wait() end
+game:GetService("ReplicatedStorage"):WaitForChild("DustfallDust"):WaitForChild("DustChanges")
+game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum"):WaitForChild("VacuumIntent")
+local Service=require(script.Parent.BaseConstructionService)
+Service.start(folder,notices)
+Players.PlayerAdded:Connect(Service.add)
+Players.PlayerRemoving:Connect(Service.remove)
+for _,player in Players:GetPlayers() do Service.add(player) end
+local elapsed=0
+game:GetService("RunService").Heartbeat:Connect(function(dt)
+	elapsed+=dt
+	if elapsed<.05 then return end
+	Service.step(elapsed)
+	elapsed=0
+end)
+]=])
+install(baseserver,"ModuleScript","BaseConstructionService",[=[local Players=game:GetService("Players")
+local Shared=game:GetService("ReplicatedStorage").DustfallBase
+local Config=require(Shared.BaseConfig)
+local Rules=require(Shared.BaseRules)
+local Placement=require(script.Parent.BasePlacementUtils)
+local Factory=require(script.Parent.BaseModelFactory)
+local Animation=require(script.Parent.ConstructionAnimationController)
+local Pads=require(script.Parent.PurchasePadController)
+local Vacuum=game:GetService("ServerScriptService").VacuumRuntime
+local Economy=require(Vacuum.EconomyService)
+local Sell=require(Vacuum.SellService)
+local Dust=require(game:GetService("ServerScriptService").DustRuntime.DustService)
+local Tween=game:GetService("TweenService")
+local Service={plots={}}
+local slots={}
+local container,notices
+
+local function notify(plot,message)
+	if plot.owner.Parent==Players then notices:FireClient(plot.owner,message) end
+end
+
+local function foundation(plot,model)
+	local endFrame=Placement.ground(plot.frame,Vector3.new(0,0,-23))
+	local bottom=plot.frame:PointToObjectSpace(endFrame.Position).Y+.15
+	local rise=.4-bottom
+	local ramp=Factory.collider(model,Vector3.new(7,.3,math.sqrt(100+rise^2)),plot.frame*CFrame.new(0,(.4+bottom)/2,-18)*CFrame.Angles(-math.atan(rise/10),0,0),"EntranceRamp")
+	ramp.Transparency,ramp.Color=0,Config.Colors.Navy
+	for _,x in {-14,14} do for _,z in {-12,0,12} do
+		local ground=Placement.ground(plot.frame,Vector3.new(x,0,z))
+		local height=math.max(.3,-plot.frame:PointToObjectSpace(ground.Position).Y)
+		local leg=Factory.collider(model,Vector3.new(height,1,1),plot.frame*CFrame.new(x,-height/2,z)*CFrame.Angles(0,0,math.pi/2),"FoundationPiston")
+		leg.Shape,leg.Transparency,leg.Color=Enum.PartType.Cylinder,0,Config.Colors.Dark
+		leg.CanCollide,leg.CanQuery=false,false
+	end end
+end
+
+local function collector(plot,model,cf)
+	local anchor=Instance.new("Part")
+	anchor.Name,anchor.Size,anchor.CFrame="CollectorControl",Vector3.one*.2,cf*CFrame.new(0,5,-2.2)
+	anchor.Anchored,anchor.CanCollide,anchor.CanTouch,anchor.CanQuery=true,false,false,false
+	anchor.Transparency=1
+	anchor.Parent=model
+	local prompt=Instance.new("ProximityPrompt")
+	prompt.Name,prompt.ActionText,prompt.ObjectText="SellDust","Sell Dust · 1 = 1 Coin","DUSTFALL / COLLECTION"
+	prompt.HoldDuration,prompt.MaxActivationDistance,prompt.RequiresLineOfSight=.15,9,false
+	prompt:SetAttribute("OwnerUserId",plot.owner.UserId)
+	prompt.Parent=anchor
+	prompt.Triggered:Connect(function(player)
+		local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local humanoid=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if player~=plot.owner or plot.cancelled or not plot.purchased.DustCollectorBuilt or not root or not humanoid or humanoid.Health<=0 then return end
+		if (root.Position-anchor.Position).Magnitude>10 then return end
+		Sell.request(player)
+	end)
+	local face=Instance.new("Part")
+	face.Name,face.Size,face.CFrame="CollectorDisplay",Vector3.new(2.1,1.05,.02),cf*CFrame.new(-1.3,6.25,-1.91)
+	face.Anchored,face.CanCollide,face.CanTouch,face.CanQuery=true,false,false,false
+	face.Transparency=1
+	face.Parent=model
+	local screen=Instance.new("SurfaceGui")
+	screen.Name,screen.CanvasSize,screen.Face="CollectorBranding",Vector2.new(420,210),Enum.NormalId.Front
+	screen.LightInfluence=0
+	screen.Parent=face
+	local label=Instance.new("TextLabel")
+	label.Size,label.BackgroundTransparency=UDim2.fromScale(1,1),1
+	label.Font,label.TextSize,label.TextColor3=Enum.Font.GothamBold,38,Config.Colors.Cyan
+	label.Text="DUSTFALL\n1 DUST = 1 COIN"
+	label.Parent=screen
+end
+
+local function construct(plot,definition,animate)
+	local cf=plot.frame*CFrame.new(definition.Position)
+	local model=Factory.stage(plot.model,definition,cf)
+	if animate then Animation.play(model,plot.frame,definition.Animation) end
+	if plot.cancelled then return end
+	if definition.Id=="Floor" then foundation(plot,model) end
+	if definition.Id=="Collector" then collector(plot,model,cf) end
+	if definition.Id=="Walls" then
+		plot.doors={}
+		for _,door in model:GetChildren() do
+			local side=door:GetAttribute("DoorSide")
+			if side then
+				Factory.collider(door,Vector3.new(3.45,8.5,.5),door:GetPivot()*CFrame.new(0,4.5,0),"DoorCollision")
+				for _,p in door:GetDescendants() do
+					if p:IsA("BasePart") then table.insert(plot.doors,{part=p,closed=p.CFrame,side=side,collision=p.CanCollide}) end
+				end
+			end
+		end
+	end
+	plot.model:SetAttribute(definition.SaveKey,true)
+	plot.owner:SetAttribute(definition.SaveKey,true)
+end
+
+local function nextPad(plot)
+	if plot.pad then plot.pad:Destroy(); plot.pad=nil end
+	plot.definition=nil
+	for _,definition in Config.Buildings do
+		if Rules.available(definition,plot.purchased) then
+			plot.definition=definition
+			plot.pad,plot.surface=Factory.pad(plot.model,plot.padFrame,plot.owner,definition)
+			plot.entry={armed=false}
+			return
+		end
+	end
+end
+
+function Service.buy(plot)
+	local definition=plot.definition
+	if plot.busy or plot.cancelled or not definition or not Rules.available(definition,plot.purchased) or not Economy.ready(plot.owner) then return end
+	if definition.Price>(plot.owner:GetAttribute("Coins") or 0) then return end
+	plot.busy=true
+	plot.pad:SetAttribute("Busy",true)
+	task.spawn(function()
+		while not plot.cancelled do
+			local base,reason=Economy.build(plot.owner,definition.Id)
+			if plot.cancelled then return end
+			if base then
+				plot.purchased=base.purchased
+				plot.pad:Destroy(); plot.pad=nil
+				if definition.Id=="Floor" then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42) end
+				local ok,message=pcall(construct,plot,definition,true)
+				if not ok then warn("Dustfall base assembly: "..tostring(message)); notify(plot,"Construction saved · rejoin to restore"); return end
+				if plot.cancelled then return end
+				notify(plot,definition.Message)
+				plot.busy=false
+				nextPad(plot)
+				return
+			end
+			if reason=="SessionLost" or reason=="Closed" then notify(plot,"Base session unavailable · rejoin"); return end
+			if reason=="InsufficientCoins" or reason=="Prerequisite" then
+				plot.busy=false
+				plot.pad:SetAttribute("Busy",false)
+				notify(plot,"Construction unavailable")
+				return
+			end
+			notify(plot,"Saving construction…")
+			task.wait(5) -- Same stage ID, including a write whose response was lost.
+		end
+	end)
+end
+
+function Service.add(player)
+	if Service.plots[player] then return end
+	local slot
+	for index=1,Config.MaxPlots do if not slots[index] then slot=index; break end end
+	if not slot then notices:FireClient(player,"All lunar base plots are occupied"); return end
+	local plot={owner=player,slot=slot,purchased={},cancelled=false}
+	Service.plots[player],slots[slot]=plot,plot
+	task.spawn(function()
+		while player.Parent==Players and not Economy.ready(player) do task.wait(.25) end
+		if plot.cancelled or player.Parent~=Players then return end
+		local base=Economy.base(player)
+		if not base then return end
+		plot.purchased=base.purchased
+		plot.frame=Placement.frame(slot)
+		plot.padFrame=Placement.ground(plot.frame,Config.PadOffset)
+		plot.model=Instance.new("Model")
+		plot.model.Name="Base_"..player.UserId
+		plot.model:SetAttribute("OwnerUserId",player.UserId)
+		plot.model:SetAttribute("OwnerName",player.DisplayName)
+		plot.model:SetAttribute("PlotSlot",slot)
+		plot.model.Parent=container
+		player:SetAttribute("BasePlotSlot",slot)
+		Dust.clearFootprint(plot.padFrame,7,7)
+		if base.purchased.FloorBuilt then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42) end
+		for _,definition in Config.Buildings do
+			if base.purchased[definition.SaveKey] then construct(plot,definition,false) end
+		end
+		nextPad(plot)
+	end)
+end
+function Service.remove(player)
+	local plot=Service.plots[player]
+	if not plot then return end
+	plot.cancelled=true
+	if plot.model then plot.model:Destroy() end
+	slots[plot.slot],Service.plots[player]=nil,nil
+end
+local doorClock=0
+function Service.step(dt)
+	doorClock+=dt
+	local updateDoors=doorClock>=.2
+	if updateDoors then doorClock=0 end
+	for _,plot in Service.plots do
+		if not plot.model then continue end
+		if plot.pad and not plot.busy then
+			local eligible=Economy.ready(plot.owner)
+			if Pads.step(plot,eligible) then Service.buy(plot) end
+		end
+		if not updateDoors or not plot.doors then continue end
+		local center=plot.frame:PointToWorldSpace(Vector3.new(0,4,-13))
+		local open=false
+		for _,player in Players:GetPlayers() do
+			local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if root and (root.Position-center).Magnitude<11 then open=true; break end
+		end
+		if open==plot.doorOpen then continue end
+		plot.doorOpen=open
+		for _,door in plot.doors do
+			local target=door.closed+plot.frame.RightVector*(if open then door.side*3.6 else 0)
+			door.part.CanCollide,door.part.CanQuery=false,false
+			Tween:Create(door.part,TweenInfo.new(.4),{CFrame=target}):Play()
+			if not open and door.collision then task.delay(.4,function()
+				if door.part.Parent and not plot.doorOpen then door.part.CanCollide,door.part.CanQuery=true,true end
+			end) end
+		end
+	end
+end
+function Service.start(folder,remote) container,notices=folder,remote end
+return Service
+]=])
+install(baseserver,"ModuleScript","BaseModelFactory",[=[local Shared=game:GetService("ReplicatedStorage").DustfallBase
+local Recipes=require(Shared.BaseRecipes)
+local Factory={}
+local function frame(position,rotation)
+	return CFrame.new(table.unpack(position))*CFrame.fromEulerAnglesXYZ(math.rad(rotation[1]),math.rad(rotation[2]),math.rad(rotation[3]))
+end
+local function part(parent,name,size,cf,color,alpha,shape)
+	local p=Instance.new("Part")
+	p.Name,p.Size,p.CFrame=name,size,cf
+	p.Color,p.Transparency=color,alpha or 0
+	p.Anchored,p.CanCollide,p.CanTouch,p.CanQuery=true,false,false,false
+	p.Material=if name:find("Cyan") or name:find("Green") then Enum.Material.Neon else Enum.Material.SmoothPlastic
+	if shape then p.Shape=shape end
+	p:SetAttribute("AssemblyOrder",0)
+	p.Parent=parent
+	return p
+end
+function Factory.collider(parent,size,cf,name)
+	local p=part(parent,name or "Collision",size,cf,Color3.new(),1)
+	p.CanCollide,p.CanQuery=true,true
+	return p
+end
+function Factory.component(parent,name,cf,order)
+	local model=Instance.new("Model")
+	model.Name=name
+	local assets=game:GetService("ServerStorage"):FindFirstChild("DustfallBaseAssets")
+	local template=assets and assets:FindFirstChild(name)
+	if template then
+		model:Destroy()
+		model=template:Clone()
+		model:PivotTo(cf)
+	else
+		for i,record in Recipes.components[name] do
+			local color=Color3.fromRGB(table.unpack(Recipes.colors[record.color]))
+			local localFrame=cf*frame(record.position,record.rotation)
+			local size=Vector3.new(table.unpack(record.size))
+			local label=record.color.."_"..i
+			if record.shape=="Cylinder" then
+				part(model,label,Vector3.new(size.Y,size.X,size.Z),localFrame*CFrame.Angles(0,0,math.pi/2),color,record.alpha,Enum.PartType.Cylinder)
+			elseif record.shape=="Ring" then
+				for segment=1,12 do
+					local angle=segment*math.pi/6
+					part(model,label,Vector3.new(size.X*math.pi/12,size.Y*2,size.Y*2),localFrame*CFrame.Angles(0,angle,0)*CFrame.new(0,0,size.X/2),color,record.alpha)
+				end
+			elseif record.shape=="Arch" then
+				for segment=1,12 do
+					local x=-size.X/2+(segment-.5)*size.X/12
+					local height=size.Y-2*(x/(size.X/2))^2
+					part(model,label,Vector3.new(size.X/12,height,size.Z),localFrame*CFrame.new(x,height/2,0),color,record.alpha)
+				end
+			else
+				part(model,label,size,localFrame,color,record.alpha)
+			end
+		end
+		model:SetAttribute("NativeGeometryFallback",true)
+	end
+	for _,p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored,p.CanCollide,p.CanTouch,p.CanQuery=true,false,false,false
+			p:SetAttribute("AssemblyOrder",order or 0)
+		end
+	end
+	model.WorldPivot=cf
+	model.Parent=parent
+	return model
+end
+function Factory.stage(parent,definition,cf)
+	local model=Instance.new("Model")
+	model.Name=definition.Id
+	for _,entry in Recipes.assemblies[definition.Model] do
+		local component=Factory.component(model,entry.component,cf*frame(entry.position,entry.rotation),entry.order)
+		if entry.component=="SlidingDoor" then component:SetAttribute("DoorSide",if entry.position[1]<0 then -1 else 1) end
+	end
+	if definition.Id=="Floor" then
+		Factory.collider(model,Vector3.new(30,.7,26),cf*CFrame.new(0,.05,0),"FloorCollision")
+	elseif definition.Id=="Walls" then
+		for _,x in {-15,15} do Factory.collider(model,Vector3.new(.9,11,26),cf*CFrame.new(x,6,0)) end
+		Factory.collider(model,Vector3.new(30,11,.9),cf*CFrame.new(0,6,13))
+		for _,x in {-10.25,10.25} do Factory.collider(model,Vector3.new(9.5,11,.9),cf*CFrame.new(x,6,-13)) end
+		Factory.collider(model,Vector3.new(11,1,.9),cf*CFrame.new(0,11,-13))
+	elseif definition.Id=="Roof" then
+		for _,x in {-11.25,-3.75,3.75,11.25} do
+			local y=13.5-2*(x/15)^2
+			Factory.collider(model,Vector3.new(7.6,.65,26),cf*CFrame.new(x,y,0)*CFrame.Angles(0,0,math.atan(-4*x/225)))
+		end
+	elseif definition.Id=="Collector" then Factory.collider(model,Vector3.new(6,8,4),cf*CFrame.new(0,4.5,0)) end
+	model.Parent=parent
+	return model
+end
+function Factory.pad(parent,cf,owner,definition)
+	local model=Factory.component(parent,"PurchasePad",cf,0)
+	model:SetAttribute("OwnerUserId",owner.UserId)
+	model:SetAttribute("BuildingId",definition.Id)
+	model:SetAttribute("Price",definition.Price)
+	local surface=Factory.collider(model,Vector3.new(.16,3.7,3.7),cf*CFrame.new(0,.38,0)*CFrame.Angles(0,0,math.pi/2),"PressureSurface")
+	surface.Shape=Enum.PartType.Cylinder
+	surface.Transparency=1
+	local anchor=part(model,"LabelAnchor",Vector3.one*.1,cf*CFrame.new(0,3.8,0),Color3.new(),1)
+	local gui=Instance.new("BillboardGui")
+	gui.Name,gui.Size,gui.MaxDistance="PurchaseLabel",UDim2.fromOffset(180,58),65
+	gui.AlwaysOnTop=false
+	gui.Parent=anchor
+	local text=Instance.new("TextLabel")
+	text.Name,text.BackgroundTransparency,text.Size="PriceLabel",1,UDim2.fromScale(1,1)
+	text.Font,text.TextSize=Enum.Font.GothamBold,14
+	text.TextColor3,text.TextStrokeTransparency=Color3.new(1,1,1),.3
+	text.Text="BUILD "..definition.Name.."\n"..(if definition.Price==0 then "FREE" else definition.Price.." COINS")
+	text.Parent=gui
+	return model,surface
+end
+return Factory
+]=])
+install(baseserver,"ModuleScript","BasePlacementUtils",[=[local Shared=game:GetService("ReplicatedStorage")
+local Planet=require(Shared.DustfallMoon.PlanetConfig)
+local Surface=require(Shared.DustfallMoon.PlanetSurfaceUtilities)
+local Config=require(Shared.DustfallBase.BaseConfig)
+local Placement={}
+function Placement.frame(slot)
+	local offset=Config.PlotOffsets[slot]
+	local spawnFrame=Surface.frame(Planet.Center,Planet.SpawnDirection)
+	local direction=(Planet.SpawnDirection*Planet.Radius+spawnFrame.RightVector*offset[1]+spawnFrame.LookVector*offset[2]).Unit
+	local hit=Surface.raycast(direction)
+	assert(hit,"Base placement requires generated lunar terrain")
+	local frame=Surface.frame(hit.Position,direction,spawnFrame.LookVector)
+	-- A tangent plane above the highest sampled point keeps plates out of terrain.
+	local highest=0
+	for _,x in {-15,-7.5,0,7.5,15} do for _,z in {-13,-6.5,0,6.5,13} do
+		local sample=Surface.raycast((frame:PointToWorldSpace(Vector3.new(x,0,z))-Planet.Center).Unit)
+		if sample then highest=math.max(highest,frame:PointToObjectSpace(sample.Position).Y) end
+	end end
+	return frame*CFrame.new(0,highest+Config.FoundationClearance,0)
+end
+function Placement.ground(frame,offset)
+	local position=frame:PointToWorldSpace(offset)
+	local up=(position-Planet.Center).Unit
+	local hit=Surface.raycast(up)
+	assert(hit,"Missing ground under a base pad")
+	return Surface.frame(hit.Position,up,frame.LookVector)
+end
+return Placement
+]=])
+install(baseserver,"ModuleScript","ConstructionAnimationController",[=[local Tween=game:GetService("TweenService")
+local Config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
+local Animation={}
+function Animation.play(model,frame,mode)
+	local parts={}
+	for _,part in model:GetDescendants() do if part:IsA("BasePart") then table.insert(parts,part) end end
+	table.sort(parts,function(a,b) return a:GetAttribute("AssemblyOrder")<b:GetAttribute("AssemblyOrder") end)
+	local finishes={}
+	for index,part in parts do
+		local target,alpha,collision=part.CFrame,part.Transparency,part.CanCollide
+		finishes[part]={target,alpha,collision}
+		local offset=if mode=="Lower" then Vector3.new(0,5,0) elseif mode=="Slide" then Vector3.new(0,-3,-2) else Vector3.new(0,-2,0)
+		part.CFrame=target+frame:VectorToWorldSpace(offset)
+		part.Transparency=1
+		part.CanCollide=false
+		-- A bounded stagger keeps even detailed assemblies near two seconds.
+		task.delay((index-1)/math.max(1,#parts)*.9,function()
+			if not part.Parent then return end
+			Tween:Create(part,TweenInfo.new(.8,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{CFrame=target,Transparency=alpha}):Play()
+		end)
+	end
+	if Config.ConstructionSoundId~="" then
+		local source=model:FindFirstChildWhichIsA("BasePart",true)
+		if source then local sound=Instance.new("Sound"); sound.SoundId=Config.ConstructionSoundId; sound.Volume=.3; sound.Parent=source; sound:Play(); game:GetService("Debris"):AddItem(sound,6) end
+	end
+	task.wait(Config.ConstructionSeconds)
+	if not model.Parent then return end
+	for part,finish in finishes do
+		if part.Parent then part.CFrame,part.Transparency,part.CanCollide=finish[1],finish[2],finish[3] end
+	end
+end
+return Animation
+]=])
+install(baseserver,"ModuleScript","PurchasePadController",[=[local Rules=require(game:GetService("ReplicatedStorage").DustfallBase.BaseRules)
+local Controller={}
+function Controller.step(plot,canPurchase)
+	local root=plot.owner.Character and plot.owner.Character:FindFirstChild("HumanoidRootPart")
+	local humanoid=plot.owner.Character and plot.owner.Character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid or humanoid.Health<=0 then plot.entry.armed=false; return false end
+	local offset=plot.padFrame:PointToObjectSpace(root.Position)
+	local radius=Vector2.new(offset.X,offset.Z).Magnitude
+	local over=radius<1.9 and offset.Y>0 and offset.Y<7.5
+	-- Standing on the actual plate is required, not jumping/flying above its label.
+	local params=RaycastParams.new()
+	params.FilterType=Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances={workspace.Terrain,plot.model}
+	local hit=if over then workspace:Raycast(root.Position,-plot.padFrame.UpVector*8,params) else nil
+	local inside=over and root:GetAttribute("Grounded")==true and hit~=nil and hit.Instance==plot.surface
+	if radius<2.8 and not inside then return false end -- Hysteresis; airborne doesn't re-arm.
+	return Rules.entry(plot.entry,inside,canPurchase)
+end
+return Controller
+]=])
+install(baseclient,"LocalScript","Base",[=[local Players=game:GetService("Players")
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallBase")
+local Config=require(Shared.BaseConfig)
+local Rules=require(Shared.BaseRules)
+local player=Players.LocalPlayer
+local notice=Shared:WaitForChild("BaseNotice")
+local hud=require(player.PlayerScripts:WaitForChild("MoonRuntime"):WaitForChild("LiquidGlassHUD")).get()
+notice.OnClientEvent:Connect(function(text) hud:notifyBase(text) end)
+local bases=workspace:WaitForChild("DustfallBases")
+local definitions={}
+for _,definition in Config.Buildings do definitions[definition.Id]=definition end
+local function refresh()
+	for _,base in bases:GetChildren() do
+		local mine=base:GetAttribute("OwnerUserId")==player.UserId
+		local purchased={}
+		for _,definition in Config.Buildings do purchased[definition.SaveKey]=base:GetAttribute(definition.SaveKey)==true end
+		for _,pad in base:GetChildren() do
+			local definition=definitions[pad:GetAttribute("BuildingId")]
+			if definition then
+				local state=Rules.color(definition,purchased,player:GetAttribute("Coins") or 0,mine,player:GetAttribute("CoinsReady")==true and not pad:GetAttribute("Busy"))
+				local color=Config.Colors[state]
+				for _,part in pad:GetDescendants() do
+					if part:IsA("BasePart") and part.Name:find("Green") then
+						part.Color=color
+						part.LocalTransparencyModifier=if state=="Green" then .035+.025*math.sin(os.clock()*3) else 0
+					elseif part:IsA("TextLabel") and part.Name=="PriceLabel" then
+						part.TextColor3=color
+						part.Text=if not mine then "PRIVATE BASE\n"..(base:GetAttribute("OwnerName") or "Visitor") elseif pad:GetAttribute("Busy") then "SAVING CONSTRUCTION…" else "BUILD "..definition.Name.."\n"..(if definition.Price==0 then "FREE" else definition.Price.." COINS")
+					end
+				end
+			end
+		end
+		for _,descendant in base:GetDescendants() do
+			if descendant:IsA("ProximityPrompt") then descendant.Enabled=mine end
+		end
+	end
+end
+player:GetAttributeChangedSignal("Coins"):Connect(refresh)
+player:GetAttributeChangedSignal("CoinsReady"):Connect(refresh)
+local elapsed=0
+game:GetService("RunService").Heartbeat:Connect(function(dt)
+	elapsed+=dt
+	if elapsed<.1 then return end
+	elapsed=0
+	refresh()
+end)
+]=])
+print("Moon, dust, MK1, Coins and base source installed. BakeMoon is optional; Play generates missing terrain.")

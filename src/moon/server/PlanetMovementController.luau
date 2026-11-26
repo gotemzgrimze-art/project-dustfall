@@ -116,6 +116,10 @@ function Controller.step(dt)
 		end
 		local smoothUp = Surface.unit(state.manager.UpDirection:Lerp(up,1-math.exp(-dt*18)),up)
 		state.manager.UpDirection = smoothUp
+		local floors={workspace.Terrain}
+		local bases=workspace:FindFirstChild("DustfallBases")
+		if bases then table.insert(floors,bases) end
+		state.ray.FilterDescendantsInstances=floors
 		local hit = workspace:Raycast(root.Position,-up*(state.ground.GroundOffset+Config.Movement.GroundMargin),state.ray)
 		local floorOK = hit and hit.Normal:Dot(up) >= math.cos(math.rad(Config.Movement.MaxSlopeDegrees))
 		state.grounded = floorOK and now >= state.ignoreGround and root.AssemblyLinearVelocity:Dot(hit.Normal) <= 3 or false

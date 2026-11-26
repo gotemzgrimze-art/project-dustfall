@@ -5,6 +5,8 @@ local Shared=Replicated:WaitForChild("DustfallVacuum")
 local Config=require(Shared.VacuumConfig)
 local Budget=require(Shared.CollectionBudget)
 local Inventory=require(script.Parent.VacuumInventory)
+local Economy=require(script.Parent.EconomyService)
+local Sell=require(script.Parent.SellService)
 local Model=require(script.Parent.VacuumModel)
 local Planet=require(Replicated.DustfallMoon.PlanetConfig)
 -- The existing dust service remains the single authoritative resource ledger.
@@ -13,6 +15,7 @@ local Dust=require(game:GetService("ServerScriptService").DustRuntime.DustServic
 local intent=Instance.new("RemoteEvent")
 intent.Name,intent.Parent="VacuumIntent",Shared
 local states={}
+Sell.start()
 
 local function stop(state)
 	state.active,state.tokens=false,0
@@ -33,7 +36,7 @@ local function spawn(player,character)
 	local old=states[player]
 	if old then stop(old); Model.releasePose(old); if old.tool then old.tool:Destroy() end end
 	local tool,nozzle=Model.create()
-	local state={tool=tool,nozzle=nozzle,active=false,tokens=0,lastIntent=0,lastPacket=-math.huge,lastDiscard=-math.huge}
+	local state={tool=tool,nozzle=nozzle,active=false,tokens=0,lastIntent=0,lastPacket=-math.huge}
 	states[player]=state
 	tool.Unequipped:Connect(function() stop(state); Model.releasePose(state) end)
 	tool.Parent=backpack
@@ -41,6 +44,7 @@ end
 
 local function added(player)
 	Inventory.add(player)
+	task.spawn(Economy.open,player)
 	player.CharacterAdded:Connect(function(character) task.spawn(spawn,player,character) end)
 	if player.Character then task.spawn(spawn,player,player.Character) end
 end
@@ -49,6 +53,7 @@ Players.PlayerRemoving:Connect(function(player)
 	local state=states[player]
 	if state then Model.releasePose(state) end
 	states[player]=nil
+	Sell.remove(player)
 	Inventory.remove(player)
 end)
 for _,player in Players:GetPlayers() do added(player) end
@@ -59,12 +64,7 @@ intent.OnServerEvent:Connect(function(player,action)
 	if action==false then stop(state); return end
 	local now=os.clock()
 	if not valid(player,state) then return end
-	if action=="Empty" then
-		if now-state.lastDiscard<Config.DiscardCooldown then return end
-		state.lastDiscard=now
-		stop(state)
-		Inventory.discard(player)
-	elseif action==true then
+	if action==true then
 		if now-state.lastPacket<0.08 then return end
 		state.lastPacket=now
 		state.active,state.lastIntent=true,now

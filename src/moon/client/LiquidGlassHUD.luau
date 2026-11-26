@@ -3,6 +3,9 @@ local Theme=require(script.Parent.LiquidGlassTheme)
 local Glass=require(script.Parent.GlassComponents)
 local Layout=require(script.Parent.HUDLayout)
 local Model=require(script.Parent.HUDModel)
+local EconomyConfig=require(game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum").EconomyConfig)
+local SellButton=require(script.Parent.SellButtonController)
+local Input=game:GetService("UserInputService")
 local HUD={}
 HUD.__index=HUD
 local singleton
@@ -16,18 +19,43 @@ function HUD:refresh()
 	local player=Players.LocalPlayer
 	local character=player.Character
 	local tool=character and character:FindFirstChildOfClass("Tool")
-	local values=Model.values({Credits=player:GetAttribute("Credits"),Dust=player:GetAttribute("Dust"),
-		DustCapacity=player:GetAttribute("DustCapacity"),ZoneCleaningPercent=player:GetAttribute("ZoneCleaningPercent")},tool and tool.Name,self.moonProgress)
+	local values=Model.values({Coins=player:GetAttribute("Coins"),Dust=player:GetAttribute("Dust"),
+		CoinsReady=player:GetAttribute("CoinsReady"),SellingDust=player:GetAttribute("SellingDust"),
+		DustCapacity=player:GetAttribute("DustCapacity"),ZoneCleaningPercent=player:GetAttribute("ZoneCleaningPercent")},tool and tool.Name,self.moonProgress,EconomyConfig.DUST_TO_COIN_RATE)
 	self.values=values
-	self.creditValue.Text=values.credits
+	self.coinValue.Text=values.coins
 	self.toolValue.Text=values.tool
-	self.storageValue.Text="DUST STORAGE   "..values.storage
+	self.storageValue.Text=(if values.full then "STORAGE FULL   " else "DUST STORAGE   ")..values.storage
+	self.storageValue.TextColor3=if values.full then Theme.Colors.Warning else Theme.Colors.Secondary
+	local pending=values.selling or self.sellPending
+	self.sellEnabled=values.canSell and self.sellConnected and not pending
+	self.sell.Text=if pending then "SAVING SALE…" elseif player:GetAttribute("CoinsReady")~=true then "COINS CONNECTING…" else string.format("SELL DUST — +%d COINS",values.earnings)
+	self.sell.TextTransparency=if self.sellEnabled then 0 else 0.45
+	self.sell.Active=self.sellEnabled==true
+	self.sell.Selectable=self.sellEnabled==true
+	self.sellSelect(values.full or self.sellEnabled==true)
 	self.storageBar(values.storageRatio,values.full)
 	self.progressTitle.Text=if self.loading~=nil then "PREPARING MOON" else values.progressTitle
 	self.progressValue.Text=if self.loading~=nil then string.format("%d%%",self.loading) else values.progressText
 	self.zoneBar(if self.loading~=nil then self.loading/100 else values.progress,false)
-	self.status.Text=self.diagnostic or self.worldStatus or "WASD · Space to jump · Right-drag to look"
+	self.status.Text=if self.baseNotice and os.clock()<self.baseNotice.untilTime then self.baseNotice.text else self.diagnostic or self.worldStatus or "WASD · Space to jump · Right-drag to look"
 	if self.selected=="Tools" and self.menuText then self.menuText.Text="Equipped: "..values.tool.."\n\nEquipment purchases are not available in this build." end
+end
+
+function HUD:notifyBase(text)
+	self.baseNotice={text=text,untilTime=os.clock()+4}
+	self:refresh()
+end
+
+function HUD:notifySale(text,earned)
+	self.noticeToken=(self.noticeToken or 0)+1
+	local token=self.noticeToken
+	self.saleNotice.Text=text
+	self.saleNotice.TextColor3=if earned then Theme.Colors.Coins else Theme.Colors.Secondary
+	self.saleNotice.TextTransparency=0
+	task.delay(4,function()
+		if self.gui.Parent and self.noticeToken==token then Glass.animate(self.saleNotice,{TextTransparency=1},.3) end
+	end)
 end
 
 function HUD:SetLoading(percent)
@@ -84,7 +112,15 @@ function HUD:open(name)
 	end
 	if name=="Tools" then
 		self.menuText=paragraph("Equipped: "..self.values.tool.."\n\nEquipment purchases are not available in this build.")
-	elseif name=="Base" then paragraph("Base construction is not available in this build. No purchases or building actions are enabled.")
+	elseif name=="Base" then
+		local config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
+		paragraph("Your lunar habitat • walk onto ground pads to build.\nAll four starter stages are FREE.")
+		local rows={}
+		for _,definition in config.Buildings do
+			table.insert(rows,(if Players.LocalPlayer:GetAttribute(definition.SaveKey) then "✓ " else "○ ")..definition.Name)
+		end
+		paragraph(table.concat(rows,"\n"))
+		paragraph("The collector and Sell Dust button share your 1 Dust = 1 Coin inventory. Future paid expansions are not enabled.")
 	elseif name=="Robots" then paragraph("Robot management is not available in this build. Robot purchases and upgrades are not connected.")
 	elseif name=="Planets" then
 		local config=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetConfig)
@@ -119,12 +155,13 @@ function HUD:checkpoints(remote) self.checkpointRemote=remote end
 
 function HUD:resize()
 	if self.root.AbsoluteSize.X<280 or self.root.AbsoluteSize.Y<240 then return end
-	local layout=Layout.calculate(self.root.AbsoluteSize.X,self.root.AbsoluteSize.Y)
+	local layout=Layout.calculate(self.root.AbsoluteSize.X,self.root.AbsoluteSize.Y,Input.TouchEnabled)
 	self.layout=layout
 	rectangle(self.location,layout.location)
-	rectangle(self.credits,layout.credits)
+	rectangle(self.coins,layout.coins)
 	rectangle(self.progress,layout.progress)
 	rectangle(self.storage,layout.storage)
+	rectangle(self.sell,layout.sell)
 	rectangle(self.navToggle,layout.nav)
 	self.navToggle.Visible=layout.collapsed
 	rectangle(self.nav,if layout.collapsed then layout.navPopup else layout.nav)
@@ -158,9 +195,10 @@ function HUD.get()
 	self.location=Glass.panel(root,"Location",size,position)
 	self.locationTitle=Glass.text(self.location,"PlanetLevel","MOON   ·   LEVEL —",UDim2.new(1,-32,0,20),UDim2.fromOffset(16,10),12,Theme.Colors.Secondary)
 	self.zoneName=Glass.text(self.location,"Zone","Preparing Moon…",UDim2.new(1,-32,0,30),UDim2.fromOffset(16,33),17)
-	self.credits=Glass.panel(root,"Credits",size,position)
-	Glass.text(self.credits,"Title","CREDITS",UDim2.new(1,-32,0,18),UDim2.fromOffset(16,10),12,Theme.Colors.Secondary)
-	self.creditValue=Glass.text(self.credits,"Balance","—",UDim2.new(1,-32,0,30),UDim2.fromOffset(16,32),23,Theme.Colors.Credits)
+	self.coins=Glass.panel(root,"Coins",size,position)
+	Glass.text(self.coins,"Title","COINS",UDim2.new(1,-32,0,18),UDim2.fromOffset(16,7),12,Theme.Colors.Secondary)
+	self.coinValue=Glass.text(self.coins,"Balance","—",UDim2.new(1,-32,0,26),UDim2.fromOffset(16,27),23,Theme.Colors.Coins)
+	self.saleNotice=Glass.text(self.coins,"SaleNotice","",UDim2.new(1,-24,0,16),UDim2.fromOffset(12,54),11,Theme.Colors.Coins)
 	self.progress=Glass.panel(root,"ZoneProgress",size,position)
 	self.progressTitle=Glass.text(self.progress,"Title","ZONE CLEANING",UDim2.new(0.7,-16,0,18),UDim2.fromOffset(14,10),11,Theme.Colors.Secondary)
 	self.progressValue=Glass.text(self.progress,"Percent","—",UDim2.new(0.3,-14,0,18),UDim2.new(0.7,0,0,10),12)
@@ -171,6 +209,15 @@ function HUD.get()
 	self.toolValue=Glass.text(self.storage,"EquippedVacuum","No vacuum equipped",UDim2.new(1,-32,0,22),UDim2.fromOffset(16,10),14)
 	self.storageValue=Glass.text(self.storage,"Storage","DUST STORAGE   — / —",UDim2.new(1,-32,0,18),UDim2.fromOffset(16,36),12,Theme.Colors.Secondary)
 	self.storageBar=Glass.progress(self.storage,"StorageBar",UDim2.fromOffset(16,64),UDim2.new(1,-32,0,7))
+	self.sell,self.sellSelect=Glass.button(root,"SellDust","COINS CONNECTING…",UDim2.fromOffset(244,48),position,Theme.Colors.Coins)
+	self.sell.TextSize=12
+	local coin=Glass.text(self.sell,"CoinIcon","C",UDim2.fromOffset(16,18),UDim2.new(0,8,.5,-9),11,Theme.Colors.Coins)
+	coin.TextXAlignment=Enum.TextXAlignment.Center
+	coin.BackgroundColor3=Theme.Colors.Coins
+	coin.BackgroundTransparency=.85
+	local coinCorner=Instance.new("UICorner")
+	coinCorner.CornerRadius=UDim.new(1,0)
+	coinCorner.Parent=coin
 	self.nav=Glass.panel(root,"Navigation",UDim2.fromOffset(124,282),position)
 	local scroll=Instance.new("ScrollingFrame")
 	scroll.BackgroundTransparency=1
@@ -204,7 +251,7 @@ function HUD.get()
 	self.body.CanvasSize=UDim2.new()
 	self.body.AutomaticCanvasSize=Enum.AutomaticSize.Y
 	self.body.Parent=self.menu
-	for _,name in {"Credits","Dust","DustCapacity","ZoneCleaningPercent"} do
+	for _,name in {"Coins","CoinsReady","SellingDust","Dust","DustCapacity","ZoneCleaningPercent"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end
 	local characterConnections={}
@@ -222,6 +269,7 @@ function HUD.get()
 	end)
 	self:resize()
 	self:refresh()
+	SellButton.start(self)
 	return self
 end
 

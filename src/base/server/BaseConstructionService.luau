@@ -1,0 +1,210 @@
+local Players=game:GetService("Players")
+local Shared=game:GetService("ReplicatedStorage").DustfallBase
+local Config=require(Shared.BaseConfig)
+local Rules=require(Shared.BaseRules)
+local Placement=require(script.Parent.BasePlacementUtils)
+local Factory=require(script.Parent.BaseModelFactory)
+local Animation=require(script.Parent.ConstructionAnimationController)
+local Pads=require(script.Parent.PurchasePadController)
+local Vacuum=game:GetService("ServerScriptService").VacuumRuntime
+local Economy=require(Vacuum.EconomyService)
+local Sell=require(Vacuum.SellService)
+local Dust=require(game:GetService("ServerScriptService").DustRuntime.DustService)
+local Tween=game:GetService("TweenService")
+local Service={plots={}}
+local slots={}
+local container,notices
+
+local function notify(plot,message)
+	if plot.owner.Parent==Players then notices:FireClient(plot.owner,message) end
+end
+
+local function foundation(plot,model)
+	local endFrame=Placement.ground(plot.frame,Vector3.new(0,0,-23))
+	local bottom=plot.frame:PointToObjectSpace(endFrame.Position).Y+.15
+	local rise=.4-bottom
+	local ramp=Factory.collider(model,Vector3.new(7,.3,math.sqrt(100+rise^2)),plot.frame*CFrame.new(0,(.4+bottom)/2,-18)*CFrame.Angles(-math.atan(rise/10),0,0),"EntranceRamp")
+	ramp.Transparency,ramp.Color=0,Config.Colors.Navy
+	for _,x in {-14,14} do for _,z in {-12,0,12} do
+		local ground=Placement.ground(plot.frame,Vector3.new(x,0,z))
+		local height=math.max(.3,-plot.frame:PointToObjectSpace(ground.Position).Y)
+		local leg=Factory.collider(model,Vector3.new(height,1,1),plot.frame*CFrame.new(x,-height/2,z)*CFrame.Angles(0,0,math.pi/2),"FoundationPiston")
+		leg.Shape,leg.Transparency,leg.Color=Enum.PartType.Cylinder,0,Config.Colors.Dark
+		leg.CanCollide,leg.CanQuery=false,false
+	end end
+end
+
+local function collector(plot,model,cf)
+	local anchor=Instance.new("Part")
+	anchor.Name,anchor.Size,anchor.CFrame="CollectorControl",Vector3.one*.2,cf*CFrame.new(0,5,-2.2)
+	anchor.Anchored,anchor.CanCollide,anchor.CanTouch,anchor.CanQuery=true,false,false,false
+	anchor.Transparency=1
+	anchor.Parent=model
+	local prompt=Instance.new("ProximityPrompt")
+	prompt.Name,prompt.ActionText,prompt.ObjectText="SellDust","Sell Dust · 1 = 1 Coin","DUSTFALL / COLLECTION"
+	prompt.HoldDuration,prompt.MaxActivationDistance,prompt.RequiresLineOfSight=.15,9,false
+	prompt:SetAttribute("OwnerUserId",plot.owner.UserId)
+	prompt.Parent=anchor
+	prompt.Triggered:Connect(function(player)
+		local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local humanoid=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if player~=plot.owner or plot.cancelled or not plot.purchased.DustCollectorBuilt or not root or not humanoid or humanoid.Health<=0 then return end
+		if (root.Position-anchor.Position).Magnitude>10 then return end
+		Sell.request(player)
+	end)
+	local face=Instance.new("Part")
+	face.Name,face.Size,face.CFrame="CollectorDisplay",Vector3.new(2.1,1.05,.02),cf*CFrame.new(-1.3,6.25,-1.91)
+	face.Anchored,face.CanCollide,face.CanTouch,face.CanQuery=true,false,false,false
+	face.Transparency=1
+	face.Parent=model
+	local screen=Instance.new("SurfaceGui")
+	screen.Name,screen.CanvasSize,screen.Face="CollectorBranding",Vector2.new(420,210),Enum.NormalId.Front
+	screen.LightInfluence=0
+	screen.Parent=face
+	local label=Instance.new("TextLabel")
+	label.Size,label.BackgroundTransparency=UDim2.fromScale(1,1),1
+	label.Font,label.TextSize,label.TextColor3=Enum.Font.GothamBold,38,Config.Colors.Cyan
+	label.Text="DUSTFALL\n1 DUST = 1 COIN"
+	label.Parent=screen
+end
+
+local function construct(plot,definition,animate)
+	local cf=plot.frame*CFrame.new(definition.Position)
+	local model=Factory.stage(plot.model,definition,cf)
+	if animate then Animation.play(model,plot.frame,definition.Animation) end
+	if plot.cancelled then return end
+	if definition.Id=="Floor" then foundation(plot,model) end
+	if definition.Id=="Collector" then collector(plot,model,cf) end
+	if definition.Id=="Walls" then
+		plot.doors={}
+		for _,door in model:GetChildren() do
+			local side=door:GetAttribute("DoorSide")
+			if side then
+				Factory.collider(door,Vector3.new(3.45,8.5,.5),door:GetPivot()*CFrame.new(0,4.5,0),"DoorCollision")
+				for _,p in door:GetDescendants() do
+					if p:IsA("BasePart") then table.insert(plot.doors,{part=p,closed=p.CFrame,side=side,collision=p.CanCollide}) end
+				end
+			end
+		end
+	end
+	plot.model:SetAttribute(definition.SaveKey,true)
+	plot.owner:SetAttribute(definition.SaveKey,true)
+end
+
+local function nextPad(plot)
+	if plot.pad then plot.pad:Destroy(); plot.pad=nil end
+	plot.definition=nil
+	for _,definition in Config.Buildings do
+		if Rules.available(definition,plot.purchased) then
+			plot.definition=definition
+			plot.pad,plot.surface=Factory.pad(plot.model,plot.padFrame,plot.owner,definition)
+			plot.entry={armed=false}
+			return
+		end
+	end
+end
+
+function Service.buy(plot)
+	local definition=plot.definition
+	if plot.busy or plot.cancelled or not definition or not Rules.available(definition,plot.purchased) or not Economy.ready(plot.owner) then return end
+	if definition.Price>(plot.owner:GetAttribute("Coins") or 0) then return end
+	plot.busy=true
+	plot.pad:SetAttribute("Busy",true)
+	task.spawn(function()
+		while not plot.cancelled do
+			local base,reason=Economy.build(plot.owner,definition.Id)
+			if plot.cancelled then return end
+			if base then
+				plot.purchased=base.purchased
+				plot.pad:Destroy(); plot.pad=nil
+				if definition.Id=="Floor" then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42) end
+				local ok,message=pcall(construct,plot,definition,true)
+				if not ok then warn("Dustfall base assembly: "..tostring(message)); notify(plot,"Construction saved · rejoin to restore"); return end
+				if plot.cancelled then return end
+				notify(plot,definition.Message)
+				plot.busy=false
+				nextPad(plot)
+				return
+			end
+			if reason=="SessionLost" or reason=="Closed" then notify(plot,"Base session unavailable · rejoin"); return end
+			if reason=="InsufficientCoins" or reason=="Prerequisite" then
+				plot.busy=false
+				plot.pad:SetAttribute("Busy",false)
+				notify(plot,"Construction unavailable")
+				return
+			end
+			notify(plot,"Saving construction…")
+			task.wait(5) -- Same stage ID, including a write whose response was lost.
+		end
+	end)
+end
+
+function Service.add(player)
+	if Service.plots[player] then return end
+	local slot
+	for index=1,Config.MaxPlots do if not slots[index] then slot=index; break end end
+	if not slot then notices:FireClient(player,"All lunar base plots are occupied"); return end
+	local plot={owner=player,slot=slot,purchased={},cancelled=false}
+	Service.plots[player],slots[slot]=plot,plot
+	task.spawn(function()
+		while player.Parent==Players and not Economy.ready(player) do task.wait(.25) end
+		if plot.cancelled or player.Parent~=Players then return end
+		local base=Economy.base(player)
+		if not base then return end
+		plot.purchased=base.purchased
+		plot.frame=Placement.frame(slot)
+		plot.padFrame=Placement.ground(plot.frame,Config.PadOffset)
+		plot.model=Instance.new("Model")
+		plot.model.Name="Base_"..player.UserId
+		plot.model:SetAttribute("OwnerUserId",player.UserId)
+		plot.model:SetAttribute("OwnerName",player.DisplayName)
+		plot.model:SetAttribute("PlotSlot",slot)
+		plot.model.Parent=container
+		player:SetAttribute("BasePlotSlot",slot)
+		Dust.clearFootprint(plot.padFrame,7,7)
+		if base.purchased.FloorBuilt then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42) end
+		for _,definition in Config.Buildings do
+			if base.purchased[definition.SaveKey] then construct(plot,definition,false) end
+		end
+		nextPad(plot)
+	end)
+end
+function Service.remove(player)
+	local plot=Service.plots[player]
+	if not plot then return end
+	plot.cancelled=true
+	if plot.model then plot.model:Destroy() end
+	slots[plot.slot],Service.plots[player]=nil,nil
+end
+local doorClock=0
+function Service.step(dt)
+	doorClock+=dt
+	local updateDoors=doorClock>=.2
+	if updateDoors then doorClock=0 end
+	for _,plot in Service.plots do
+		if not plot.model then continue end
+		if plot.pad and not plot.busy then
+			local eligible=Economy.ready(plot.owner)
+			if Pads.step(plot,eligible) then Service.buy(plot) end
+		end
+		if not updateDoors or not plot.doors then continue end
+		local center=plot.frame:PointToWorldSpace(Vector3.new(0,4,-13))
+		local open=false
+		for _,player in Players:GetPlayers() do
+			local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if root and (root.Position-center).Magnitude<11 then open=true; break end
+		end
+		if open==plot.doorOpen then continue end
+		plot.doorOpen=open
+		for _,door in plot.doors do
+			local target=door.closed+plot.frame.RightVector*(if open then door.side*3.6 else 0)
+			door.part.CanCollide,door.part.CanQuery=false,false
+			Tween:Create(door.part,TweenInfo.new(.4),{CFrame=target}):Play()
+			if not open and door.collision then task.delay(.4,function()
+				if door.part.Parent and not plot.doorOpen then door.part.CanCollide,door.part.CanQuery=true,true end
+			end) end
+		end
+	end
+end
+function Service.start(folder,remote) container,notices=folder,remote end
+return Service

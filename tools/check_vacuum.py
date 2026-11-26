@@ -38,7 +38,10 @@ assert(Inventory.room(a)==0 and a.attrs.Dust==30)
 assert(not pcall(Inventory.collect,a,1))
 assert(not pcall(Inventory.collect,a,-1))
 assert(not pcall(Inventory.collect,a,.5))
-Inventory.discard(a)
+local quantity=Inventory.beginSale(a)
+assert(quantity==30 and a.attrs.SellingDust and Inventory.room(a)==0)
+assert(Inventory.beginSale(a)==nil and not pcall(Inventory.collect,a,1))
+Inventory.finishSale(a,quantity)
 assert(a.attrs.Dust==0 and Inventory.room(a)==30)
 Inventory.remove(a)
 assert(Inventory.room(a)==0)
@@ -50,7 +53,7 @@ end
 assert(count==30)
 assert(Budget.advance(0,10,5,true)==1)
 assert(Budget.advance(1,.1,5,false)==0)
-print('PASS: actual server inventory capacity, invalid transactions, discard, player isolation and 5/s bounded collection budget')
+print('PASS: actual server inventory capacity, invalid transactions, sale lock/reset, player isolation and 5/s bounded collection budget')
 for _,axis in {Vector3.xAxis,-Vector3.xAxis,Vector3.yAxis,-Vector3.yAxis,Vector3.zAxis,-Vector3.zAxis,vec(1,2,3).Unit,vec(-2,-3,1).Unit} do
  local seed=if math.abs(axis.Y)<.9 then Vector3.yAxis else Vector3.zAxis
  local forward=axis:Cross(seed).Unit

@@ -24,28 +24,34 @@ parts.append(r'''
 local function overlaps(a,b)
  return a[1]<b[1]+b[3] and a[1]+a[3]>b[1] and a[2]<b[2]+b[4] and a[2]+a[4]>b[2]
 end
+for _,touch in {false,true} do
 for _,viewport in {{320,480},{360,640},{390,760},{600,800},{760,520},{844,320},{1024,768},{1280,720},{1920,1080},{2560,1440}} do
  local w,h=viewport[1],viewport[2]
- local layout=HUDLayout.calculate(w,h)
- for _,name in {"location","credits","progress","nav","storage","menu","navPopup"} do
+ local layout=HUDLayout.calculate(w,h,touch)
+ for _,name in {"location","coins","progress","nav","storage","sell","menu","navPopup"} do
   local r=layout[name]
   assert(r[1]>=0 and r[2]>=0 and r[3]>0 and r[4]>0 and r[1]+r[3]<=w and r[2]+r[4]<=h,"out of bounds: "..name.." at "..w.."x"..h)
  end
- local names={"location","credits","progress","nav","storage"}
+ local names={"location","coins","progress","nav","storage","sell"}
  for i=1,#names do for j=i+1,#names do assert(not overlaps(layout[names[i]],layout[names[j]]),"overlapping HUD: "..names[i].."/"..names[j]) end end
  if layout.collapsed then assert(not overlaps(layout.navPopup,layout.storage)) end
 end
+end
 local absent=HUDModel.values({},nil,nil)
-assert(absent.credits=="—" and absent.storage=="— / —" and absent.progress==nil)
+assert(absent.coins=="—" and absent.storage=="— / —" and absent.progress==nil and not absent.canSell)
 assert(absent.tool=="No vacuum equipped")
-local full=HUDModel.values({Credits=124,Dust=30,DustCapacity=30,ZoneCleaningPercent=42},"Lunar Vacuum",.2)
-assert(full.credits=="124" and full.storage=="30 / 30" and full.full and full.storageRatio==1)
+local full=HUDModel.values({Coins=124,CoinsReady=true,Dust=30,DustCapacity=30,ZoneCleaningPercent=42},"Lunar Vacuum",.2,1)
+assert(full.coins=="124" and full.storage=="30 / 30" and full.full and full.storageRatio==1 and full.canSell and full.earnings==30)
 assert(full.progress==.42 and full.progressTitle=="ZONE CLEANING" and full.tool=="Lunar Vacuum")
-local empty=HUDModel.values({Credits=0,Dust=0,DustCapacity=30},nil,.005)
-assert(empty.credits=="0" and empty.storageRatio==0 and not empty.full and empty.progressTitle=="MOON CLEANING")
-local invalid=HUDModel.values({Credits=0/0,Dust=-1,DustCapacity=0,ZoneCleaningPercent=math.huge},nil,math.huge)
-assert(invalid.credits=="—" and invalid.storageRatio==nil and invalid.progress==nil)
-print("PASS: HUD rectangles at 10 desktop/mobile resolutions, no base-panel overlap, truthful missing/zero/full/invalid data, zone-vs-Moon labels")
+local empty=HUDModel.values({Coins=0,CoinsReady=true,Dust=0,DustCapacity=30},nil,.005,1)
+assert(empty.coins=="0" and empty.storageRatio==0 and not empty.full and empty.progressTitle=="MOON CLEANING" and not empty.canSell)
+local pending=HUDModel.values({Coins=0,CoinsReady=true,SellingDust=true,Dust=24,DustCapacity=30},nil,nil,1)
+assert(pending.selling and not pending.canSell and pending.earnings==24)
+local unloaded=HUDModel.values({Dust=24,DustCapacity=30},nil,nil,1)
+assert(not unloaded.canSell and unloaded.coins=="—")
+local invalid=HUDModel.values({Coins=0/0,Dust=-1,DustCapacity=0,ZoneCleaningPercent=math.huge},nil,math.huge,1)
+assert(invalid.coins=="—" and invalid.storageRatio==nil and invalid.progress==nil)
+print("PASS: HUD rectangles at 10 desktop/mobile resolutions with mouse/touch, no base-panel overlap; Coins, preview and unavailable/empty/full/pending state")
 
 local function signal()
  local listeners={}

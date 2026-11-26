@@ -7,14 +7,16 @@
       "$ignoreUnknownInstances": true,
       "DustfallMoon": { "$path": "src/moon/shared" },
       "DustfallDust": { "$path": "src/dust/shared" },
-      "DustfallVacuum": { "$path": "src/vacuum/shared" }
+      "DustfallVacuum": { "$path": "src/vacuum/shared" },
+      "DustfallBase": { "$path": "src/base/shared" }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
         "$ignoreUnknownInstances": true,
         "MoonRuntime": { "$path": "src/moon/client" },
         "DustRuntime": { "$path": "src/dust/client" },
-        "VacuumRuntime": { "$path": "src/vacuum/client" }
+        "VacuumRuntime": { "$path": "src/vacuum/client" },
+        "BaseRuntime": { "$path": "src/base/client" }
       }
     },
     "ServerScriptService": {
@@ -22,7 +24,8 @@
       "$ignoreUnknownInstances": true,
       "MoonRuntime": { "$path": "src/moon/server" },
       "DustRuntime": { "$path": "src/dust/server" },
-      "VacuumRuntime": { "$path": "src/vacuum/server" }
+      "VacuumRuntime": { "$path": "src/vacuum/server" },
+      "BaseRuntime": { "$path": "src/base/server" }
     }
   }
 }

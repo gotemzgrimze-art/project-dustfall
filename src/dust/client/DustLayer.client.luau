@@ -15,8 +15,8 @@ local intent=Shared:WaitForChild("DebugClean")
 local pending={}
 local renderer
 
-local function changes(version,cells)
-	if not renderer then table.insert(pending,{version,cells}); return end
+local function changes(version,cells,silent)
+	if not renderer then table.insert(pending,{version,cells,silent}); return end
 	if version<=renderer.state.version then return end
 	for _,cell in cells do
 		renderer.state:remove(cell[1],cell[2],cell[3])
@@ -25,7 +25,7 @@ local function changes(version,cells)
 		renderer.dirty[cell[1]]=true
 		local character=player.Character
 		local root=character and character:FindFirstChild("HumanoidRootPart")
-		if root and (root.Position-cell[5]).Magnitude<60 then
+		if not silent and root and (root.Position-cell[5]).Magnitude<60 then
 			local puff=Instance.new("Part")
 			puff.Anchored=true
 			puff.Transparency=1
@@ -50,7 +50,7 @@ events.OnClientEvent:Connect(changes)
 local data=snapshot:InvokeServer()
 assert(data,"Dust snapshot was rate limited; rejoin to initialize")
 renderer=Renderer.new(State.fromSnapshot(data))
-for _,event in pending do changes(event[1],event[2]) end
+for _,event in pending do changes(event[1],event[2],event[3]) end
 pending={}
 
 local hud=require(player.PlayerScripts:WaitForChild("MoonRuntime"):WaitForChild("LiquidGlassHUD")).get()

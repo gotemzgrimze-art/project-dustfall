@@ -1,0 +1,157 @@
+local Players=game:GetService("Players")
+local RunService=game:GetService("RunService")
+local HttpService=game:GetService("HttpService")
+local Config=require(game:GetService("ReplicatedStorage").DustfallVacuum.EconomyConfig)
+local Ledger=require(script.Parent.CoinLedger)
+local BaseConfig=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
+local name=Config.StoreName..(if RunService:IsStudio() then Config.StudioSuffix else "")
+local DataStores=game:GetService("DataStoreService")
+local store
+local Economy={}
+local accounts={}
+local shuttingDown=false
+
+local function publish(player,account)
+	if accounts[player]~=account or not player.Parent then return end
+	player:SetAttribute("CoinsReady",account.ready and account.expires>os.time() and not account.closing)
+	player:SetAttribute("EconomyStatus",account.status)
+	if account.coins~=nil then player:SetAttribute("Coins",account.coins) end
+end
+
+local function update(player,account,transform)
+	if account.busy then return nil,"Busy" end
+	account.busy=true
+	local outcome,reason
+	for attempt=1,3 do
+		local ok,result=pcall(function()
+			-- An unpublished Studio place can reject GetDataStore itself. Keep
+			-- that failure inside the retry boundary so the vacuum still loads.
+			store=store or DataStores:GetDataStore(name)
+			return store:UpdateAsync("player_"..player.UserId,function(old)
+				local value,message=transform(old)
+				reason=message
+				return value
+			end)
+		end)
+		if ok then outcome=result; if not outcome then reason=reason or "Unavailable" end; break end
+		reason="Unavailable"
+		warn("Dustfall Coins request failed for "..player.UserId..": "..tostring(result))
+		if attempt<3 then task.wait(attempt*0.5) end
+	end
+	account.busy=false
+	if accounts[player]~=account then return nil,"Closed" end
+	return outcome,reason
+end
+
+function Economy.ready(player)
+	local account=accounts[player]
+	return account~=nil and account.ready and not account.closing and not shuttingDown and account.expires>os.time()
+end
+
+function Economy.open(player)
+	if accounts[player] or shuttingDown then return end
+	local account={session=HttpService:GenerateGUID(false),ready=false,busy=false,expires=0,status="Loading Coins"}
+	accounts[player]=account
+	player:SetAttribute("Coins",nil)
+	publish(player,account)
+	while accounts[player]==account and player.Parent==Players and not account.closing do
+		local result,reason=update(player,account,function(old) return Ledger.claim(old,account.session,os.time(),player.UserId) end)
+		if result then
+			account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+			account.base=Ledger.base(result,player.UserId)
+			account.ready,account.status=true,"Ready"
+			publish(player,account)
+			return
+		end
+		account.status=if reason=="SessionBusy" then "Waiting for previous session" else "Coins unavailable; retrying"
+		publish(player,account)
+		task.wait(Config.RetrySeconds)
+	end
+end
+
+function Economy.base(player)
+	local account=accounts[player]
+	return if Economy.ready(player) then Ledger.base({base=account.base},player.UserId) else nil
+end
+
+function Economy.build(player,id)
+	local account=accounts[player]
+	if not account or account.closing then return nil,"Closed" end
+	local definition
+	for _,item in BaseConfig.Buildings do if item.Id==id then definition=item; break end end
+	if not definition then return nil,"UnknownBuilding" end
+	local result,reason=update(player,account,function(old)
+		return Ledger.build(old,account.session,player.UserId,definition,os.time())
+	end)
+	if not result then
+		if reason=="SessionLost" then account.ready=false; publish(player,account) end
+		return nil,reason
+	end
+	account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+	account.base=Ledger.base(result,player.UserId)
+	account.ready,account.status=true,"Ready"
+	publish(player,account)
+	return Ledger.base(result,player.UserId)
+end
+
+function Economy.transaction(player,dust)
+	if not Economy.ready(player) then return nil end
+	local account=accounts[player]
+	return {session=account.session,sequence=account.sequence+1,dust=dust}
+end
+
+function Economy.commit(player,transaction)
+	local account=accounts[player]
+	if not account or account.closing or account.session~=transaction.session then return nil,"Closed" end
+	local result,reason=update(player,account,function(old)
+		return Ledger.sell(old,transaction.session,transaction.sequence,transaction.dust,os.time())
+	end)
+	if result then
+		account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+		account.ready,account.status=true,"Ready"
+		publish(player,account)
+		return result.Coins
+	end
+	if reason=="SessionLost" or reason=="SequenceMismatch" then account.ready=false end
+	account.status="Sale pending; retrying save"
+	publish(player,account)
+	return nil,reason
+end
+
+function Economy.close(player)
+	local account=accounts[player]
+	if not account or account.closing then return end
+	account.closing=true
+	account.ready=false
+	publish(player,account)
+	local deadline=os.clock()+20
+	while account.busy and os.clock()<deadline do task.wait(0.1) end
+	if not account.busy then update(player,account,function(old) return Ledger.release(old,account.session) end) end
+	if accounts[player]==account then accounts[player]=nil end
+end
+
+task.spawn(function()
+	while not shuttingDown do
+		task.wait(Config.RefreshSeconds)
+		for player,account in accounts do
+			if account.ready and not account.closing and not account.busy then
+				task.spawn(function()
+					local result,reason=update(player,account,function(old) return Ledger.renew(old,account.session,os.time()) end)
+					if result then account.expires=result.leaseUntil; account.status="Ready"
+					elseif reason=="SessionLost" then account.ready=false; account.status="Coins session unavailable"
+					else account.status="Coins connection interrupted" end
+					publish(player,account)
+				end)
+			end
+		end
+	end
+end)
+
+game:BindToClose(function()
+	shuttingDown=true
+	for player in accounts do task.spawn(Economy.close,player) end
+	local deadline=os.clock()+25
+	while next(accounts) and os.clock()<deadline do task.wait(0.1) end
+end)
+
+return Economy

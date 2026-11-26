@@ -93,16 +93,16 @@ No optional API is assumed to be available merely because source compiles.
   (left mouse or touch) to clean. Release, unequip, die or lose focus to stop.
 - Radius: 2.5 studs measured from the authoritative nozzle. Rate: at most five
   one-unit cells/second. Capacity: 30; full storage stops suction.
-- **R / Empty dust** empties the chamber by **discarding** collected dust. No
-  Credits are awarded. This intentionally completes the test cleaning loop without
-  adding a selling station/shop. Discarding does not restore cleaned terrain.
+- Use **Sell Dust** in the glass HUD or your constructed collector. Exactly one
+  dust earns one Coin through the same persistent backend. The old R-discard
+  shortcut has been removed. See [base and Coins setup](LUNAR_BASE.md).
 - Existing Studio F cleaning remains a separate debugging shortcut that bypasses
   storage. Do not use it when checking the vacuum rate/capacity. It is already
   rejected outside Studio.
 
 The existing Liquid Glass HUD reads actual server Dust/DustCapacity attributes
 and the equipped Tool name. Its storage meter now has real inventory data and
-turns orange at full capacity. Credits remain unavailable; no fake balance is set.
+turns orange at full capacity. Coins reflect confirmed saved transactions.
 
 ## Animation, grip and physics
 
@@ -129,7 +129,7 @@ set VacuumConfig.SuctionSoundId only to an authorized asset if audio is wanted.
 
 ## Server authority and integration
 
-The client sends only hold/stop/empty intent. The server checks the exact issued
+The client sends only hold/stop intent. The server checks the exact issued
 Tool, its equipped Character, alive Humanoid, nozzle/root distance, current capacity,
 intent timeout, timing budget, nozzle-forward direction and native terrain sightline.
 Clients cannot supply target cells, resource amounts or inventory values.
@@ -142,8 +142,9 @@ inventory updates ensure a cell is credited once. Collection credit is capped at
 one accrued unit, preventing bursts after lag or remote spam.
 
 Inventory survives character resets in the same server and resets when leaving.
-There is no DataStore, selling system, battery drain or equipment shop in this task.
-The current Moon is shared and has no personal-planet permission service yet.
+Coins and construction now persist through the shared player profile; stored dust
+remains session-only. There is no battery drain or equipment shop. The current
+Moon is shared, with separate owner-restricted base plots.
 
 ## Source layout
 
@@ -186,7 +187,7 @@ Roblox Tool, IK, animation, imported materials or native collision.
 3. Hold activation while walking: a narrow path clears, particles appear, storage
    rises at no more than 5/s, chamber fills, rotor turns and trigger moves.
 4. Release, unequip and switch windows: suction stops. Full 30/30 also stops
-   collection. R empties/discards, fill shrinks and cleaning can resume.
+   collection. Selling empties the chamber, awards exact Coins and resumes cleaning.
 5. Walk/jump at the top, sides, bottom and crater slopes with the Tool equipped.
    No collisions, root anchoring, changed gravity or camera interference.
 6. Test two clients on one cell; ensure only one inventory receives its unit and

@@ -11,7 +11,7 @@ external image textures or optional UIShadow API are needed.
 | Position | Content / real source |
 | --- | --- |
 | Top left | Moon, geological region and level from the existing region definitions |
-| Top right | Credits player attribute; a dash when no economy service supplies it |
+| Top right | Coins attribute from the shared persistent profile; a dash while loading |
 | Upper center | ZoneCleaningPercent attribute when present; otherwise real global dust-state progress explicitly labelled Moon cleaning |
 | Left | Tools, Base, Robots, Planets and Settings capsules; compact Menu toggle on narrow/short screens |
 | Bottom right | Equipped Tool name, Dust/DustCapacity attributes and storage bar; unavailable data shows dashes |
@@ -21,12 +21,11 @@ face count/mode and debug collection count remain connected. Diagnostics appear
 in the progress caption and Settings. Existing Studio checkpoint buttons remain
 available inside Settings rather than a separate unstyled overlay.
 
-The current active game has no live economy, storage inventory, equipment shop,
-base management or robot services. Those menu shells open/close but clearly state
-the features are unavailable. They do not simulate purchases, assign balances or
-enable archived game services. Credits/storage show real zero values if supplied,
-but absent values never become fabricated zeros or a hardcoded 30-unit inventory.
-DebugDustCollected remains a diagnostic count, not storage.
+The current active game supplies a real 30-unit vacuum inventory, persistent Coins,
+Sell Dust button and step-on construction stages. See [current base/Coins guide](LUNAR_BASE.md).
+Equipment purchases and robot services remain unavailable. The Base menu displays
+saved stages and directions to use physical pads. DebugDustCollected remains a
+diagnostic count, not storage. Missing data still displays as unavailable.
 
 ## Components and files
 
@@ -98,7 +97,7 @@ Studio acceptance checklist:
    border highlights, restrained shadows, progress bars and white text.
 3. Open/close every menu repeatedly, including rapid switching and closing during
    an opening transition. Check selected tint, hover, press and gamepad focus.
-4. Change real Credits/Dust/DustCapacity attributes in a Studio server test. Verify
+4. Change real Coins/Dust/DustCapacity attributes in a Studio server test. Verify
    values/bars update; full storage turns orange. Remove attributes: dashes return.
 5. Debug-clean dust. Confirm existing collection mechanics still work and the
    Moon cleaning percentage follows the actual state without implying zone data.

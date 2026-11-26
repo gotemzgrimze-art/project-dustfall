@@ -44,4 +44,23 @@ function Service.cleanAt(position,radius,limit,eligible)
 	return removed
 end
 
+-- Construction removes surface cells without touching inventory or issuing rewards.
+function Service.clearFootprint(frame,width,depth)
+	assert(width>0 and width<=50 and depth>0 and depth<=60,"Unbounded construction footprint")
+	local removed,seen={},{}
+	for x=-width/2,width/2,1 do for z=-depth/2,depth/2,1 do
+		local direction=(frame:PointToWorldSpace(Vector3.new(x,0,z))-Planet.Center).Unit
+		local face,xx,yy=Grid.cell(direction)
+		local key=face..":"..xx..":"..yy
+		if seen[key] then continue end
+		seen[key]=true
+		local _,point=Surface.sample(Grid.direction(face,xx+.5,yy+.5))
+		local localPoint=frame:PointToObjectSpace(point)
+		if math.abs(localPoint.X)<=width/2+1.5 and math.abs(localPoint.Z)<=depth/2+1.5 and Service.state:remove(face,xx,yy) then
+			table.insert(removed,{face,xx,yy,0,point})
+		end
+	end end
+	if #removed>0 then for callback in listeners do callback(Service.state.version,removed,true) end end
+	return #removed
+end
 return Service
