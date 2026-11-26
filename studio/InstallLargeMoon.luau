@@ -214,6 +214,11 @@ return Regions
 install(shared,"ModuleScript","PlanetSurfaceUtilities",[=[local Config = require(script.Parent.PlanetConfig)
 local Surface = {}
 
+function Surface.characterOffset(character,root,humanoid)
+	local leg=character:FindFirstChild("Left Leg")
+	return root.Size.Y/2+humanoid.HipHeight+(if leg then leg.Size.Y else 0)
+end
+
 function Surface.unit(vector, fallback)
 	return if vector.Magnitude > 1e-6 then vector.Unit else fallback
 end
@@ -298,14 +303,27 @@ if oldSpawn then oldSpawn:Destroy() end
 require(script.Parent.PlanetSpawnService).createReference(world)
 
 local loading = {}
+local initialized={}
 local function load(player)
 	if loading[player] or player.Parent ~= Players then return end
 	loading[player] = true
+	local before=player.Character
 	local ok,message = pcall(function() player:LoadCharacterAsync() end)
 	loading[player] = nil
-	if not ok and player.Parent == Players then warn("Dustfall character load failed: "..tostring(message)) end
+	if not ok and player.Parent == Players then
+		warn("Dustfall character load failed; retrying: "..tostring(message))
+		task.delay(2,function()
+			if player.Parent~=Players then return end
+			local current=player.Character
+			local humanoid=current and current:FindFirstChildOfClass("Humanoid")
+			local root=current and current:FindFirstChild("HumanoidRootPart")
+			if current==before or not humanoid or not root or humanoid.Health<=0 then load(player) end
+		end)
+	end
 end
 local function added(player)
+	if initialized[player] or player.Parent~=Players then return end
+	initialized[player]=true
 	player.CharacterAdded:Connect(function(character)
 		Controller.remove(player)
 		local humanoid = Controller.attach(player,character)
@@ -323,7 +341,7 @@ local function added(player)
 	task.spawn(load,player)
 end
 Players.PlayerAdded:Connect(added)
-Players.PlayerRemoving:Connect(function(player) Controller.remove(player); loading[player]=nil end)
+Players.PlayerRemoving:Connect(function(player) Controller.remove(player); loading[player]=nil; initialized[player]=nil end)
 for _, player in Players:GetPlayers() do added(player) end
 RunService.PreSimulation:Connect(Controller.step)
 
@@ -545,9 +563,10 @@ local Controller = {}
 local states = {}
 
 function Controller.attach(player, character)
-	local humanoid = character:WaitForChild("Humanoid")
-	local root = character:WaitForChild("HumanoidRootPart")
-	if player.Character ~= character then return end
+	local humanoid = character:WaitForChild("Humanoid",10)
+	local root = character:WaitForChild("HumanoidRootPart",10)
+	if not humanoid or not root or player.Character ~= character then return end
+	Controller.remove(player)
 	root.Anchored = true
 	humanoid.EvaluateStateMachine,humanoid.AutoRotate = false,false
 	local function configurePart(part)
@@ -569,8 +588,7 @@ function Controller.attach(player, character)
 	manager.GroundSensor = sensor
 	local ground = Instance.new("GroundController")
 	ground.Name = "PlanetGround"
-	local leg = character:FindFirstChild("Left Leg")
-	ground.GroundOffset = root.Size.Y/2+humanoid.HipHeight+(if leg then leg.Size.Y else 0)
+	ground.GroundOffset = Surface.characterOffset(character,root,humanoid)
 	ground.AccelerationTime,ground.DecelerationTime = 0.12,0.10
 	ground.Friction,ground.FrictionWeight = 4,100
 	ground.BalanceMaxTorque,ground.BalanceSpeed = 1e7,18
@@ -588,6 +606,7 @@ function Controller.attach(player, character)
 	manager.ActiveController = air
 	local ray = RaycastParams.new()
 	ray.FilterType = Enum.RaycastFilterType.Include
+	ray.RespectCanCollide = true
 	ray.FilterDescendantsInstances = {workspace.Terrain}
 	states[player] = {root=root,humanoid=humanoid,character=character,manager=manager,sensor=sensor,
 		ground=ground,air=air,force=force,ray=ray,move=Vector3.zero,inputTime=0,lastInput=0,
@@ -632,7 +651,16 @@ end
 
 function Controller.remove(player)
 	local state = states[player]
-	if state then state.collisionConnection:Disconnect() end
+	if state then
+		state.collisionConnection:Disconnect()
+		state.root:SetAttribute("PlanetControllerReady",false)
+		state.root:SetAttribute("Grounded",false)
+		local attachment=state.force.Attachment0
+		state.manager:Destroy()
+		state.sensor:Destroy()
+		state.force:Destroy()
+		if attachment then attachment:Destroy() end
+	end
 	states[player] = nil
 end
 
@@ -653,6 +681,7 @@ function Controller.step(dt)
 		end
 		local smoothUp = Surface.unit(state.manager.UpDirection:Lerp(up,1-math.exp(-dt*18)),up)
 		state.manager.UpDirection = smoothUp
+		state.ground.GroundOffset=Surface.characterOffset(state.character,root,state.humanoid)
 		local floors={workspace.Terrain}
 		local bases=workspace:FindFirstChild("DustfallBases")
 		if bases then table.insert(floors,bases) end
@@ -663,6 +692,7 @@ function Controller.step(dt)
 		if state.grounded then
 			state.sensor.SensedPart = hit.Instance
 			state.sensor.HitNormal = hit.Normal
+			state.sensor.SensedMaterial = hit.Material
 			state.sensor.HitFrame = Surface.frame(hit.Position,hit.Normal)
 			state.manager.ActiveController = state.ground
 		else
@@ -1022,8 +1052,14 @@ function HUD:refresh()
 	self.progressTitle.Text=if self.loading~=nil then "PREPARING MOON" else values.progressTitle
 	self.progressValue.Text=if self.loading~=nil then string.format("%d%%",self.loading) else values.progressText
 	self.zoneBar(if self.loading~=nil then self.loading/100 else values.progress,false)
-	self.status.Text=if self.baseNotice and os.clock()<self.baseNotice.untilTime then self.baseNotice.text else self.diagnostic or self.worldStatus or "WASD · Space to jump · Right-drag to look"
+	self.status.Text=if self.baseNotice and os.clock()<self.baseNotice.untilTime then self.baseNotice.text else self.worldStatus or "WASD · Space to jump · Right-drag to look"
 	if self.selected=="Tools" and self.menuText then self.menuText.Text="Equipped: "..values.tool.."\n\nEquipment purchases are not available in this build." end
+	if self.selected=="Base" and self.baseText then
+		local config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
+		local rows={}
+		for _,definition in config.Buildings do table.insert(rows,(if player:GetAttribute(definition.SaveKey)==true then "✓ " else "○ ")..definition.Name) end
+		self.baseText.Text=table.concat(rows,"\n")
+	end
 end
 
 function HUD:notifyBase(text)
@@ -1058,7 +1094,7 @@ function HUD:SetLocation(region,grounded)
 end
 
 function HUD:SetDustDiagnostics(faces,mesh,collected,progress)
-	self.diagnostic=string.format("Dust %d/6 · %s · Collected %d",faces,if mesh then "Mesh" else "Fallback",collected)
+	self.diagnostic=string.format("Dust %d/6 · %s · Debug cleaned %d",faces,if mesh then "Mesh" else "Fallback",collected)
 	self.moonProgress=progress
 	self:refresh()
 end
@@ -1103,7 +1139,7 @@ function HUD:open(name)
 		for _,definition in config.Buildings do
 			table.insert(rows,(if Players.LocalPlayer:GetAttribute(definition.SaveKey) then "✓ " else "○ ")..definition.Name)
 		end
-		paragraph(table.concat(rows,"\n"))
+		self.baseText=paragraph(table.concat(rows,"\n"))
 		paragraph("The collector and Sell Dust button share your 1 Dust = 1 Coin inventory. Future paid expansions are not enabled.")
 	elseif name=="Robots" then paragraph("Robot management is not available in this build. Robot purchases and upgrades are not connected.")
 	elseif name=="Planets" then
@@ -1118,7 +1154,8 @@ function HUD:open(name)
 			update()
 			button.Activated:Connect(function() Theme.setOverride(item[1],not Theme.Overrides[item[1]]); update() end)
 		end
-		paragraph((self.diagnostic or "Dust renderer initializing").."\n"..(self.worldStatus or "Preparing Moon").."\nHold F in Studio to debug-clean dust.")
+		local debug=require(game:GetService("ReplicatedStorage").DustfallDust.DustConfig).DebugEnabled
+		paragraph((self.diagnostic or "Dust renderer initializing").."\n"..(self.worldStatus or "Preparing Moon")..(if debug and game:GetService("RunService"):IsStudio() then "\nHold F in Studio to debug-clean dust (no inventory)." else ""))
 		if self.checkpointRemote then
 			paragraph("Studio surface checkpoints")
 			local row=Instance.new("Frame")
@@ -1237,6 +1274,9 @@ function HUD.get()
 	self.body.Parent=self.menu
 	for _,name in {"Coins","CoinsReady","SellingDust","Dust","DustCapacity","ZoneCleaningPercent"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
+	end
+	for _,definition in require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig).Buildings do
+		table.insert(self.connections,player:GetAttributeChangedSignal(definition.SaveKey):Connect(function() self:refresh() end))
 	end
 	local characterConnections={}
 	local function characterAdded(character)
@@ -1550,7 +1590,7 @@ install(dustshared,"ModuleScript","DustConfig",[=[return {
 	FallbackMaxQuadsPerFace = 850,
 	FallbackNearDistance = 10,
 	RefreshSeconds = 1,
-	DebugEnabled = true,
+	DebugEnabled = false, -- Opt in explicitly; ordinary cleaning must award inventory.
 	DebugRadius = 2.5,
 	DebugRate = 5,
 }
@@ -1598,9 +1638,7 @@ local Planner={}
 -- drives subdivision even at a distance, so narrow cleaned paths stay holes.
 function Planner.face(face,state,focus,sample,settings)
 	local quads={}
-	local failed=false
 	local function visit(x,y,size,level)
-		if failed then return end
 		local removed=state:count(face,x,y,size)
 		if removed==size*size then return end
 		local a=sample(face,x,y)
@@ -1611,18 +1649,19 @@ function Planner.face(face,state,focus,sample,settings)
 		local near=focus and (mid.position-focus).Magnitude<settings.near+(a.position-c.position).Magnitude/2
 		local error=(mid.position-(a.position+b.position+c.position+d.position)/4).Magnitude
 		local split=removed>0 or level<Config.FarLevel or (near and level<Config.MaxLevel)
-			or (level<settings.farLevel and error>Config.SurfaceError)
+			or (#quads<settings.budget and level<settings.farLevel and error>Config.SurfaceError)
 		if size>1 and split then
 			local half=size/2
 			visit(x,y,half,level+1); visit(x+half,y,half,level+1)
 			visit(x+half,y+half,half,level+1); visit(x,y+half,half,level+1)
 		else
 			table.insert(quads,{a,b,c,d,face=face,x=x,y=y,size=size})
-			if #quads>settings.budget then failed=true end
 		end
 	end
 	visit(0,0,Config.CellsPerFace,0)
-	return if failed then nil else quads
+	-- Budget is a target for optional distant detail, never permission to keep
+	-- displaying stale dust over confirmed holes. Backends batch exact geometry.
+	return quads
 end
 
 return Planner
@@ -1792,6 +1831,16 @@ function Service.subscribe(callback)
 	return function() listeners[callback]=nil end
 end
 
+local function publish(removed,silent)
+	local version=Service.state.version
+	for callback in listeners do
+		-- A failed observer must not abort an already-committed removal before
+		-- VacuumInventory receives the units. Observers must not yield.
+		local ok,message=pcall(callback,version,removed,silent)
+		if not ok then warn("Dustfall dust observer failed: "..tostring(message)) end
+	end
+end
+
 -- Server-internal API for future vacuums. Callers supply a validated position;
 -- clients never supply cell IDs, amounts or rewards.
 function Service.cleanAt(position,radius,limit,eligible)
@@ -1819,7 +1868,7 @@ function Service.cleanAt(position,radius,limit,eligible)
 		if Service.state:remove(cell[1],cell[2],cell[3]) then table.insert(removed,cell) end
 	end
 	if #removed>0 then
-		for callback in listeners do callback(Service.state.version,removed) end
+		publish(removed,false)
 	end
 	return removed
 end
@@ -1840,7 +1889,7 @@ function Service.clearFootprint(frame,width,depth)
 			table.insert(removed,{face,xx,yy,0,point})
 		end
 	end end
-	if #removed>0 then for callback in listeners do callback(Service.state.version,removed,true) end end
+	if #removed>0 then publish(removed,true) end
 	return #removed
 end
 return Service
@@ -1848,6 +1897,7 @@ return Service
 install(dustclient,"ModuleScript","DustBackend",[=[local AssetService=game:GetService("AssetService")
 local Config=require(game:GetService("ReplicatedStorage").DustfallDust.DustConfig)
 local Backend={}
+local Index=require(script.Parent.DustVisualIndex)
 
 local function decorate(part)
 	part.Name="DustVisual"
@@ -1865,48 +1915,57 @@ function Backend.probe()
 	return false
 end
 
-function Backend.mesh(quads,parent)
+local function meshBatch(quads,parent)
 	local mesh
 	local part
-	local cells={}
+	local index
 	local ok,message=pcall(function()
 		mesh=AssetService:CreateEditableMesh()
 		assert(mesh,"EditableMesh memory budget exhausted")
 		local anchor=quads[1][1].position
 		local vertices={}
-		local activeFaces
 		local activeColor
 		local colors={}
+		local count=0
+		local vertexCount=0
 		local function vertex(position)
 			local key=string.format("%.7f:%.7f:%.7f",position.X,position.Y,position.Z)
 			local id=vertices[key]
-			if not id then id=mesh:AddVertex(position-anchor); vertices[key]=id end
+			if not id then id=mesh:AddVertex(position-anchor); vertices[key]=id; vertexCount+=1 end
 			return id
 		end
-		local function triangle(a,b,c)
+		local function triangle(a,b,c,faces)
 			local id=mesh:AddTriangle(vertex(a),vertex(b),vertex(c))
 			mesh:SetFaceColors(id,{activeColor,activeColor,activeColor})
-			if activeFaces then table.insert(activeFaces,id) end
+			table.insert(faces,id)
 		end
-		for index,q in quads do
+		local function draw(q)
+			local faces={}
 			local variation=(q.x*13+q.y*7+q.face)%7-3
 			activeColor=colors[variation]
 			if not activeColor then
 				activeColor=mesh:AddColor(Color3.fromRGB(153+variation,152+variation,154+variation),1)
 				colors[variation]=activeColor
 			end
-			activeFaces=if q.size==1 then {} else nil
-			if activeFaces then cells[q.x..":"..q.y]=activeFaces end
-			triangle(q[1].position,q[2].position,q[3].position)
-			triangle(q[1].position,q[3].position,q[4].position)
+			triangle(q[1].position,q[2].position,q[3].position,faces)
+			triangle(q[1].position,q[3].position,q[4].position,faces)
 			-- Narrow side skirts close LOD T-junctions down to the permanent
 			-- surface. They disappear with the same leaf as the top dust face.
 			for i=1,4 do
 				local j=i%4+1
-				triangle(q[i].position,q[i].ground,q[j].position)
-				triangle(q[i].ground,q[j].ground,q[j].position)
+				triangle(q[i].position,q[i].ground,q[j].position,faces)
+				triangle(q[i].ground,q[j].ground,q[j].position,faces)
 			end
-			if index%100==0 then task.wait() end
+			count+=1
+			return faces
+		end
+		index=Index.new(draw,function(faces)
+			for _,id in faces do mesh:RemoveFace(id) end
+			count-=1
+		end,function(_,increase) return count+increase<=1900 and vertexCount+math.max(0,increase+1)*8<58000 end)
+		for number,q in quads do
+			index:insert(q)
+			if number%100==0 then task.wait() end
 		end
 		part=AssetService:CreateMeshPartAsync(Content.fromObject(mesh))
 		decorate(part)
@@ -1924,20 +1983,34 @@ function Backend.mesh(quads,parent)
 	end
 	return {
 		Destroy=function() part:Destroy(); mesh:Destroy() end,
+		RemoveCell=function(_,x,y) return index:remove(x,y) end,
+	}
+end
+
+function Backend.mesh(quads,parent)
+	-- Ten triangles per leaf including skirts: never exceed EditableMesh's
+	-- documented 20,000-triangle limit, and reserve room for local subdivision.
+	local batches={}
+	for first=1,#quads,900 do
+		local batch={}
+		for i=first,math.min(first+899,#quads) do table.insert(batch,quads[i]) end
+		local result,message=meshBatch(batch,parent)
+		if not result then for _,handle in batches do handle:Destroy() end; return nil,message end
+		table.insert(batches,result)
+	end
+	return {
+		Destroy=function() for _,handle in batches do handle:Destroy() end end,
 		RemoveCell=function(_,x,y)
-			local key=x..":"..y
-			local faces=cells[key]
-			if not faces then return false end
-			for _,id in faces do mesh:RemoveFace(id) end
-			cells[key]=nil
-			return true
+			local removed=true
+			for _,handle in batches do if not handle:RemoveCell(x,y) then removed=false end end
+			return removed
 		end,
 	}
 end
 
 -- Two thin WedgeParts form one triangle. This uses built-in geometry and needs
 -- neither mesh uploads nor Editable APIs. Lower distant detail is explicit.
-local function triangle(a,b,c,parent,color)
+local function triangle(a,b,c,parent,color,created)
 	local ab,ac,bc=b-a,c-a,c-b
 	if ab:Dot(ab)>ac:Dot(ac) and ab:Dot(ab)>bc:Dot(bc) then a,c=c,a
 	elseif ac:Dot(ac)>bc:Dot(bc) then a,b=b,a end
@@ -1956,36 +2029,29 @@ local function triangle(a,b,c,parent,color)
 		wedge.Size=Vector3.new(0.05,height,data[4])
 		wedge.CFrame=CFrame.fromMatrix(data[1],data[2],up,data[3])
 		wedge.Parent=parent
+		table.insert(created,wedge)
 	end
 end
 
 function Backend.wedges(quads,parent)
 	local folder=Instance.new("Folder")
 	folder.Name="SegmentedDustFallback"
-	local cells={}
-	for index,q in quads do
+	local leaves=Index.new(function(q)
 		local variation=(q.x*13+q.y*7+q.face)%7-3
 		local color=Color3.fromRGB(153+variation,152+variation,154+variation)
-		local target=folder
-		if q.size==1 then
-			target=Instance.new("Folder")
-			target.Name="FineCell"
-			target.Parent=folder
-			cells[q.x..":"..q.y]=target
-		end
-		triangle(q[1].position,q[2].position,q[3].position,target,color)
-		triangle(q[1].position,q[3].position,q[4].position,target,color)
-		if index%50==0 then task.wait() end
+		local parts={}
+		triangle(q[1].position,q[2].position,q[3].position,folder,color,parts)
+		triangle(q[1].position,q[3].position,q[4].position,folder,color,parts)
+		return parts
+	end,function(parts) for _,part in parts do part:Destroy() end end)
+	for number,q in quads do
+		leaves:insert(q)
+		if number%50==0 then task.wait() end
 	end
 	folder.Parent=parent
 	return {
 		Destroy=function() folder:Destroy() end,
-		RemoveCell=function(_,x,y)
-			local key=x..":"..y
-			if not cells[key] then return false end
-			cells[key]:Destroy(); cells[key]=nil
-			return true
-		end,
+		RemoveCell=function(_,x,y) return leaves:remove(x,y) end,
 	}
 end
 
@@ -2007,15 +2073,15 @@ local snapshot=Shared:WaitForChild("DustSnapshot")
 local intent=Shared:WaitForChild("DebugClean")
 local pending={}
 local renderer
+local resync=false
+local lastSnapshot=-math.huge
 
 local function changes(version,cells,silent)
-	if not renderer then table.insert(pending,{version,cells,silent}); return end
-	if version<=renderer.state.version then return end
+	if not renderer or resync then table.insert(pending,{version,cells,silent}); return end
+	local applied,changed=Renderer.changes(renderer,version,cells)
+	if not applied then resync=true; table.insert(pending,{version,cells,silent}); return end
+	if not changed then return end
 	for _,cell in cells do
-		renderer.state:remove(cell[1],cell[2],cell[3])
-		local handle=renderer.faces[cell[1]]
-		if handle then handle:RemoveCell(cell[2],cell[3]) end
-		renderer.dirty[cell[1]]=true
 		local character=player.Character
 		local root=character and character:FindFirstChild("HumanoidRootPart")
 		if not silent and root and (root.Position-cell[5]).Magnitude<60 then
@@ -2037,14 +2103,24 @@ local function changes(version,cells,silent)
 			Debris:AddItem(puff,0.5)
 		end
 	end
-	renderer.state.version=version
 end
 events.OnClientEvent:Connect(changes)
-local data=snapshot:InvokeServer()
-assert(data,"Dust snapshot was rate limited; rejoin to initialize")
+local function getSnapshot()
+	lastSnapshot=os.clock()
+	local ok,data=pcall(function() return snapshot:InvokeServer() end)
+	if ok and data then return data end
+	warn("Dustfall: dust snapshot unavailable; retrying without resetting progress")
+	return nil
+end
+local data=getSnapshot()
+while not data do task.wait(5.1); data=getSnapshot() end
 renderer=Renderer.new(State.fromSnapshot(data))
-for _,event in pending do changes(event[1],event[2],event[3]) end
-pending={}
+local function drain()
+	local queued=pending
+	pending={}
+	for _,event in queued do changes(event[1],event[2],event[3]) end
+end
+drain()
 
 local hud=require(player.PlayerScripts:WaitForChild("MoonRuntime"):WaitForChild("LiquidGlassHUD")).get()
 local gui=hud.gui
@@ -2071,6 +2147,15 @@ local built={}
 local lastFace=0
 local priorNear={}
 while gui.Parent do
+	if resync and os.clock()-lastSnapshot>=5.1 then
+		local refreshed=getSnapshot()
+		if refreshed and refreshed.version>=renderer.state.version then
+			renderer.state=State.fromSnapshot(refreshed)
+			for face=1,6 do renderer.dirty[face]=true end
+			resync=false
+			drain()
+		end
+	end
 	local character=player.Character
 	local root=character and character:FindFirstChild("HumanoidRootPart")
 	local focus=root and root.Position
@@ -2093,10 +2178,8 @@ while gui.Parent do
 	for offset=1,6 do
 		local face=(lastFace+offset-1)%6+1
 		if not built[face] or renderer.dirty[face] then
-			local version=renderer.state.version
 			renderer.dirty[face]=nil
 			if Renderer.face(renderer,face,focus) then built[face]=true else renderer.dirty[face]=true end
-			if renderer.state.version~=version then renderer.dirty[face]=true end
 			lastFace=face
 			worked=true
 			break
@@ -2116,6 +2199,21 @@ local Surface=require(Shared.DustSurface)
 local Planner=require(Shared.DustPlanner)
 local Backend=require(script.Parent.DustBackend)
 local Renderer={}
+
+function Renderer.changes(renderer,version,cells)
+	if version<=renderer.state.version then return true,false end
+	-- Version is the number of removed cells, not the number of messages.
+	-- Do not skip a lost batch and silently declare a divergent state current.
+	if version~=renderer.state.version+#cells then return false,false end
+	for _,cell in cells do
+		renderer.state:remove(cell[1],cell[2],cell[3])
+		local handle=renderer.faces[cell[1]]
+		local ok,removed=false,false
+		if handle then ok,removed=pcall(handle.RemoveCell,handle,cell[2],cell[3]) end
+		if not ok or not removed then renderer.dirty[cell[1]]=true end
+	end
+	return true,true
+end
 
 function Renderer.new(state)
 	local folder=Instance.new("Folder")
@@ -2149,9 +2247,10 @@ function Renderer.face(renderer,face,focus)
 		})
 	end
 	local quads=plan()
-	if not quads then
-		warn("Dust face budget exceeded; retaining previous visual. Masked/prebaked renderer required for very fragmented cleaning.")
-		return false
+	local target=if renderer.mesh then Config.MaxQuadsPerFace else Config.FallbackMaxQuadsPerFace
+	if #quads>target and not renderer.complexityWarning then
+		renderer.complexityWarning=true
+		warn("Dustfall: fragmented cleaning exceeds the visual detail target; exact holes are retained. Profile this session's rendering cost.")
 	end
 	local replacement
 	if #quads>0 then
@@ -2171,8 +2270,12 @@ function Renderer.face(renderer,face,focus)
 		for _,q in quads do
 			local removed=renderer.state:count(face,q.x,q.y,q.size)
 			if removed>0 then
-				if q.size==1 then replacement:RemoveCell(q.x,q.y)
-				else replacement:Destroy(); return false end
+				for y=q.y,q.y+q.size-1 do for x=q.x,q.x+q.size-1 do
+					if renderer.state:removed(face,x,y) then
+						local ok,erased=pcall(replacement.RemoveCell,replacement,x,y)
+						if not ok or not erased then replacement:Destroy(); return false end
+					end
+				end end
 			end
 		end
 	end
@@ -2184,13 +2287,64 @@ end
 
 return Renderer
 ]=])
+install(dustclient,"ModuleScript","DustVisualIndex",[=[-- Index every rendered leaf, including coarse LOD leaves. A cleaned cell can
+-- split its containing leaf without waiting for a whole-face async rebuild.
+local Index={}
+Index.__index=Index
+local function key(x,y,size) return x..":"..y..":"..size end
+function Index.new(draw,erase,capacity)
+	return setmetatable({leaves={},draw=draw,erase=erase,capacity=capacity},Index)
+end
+function Index:insert(q,group)
+	local record={q=q,group=group,visual=self.draw(q,group)}
+	self.leaves[key(q.x,q.y,q.size)]=record
+end
+local function child(q,x,y,size)
+	local function point(xx,yy)
+		local u,v=(xx-q.x)/q.size,(yy-q.y)/q.size
+		local function interpolate(field) return q[1][field]:Lerp(q[2][field],u):Lerp(q[4][field]:Lerp(q[3][field],u),v) end
+		return {position=interpolate("position"),ground=interpolate("ground")}
+	end
+	return {point(x,y),point(x+size,y),point(x+size,y+size),point(x,y+size),face=q.face,x=x,y=y,size=size}
+end
+function Index:remove(x,y)
+	local record
+	for level=0,9 do
+		local size=2^level
+		record=self.leaves[key(math.floor(x/size)*size,math.floor(y/size)*size,size)]
+		if record then break end
+	end
+	if not record then return true end -- Already absent, or removed during this build.
+	local siblings={}
+	local function split(q)
+		if q.size==1 then return end
+		local half=q.size/2
+		for _,offset in {{0,0},{half,0},{half,half},{0,half}} do
+			local leaf=child(q,q.x+offset[1],q.y+offset[2],half)
+			if x>=leaf.x and x<leaf.x+half and y>=leaf.y and y<leaf.y+half then split(leaf)
+			else table.insert(siblings,leaf) end
+		end
+	end
+	split(record.q)
+	if self.capacity and not self.capacity(record.group,#siblings-1) then return false end
+	self.erase(record.visual,record.group)
+	self.leaves[key(record.q.x,record.q.y,record.q.size)]=nil
+	for _,q in siblings do self:insert(q,record.group) end
+	return true
+end
+return Index
+]=])
 local vacuumshared=folder(game:GetService("ReplicatedStorage"),"DustfallVacuum")
 local vacuumserver=folder(game:GetService("ServerScriptService"),"VacuumRuntime")
 local vacuumclient=folder(game:GetService("StarterPlayer").StarterPlayerScripts,"VacuumRuntime")
 install(vacuumshared,"ModuleScript","CollectionBudget",[=[local Budget={}
 function Budget.advance(tokens,dt,rate,active)
 	if not active then return 0 end
-	return math.min(1,tokens+math.max(0,dt)*rate)
+	-- Carry the fractional part when a simulation tick crosses one unit.
+	-- Capping before consumption loses that fraction at 30/60/144 Hz.
+	-- Idle/full buckets and long stalls still never bank catch-up bursts.
+	if tokens>=1 then return 1 end
+	return tokens+math.clamp(dt,0,1/rate)*rate
 end
 return Budget
 ]=])
@@ -2242,6 +2396,7 @@ install(vacuumshared,"ModuleScript","VacuumConfig",[=[return {
 	Name="Dustfall Handheld Lunar Vacuum MK1",
 	Radius=2.5,Rate=5,Capacity=30,
 	HoldTimeout=0.65,Tick=0.1,MaxNozzleDistance=5,
+	ReferenceGroundOffset=3, -- Original unscaled rig; adjust grip with actual foot height.
 	HoldOffset=CFrame.new(0.85,-0.45,-0.8)*CFrame.Angles(math.rad(-25),0,0),
 	HandContact=CFrame.new(0,-0.30,0.17),
 	NozzleOffset=CFrame.new(0,-0.40,-1.66),
@@ -2279,6 +2434,8 @@ function Ledger.base(value,owner)
 	if source==nil then return {version=1,ownerId=owner,purchased={},levels={},expansions={}} end
 	assert(type(source)=="table" and source.version==1 and source.ownerId==owner,"Invalid base ownership/schema")
 	assert(type(source.purchased)=="table" and type(source.levels)=="table" and type(source.expansions)=="table","Invalid saved base")
+	for key,value in source.purchased do assert(type(key)=="string" and type(value)=="boolean","Invalid saved construction flag") end
+	for key,value in source.levels do assert(type(key)=="string" and integer(value),"Invalid saved building level") end
 	local base=table.clone(source)
 	base.purchased,base.levels,base.expansions=table.clone(source.purchased),table.clone(source.levels),table.clone(source.expansions)
 	return base
@@ -2589,6 +2746,7 @@ local Dust=require(game:GetService("ServerScriptService").DustRuntime.DustServic
 local intent=Instance.new("RemoteEvent")
 intent.Name,intent.Parent="VacuumIntent",Shared
 local states={}
+local initialized={}
 Sell.start()
 
 local function stop(state)
@@ -2605,8 +2763,8 @@ local function valid(player,state)
 end
 
 local function spawn(player,character)
-	local backpack=player:WaitForChild("Backpack")
-	if player.Character~=character then return end
+	local backpack=player:WaitForChild("Backpack",10)
+	if not backpack or player.Parent~=Players or player.Character~=character then return end
 	local old=states[player]
 	if old then stop(old); Model.releasePose(old); if old.tool then old.tool:Destroy() end end
 	local tool,nozzle=Model.create()
@@ -2617,6 +2775,8 @@ local function spawn(player,character)
 end
 
 local function added(player)
+	if initialized[player] or player.Parent~=Players then return end
+	initialized[player]=true
 	Inventory.add(player)
 	task.spawn(Economy.open,player)
 	player.CharacterAdded:Connect(function(character) task.spawn(spawn,player,character) end)
@@ -2627,6 +2787,7 @@ Players.PlayerRemoving:Connect(function(player)
 	local state=states[player]
 	if state then Model.releasePose(state) end
 	states[player]=nil
+	initialized[player]=nil
 	Sell.remove(player)
 	Inventory.remove(player)
 end)
@@ -2666,10 +2827,13 @@ RunService.PreSimulation:Connect(function(dt)
 		local ray=RaycastParams.new()
 		ray.FilterType=Enum.RaycastFilterType.Include
 		ray.FilterDescendantsInstances={workspace.Terrain}
+		local bases=workspace:FindFirstChild("DustfallBases")
+		if bases then ray.FilterDescendantsInstances={workspace.Terrain,bases} end
+		ray.RespectCanCollide=true
 		-- A short nozzle-forward probe angled down in the local planetary frame.
 		local direction=state.nozzle.WorldCFrame.LookVector*1.1-up*2
 		local hit=workspace:Raycast(origin,direction.Unit*Config.Radius,ray)
-		if not hit or (hit.Position-origin).Magnitude>Config.Radius then continue end
+		if not hit or hit.Instance~=workspace.Terrain or (hit.Position-origin).Magnitude>Config.Radius then continue end
 		local removed=Dust.cleanAt(hit.Position,Config.Radius,math.min(1,Inventory.room(player)),function(point)
 			local delta=point-origin
 			if delta.Magnitude>Config.Radius or delta:Dot(state.nozzle.WorldCFrame.LookVector)<-0.25 then return false end
@@ -2730,6 +2894,7 @@ return Inventory
 install(vacuumserver,"ModuleScript","VacuumModel",[=[local Shared=game:GetService("ReplicatedStorage").DustfallVacuum
 local Config=require(Shared.VacuumConfig)
 local Geometry=require(Shared.MK1Geometry)
+local Surface=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetSurfaceUtilities)
 local Model={}
 
 local function vector(array) return Vector3.new(array[1],array[2],array[3]) end
@@ -2802,21 +2967,23 @@ end
 function Model.pose(character,tool,root,state)
 	local hand=character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
 	if not hand then return end
+	local humanoid=character:FindFirstChildOfClass("Humanoid")
+	local groundOffset=if humanoid then Surface.characterOffset(character,root,humanoid) else Config.ReferenceGroundOffset
+	local hold=CFrame.new(0,Config.ReferenceGroundOffset-groundOffset,0)*Config.HoldOffset
 	local grip=hand:FindFirstChild("RightGrip")
 	if grip and grip:IsA("JointInstance") and grip.Part1==tool.Handle then
 		-- Root-relative, not world-Y-relative. Both nozzle pose and hand target
 		-- therefore work on the sides and underside of the spherical Moon.
-		grip.C0=hand.CFrame:ToObjectSpace(root.CFrame*Config.HoldOffset)
+		grip.C0=hand.CFrame:ToObjectSpace(root.CFrame*hold)
 		grip.C1=CFrame.identity
 	end
 	if not state.poseCreated then
 		state.poseCreated=true
 		local upper=character:FindFirstChild("RightUpperArm")
-		local humanoid=character:FindFirstChildOfClass("Humanoid")
 		if upper and humanoid then
 			local target=Instance.new("Attachment")
 			target.Name="VacuumHandTarget"
-			target.CFrame=Config.HoldOffset*Config.HandContact
+			target.CFrame=hold*Config.HandContact
 			target.Parent=root
 			local control=Instance.new("IKControl")
 			control.Name="VacuumHandPose"
@@ -2834,6 +3001,7 @@ function Model.pose(character,tool,root,state)
 			end
 		end
 	end
+	if state.target then state.target.CFrame=hold*Config.HandContact end
 end
 
 function Model.releasePose(state)
@@ -2855,12 +3023,36 @@ local player=Players.LocalPlayer
 local intent=Shared:WaitForChild("VacuumIntent")
 local models={}
 local generations={}
+local retryAt={}
 local held=false
 local boundTool
 local inputConnections={}
 
+local function stopEffects(model)
+	model.spin=0
+	if model.emitter then model.emitter.Enabled=false end
+	if model.sound then model.sound:Stop() end
+end
+local function dispose(tool)
+	local record=models[tool]
+	if not record then return end
+	stopEffects(record.model)
+	Visuals.destroy(record.model)
+	if record.model.emitter then record.model.emitter:Destroy() end
+	if record.model.sound then record.model.sound:Destroy() end
+	models[tool]=nil
+end
+
+local function equipped(owner,tool)
+	local character=owner.Character
+	local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+	return character and humanoid and humanoid.Health>0 and tool.Parent==character and tool:FindFirstChild("Handle")
+end
+
 local function stop()
 	held=false
+	local record=boundTool and models[boundTool]
+	if record then stopEffects(record.model) end
 	intent:FireServer(false)
 end
 local function bind(tool)
@@ -2932,16 +3124,24 @@ RunService.Heartbeat:Connect(function(dt)
 	for _,owner in Players:GetPlayers() do
 		local character=owner.Character
 		local tool=character and character:FindFirstChildOfClass("Tool")
-		if not tool or not tool:GetAttribute("DustfallVacuumMK1") or not tool:FindFirstChild("Handle") then continue end
+		if not tool or not tool:GetAttribute("DustfallVacuumMK1") or not equipped(owner,tool) then continue end
 		seen[tool]=true
-		if not models[tool] and not generations[tool] then
+		if not models[tool] and not generations[tool] and os.clock()>=(retryAt[tool] or 0) then
 			local token={}
 			generations[tool]=token
 			if not tool:GetAttribute("ImportedVacuumVisual") then models[tool]={model=Visuals.loading(tool),owner=owner} end
 			task.spawn(function()
 				local ok,model=pcall(Visuals.create,tool)
-				if not ok then warn("MK1 visual initialization failed: "..tostring(model)); generations[tool]=nil; return end
-				if generations[tool]~=token or tool.Parent~=owner.Character then Visuals.destroy(model); return end
+				if not ok then
+					if generations[tool]==token then
+						warn("MK1 visual initialization failed: "..tostring(model))
+						generations[tool]=nil
+						dispose(tool)
+						retryAt[tool]=os.clock()+1
+					end
+					return
+				end
+				if generations[tool]~=token or not equipped(owner,tool) then Visuals.destroy(model); return end
 				local previous=models[tool]
 				if previous then Visuals.destroy(previous.model) end
 				models[tool]={model=model,owner=owner}
@@ -2951,23 +3151,18 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 	end
 	for tool in generations do if not seen[tool] then generations[tool]=nil end end
-	for tool,record in models do
-		if not seen[tool] then
-			Visuals.destroy(record.model)
-			if record.model.emitter then record.model.emitter:Destroy() end
-			if record.model.sound then record.model.sound:Destroy() end
-			models[tool]=nil
-		end
-	end
+	for tool in retryAt do if not seen[tool] then retryAt[tool]=nil end end
+	for tool in models do if not seen[tool] then dispose(tool) end end
 end)
 
 RunService.PreSimulation:Connect(function(dt)
 	for tool,record in models do
-		if not tool.Parent then continue end
+		if not equipped(record.owner,tool) then dispose(tool); continue end
 		local capacity=record.owner:GetAttribute("DustCapacity") or Config.Capacity
 		local ratio=(record.owner:GetAttribute("Dust") or 0)/math.max(1,capacity)
-		Visuals.update(record.model,dt,ratio)
 		local active=tool:GetAttribute("SuctionActive")==true
+		if record.owner==player then active=active and held and ratio<1 and not player:GetAttribute("SellingDust") end
+		Visuals.update(record.model,dt,ratio,active)
 		if record.model.emitter then record.model.emitter.Enabled=active end
 		local sound=record.model.sound
 		if sound then if active and not sound.IsPlaying then sound:Play() elseif not active then sound:Stop() end end
@@ -2981,6 +3176,13 @@ local Geometry=require(Replicated.DustfallVacuum.MK1Geometry)
 local Visuals={}
 local sources={}
 local unavailable=false
+
+local function discardUnused()
+	if not unavailable then return end
+	for name,entry in sources do
+		if entry.refs==0 then entry.mesh:Destroy(); sources[name]=nil end
+	end
+end
 
 local function vector(value) return Vector3.new(value[1],value[2],value[3]) end
 local function configure(part)
@@ -3024,8 +3226,9 @@ local function source(record)
 		end
 	end)
 	if not ok then editable:Destroy(); error(message) end
-	sources[record.name]=editable
-	return editable
+	local entry={mesh=editable,refs=0}
+	sources[record.name]=entry
+	return entry
 end
 
 local function runtimeModel(tool)
@@ -3033,9 +3236,13 @@ local function runtimeModel(tool)
 	local folder=Instance.new("Folder")
 	folder.Name="ActualMK1MeshVisuals"
 	local records={}
+	local acquired={}
 	local ok,message=pcall(function()
 		for _,record in Geometry.parts do
-			local editable=source(record)
+			local entry=source(record)
+			entry.refs+=1
+			table.insert(acquired,entry)
+			local editable=entry.mesh
 			local part=AssetService:CreateMeshPartAsync(Content.fromObject(editable))
 			configure(part)
 			part.Name=record.name
@@ -3050,12 +3257,13 @@ local function runtimeModel(tool)
 	end)
 	if not ok then
 		folder:Destroy()
-		-- Successful shared sources may already be referenced by another
-		-- player's visible Tool. Keep them alive; never invalidate those meshes.
 		unavailable=true
+		for _,entry in acquired do entry.refs-=1 end
+		-- Retain sources used by other Tools, release orphaned partial builds.
+		discardUnused()
 		error(message)
 	end
-	return {folder=folder,records=records,tool=tool,angle=0}
+	return {folder=folder,records=records,tool=tool,angle=0,leases=acquired}
 end
 
 local function fallback(tool)
@@ -3098,8 +3306,13 @@ function Visuals.create(tool)
 	if tool:GetAttribute("ImportedVacuumVisual") then
 		local records={}
 		for _,record in Geometry.parts do
-			local part=tool:FindFirstChild(record.name)
-			if part then table.insert(records,{part=part,data=record,size=part.Size,joint=tool.Handle:FindFirstChild("VacuumJoint_"..record.name)}) end
+			local part=tool:WaitForChild(record.name,5)
+			assert(part,"Imported MK1 component has not replicated: "..record.name)
+			-- DustFill.Size is already animated locally. Capturing that shrunk
+			-- size on re-equip compounds the scale and eventually empties the model.
+			local original=vector(record.size)
+			local size=Vector3.new(math.max(.05,original.X),math.max(.05,original.Y),math.max(.05,original.Z))
+			table.insert(records,{part=part,data=record,size=size,joint=tool.Handle:FindFirstChild("VacuumJoint_"..record.name)})
 		end
 		return {records=records,tool=tool,angle=0,imported=true}
 	end
@@ -3113,11 +3326,11 @@ end
 
 function Visuals.loading(tool) return fallback(tool) end
 
-function Visuals.update(model,dt,ratio)
+function Visuals.update(model,dt,ratio,suction)
 	local tool=model.tool
 	local handle=tool:FindFirstChild("Handle")
 	if not handle then return end
-	local active=tool:GetAttribute("SuctionActive")==true
+	local active=if suction~=nil then suction else tool:GetAttribute("SuctionActive")==true
 	local smoothing=1-math.exp(-dt*12)
 	model.spin=(model.spin or 0)+((if active then Config.TurbineSpeed else 0)-(model.spin or 0))*smoothing
 	model.fill=(model.fill or ratio)+(ratio-(model.fill or ratio))*smoothing
@@ -3150,7 +3363,11 @@ function Visuals.update(model,dt,ratio)
 end
 
 function Visuals.destroy(model)
+	if model.released then return end
+	model.released=true
 	if model.folder then model.folder:Destroy() end
+	for _,entry in model.leases or {} do entry.refs-=1 end
+	discardUnused()
 end
 
 return Visuals
@@ -3275,14 +3492,15 @@ local function collector(plot,model,cf)
 	anchor.Parent=model
 	local prompt=Instance.new("ProximityPrompt")
 	prompt.Name,prompt.ActionText,prompt.ObjectText="SellDust","Sell Dust · 1 = 1 Coin","DUSTFALL / COLLECTION"
-	prompt.HoldDuration,prompt.MaxActivationDistance,prompt.RequiresLineOfSight=.15,9,false
+	prompt.HoldDuration,prompt.MaxActivationDistance,prompt.RequiresLineOfSight=0,9,false
+	prompt.KeyboardKeyCode=Enum.KeyCode.E
 	prompt:SetAttribute("OwnerUserId",plot.owner.UserId)
 	prompt.Parent=anchor
 	prompt.Triggered:Connect(function(player)
 		local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local humanoid=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if player~=plot.owner or plot.cancelled or not plot.purchased.DustCollectorBuilt or not root or not humanoid or humanoid.Health<=0 then return end
-		if (root.Position-anchor.Position).Magnitude>10 then return end
+		if not prompt.Enabled or (root.Position-anchor.Position).Magnitude>prompt.MaxActivationDistance then return end
 		Sell.request(player)
 	end)
 	local face=Instance.new("Part")
@@ -3397,7 +3615,7 @@ function Service.add(player)
 		Dust.clearFootprint(plot.padFrame,7,7)
 		if base.purchased.FloorBuilt then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42) end
 		for _,definition in Config.Buildings do
-			if base.purchased[definition.SaveKey] then construct(plot,definition,false) end
+			if base.purchased[definition.SaveKey]==true then construct(plot,definition,false) end
 		end
 		nextPad(plot)
 	end)
@@ -3429,12 +3647,14 @@ function Service.step(dt)
 		end
 		if open==plot.doorOpen then continue end
 		plot.doorOpen=open
+		plot.doorTransition=(plot.doorTransition or 0)+1
+		local transition=plot.doorTransition
 		for _,door in plot.doors do
 			local target=door.closed+plot.frame.RightVector*(if open then door.side*3.6 else 0)
 			door.part.CanCollide,door.part.CanQuery=false,false
 			Tween:Create(door.part,TweenInfo.new(.4),{CFrame=target}):Play()
 			if not open and door.collision then task.delay(.4,function()
-				if door.part.Parent and not plot.doorOpen then door.part.CanCollide,door.part.CanQuery=true,true end
+				if door.part.Parent and not plot.doorOpen and plot.doorTransition==transition then door.part.CanCollide,door.part.CanQuery=true,true end
 			end) end
 		end
 	end
@@ -3592,12 +3812,12 @@ function Animation.play(model,frame,mode)
 	table.sort(parts,function(a,b) return a:GetAttribute("AssemblyOrder")<b:GetAttribute("AssemblyOrder") end)
 	local finishes={}
 	for index,part in parts do
-		local target,alpha,collision=part.CFrame,part.Transparency,part.CanCollide
-		finishes[part]={target,alpha,collision}
+		local target,alpha,collision,query=part.CFrame,part.Transparency,part.CanCollide,part.CanQuery
+		finishes[part]={target,alpha,collision,query}
 		local offset=if mode=="Lower" then Vector3.new(0,5,0) elseif mode=="Slide" then Vector3.new(0,-3,-2) else Vector3.new(0,-2,0)
 		part.CFrame=target+frame:VectorToWorldSpace(offset)
 		part.Transparency=1
-		part.CanCollide=false
+		part.CanCollide,part.CanQuery=false,false
 		-- A bounded stagger keeps even detailed assemblies near two seconds.
 		task.delay((index-1)/math.max(1,#parts)*.9,function()
 			if not part.Parent then return end
@@ -3611,7 +3831,7 @@ function Animation.play(model,frame,mode)
 	task.wait(Config.ConstructionSeconds)
 	if not model.Parent then return end
 	for part,finish in finishes do
-		if part.Parent then part.CFrame,part.Transparency,part.CanCollide=finish[1],finish[2],finish[3] end
+		if part.Parent then part.CFrame,part.Transparency,part.CanCollide,part.CanQuery=finish[1],finish[2],finish[3],finish[4] end
 	end
 end
 return Animation

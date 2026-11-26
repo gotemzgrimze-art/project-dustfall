@@ -17,8 +17,8 @@ external image textures or optional UIShadow API are needed.
 | Bottom right | Equipped Tool name, Dust/DustCapacity attributes and storage bar; unavailable data shows dashes |
 
 The existing terrain-loading progress, grounded/airborne status, dust renderer
-face count/mode and debug collection count remain connected. Diagnostics appear
-in the progress caption and Settings. Existing Studio checkpoint buttons remain
+face count/mode and explicit debug collection count remain connected in Settings.
+The progress caption shows movement/construction status. Studio checkpoint buttons remain
 available inside Settings rather than a separate unstyled overlay.
 
 The current active game supplies a real 30-unit vacuum inventory, persistent Coins,

@@ -96,9 +96,8 @@ No optional API is assumed to be available merely because source compiles.
 - Use **Sell Dust** in the glass HUD or your constructed collector. Exactly one
   dust earns one Coin through the same persistent backend. The old R-discard
   shortcut has been removed. See [base and Coins setup](LUNAR_BASE.md).
-- Existing Studio F cleaning remains a separate debugging shortcut that bypasses
-  storage. Do not use it when checking the vacuum rate/capacity. It is already
-  rejected outside Studio.
+- Studio F cleaning is an opt-in debugging shortcut, disabled by default. It
+  bypasses storage; use the vacuum when checking rate/capacity and selling.
 
 The existing Liquid Glass HUD reads actual server Dust/DustCapacity attributes
 and the equipped Tool name. Its storage meter now has real inventory data and

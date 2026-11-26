@@ -28,6 +28,8 @@ function Ledger.base(value,owner)
 	if source==nil then return {version=1,ownerId=owner,purchased={},levels={},expansions={}} end
 	assert(type(source)=="table" and source.version==1 and source.ownerId==owner,"Invalid base ownership/schema")
 	assert(type(source.purchased)=="table" and type(source.levels)=="table" and type(source.expansions)=="table","Invalid saved base")
+	for key,value in source.purchased do assert(type(key)=="string" and type(value)=="boolean","Invalid saved construction flag") end
+	for key,value in source.levels do assert(type(key)=="string" and integer(value),"Invalid saved building level") end
 	local base=table.clone(source)
 	base.purchased,base.levels,base.expansions=table.clone(source.purchased),table.clone(source.levels),table.clone(source.expansions)
 	return base

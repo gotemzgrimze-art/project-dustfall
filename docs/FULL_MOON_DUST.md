@@ -2,7 +2,8 @@
 
 This adds visual dust and session cleaning data to the existing 600-stud Moon.
 No Moon terrain, crater, radius, movement, gravity, camera, lighting or Sky source
-is changed. Permanent terrain remains the only walking/camera collision surface.
+is changed. Permanent terrain is the authoritative lunar collision surface;
+constructed bases have their own colliders, and dust has no collision.
 No vacuum models, inventory economy, shops or automation are added.
 
 ## Architecture
@@ -22,9 +23,9 @@ Each client renders all six faces, using adaptive quadtree leaves. Nearby leaves
 reach individual cleanable cells. Distant untouched leaves merge into coarse
 quads; partly cleaned leaves subdivide so a small clean path does not become a
 whole erased chunk. Fully clean leaves disappear. Incoming server events remove
-already-rendered fine geometry immediately, while background rebuilding updates
-distant representations. Initial full coverage appears progressively while the
-six faces are constructed; inspect the HUD's face count.
+already-rendered geometry immediately, subdividing coarse leaves around a small
+hole when necessary. Initial full coverage appears progressively while the six
+faces are constructed; inspect the face count in Settings diagnostics.
 
 Native terrain rays supply vertex positions and normals. Dust top vertices are
 offset along those normals by a deterministic depth around 0.65 studs, clamped to
@@ -36,9 +37,11 @@ produce a shallow coating rather than large physical blocks.
 ## Renderer selection and requirements
 
 The preferred backend creates client EditableMesh faces and MeshParts through
-AssetService. Mesh vertices are deduplicated; each face is capped at 4,500 quads
-(45,000 triangles including edge skirts). Geometry is split into six independently
-replaceable face meshes. All visual parts have CanCollide/CanTouch/CanQuery=false,
+AssetService. Mesh vertices are deduplicated. Each face targets 4,500 quads for
+optional detail; exact cleaning holes can require more. Geometry is split into
+bounded mesh batches of 900 initial quads (9,000 triangles including skirts),
+with reserved capacity for incremental subdivision and API-limit checks.
+All visual parts have CanCollide/CanTouch/CanQuery=false,
 so the existing movement and camera raycasts ignore them.
 
 EditableImage masking was evaluated but is not used. Roblox limits displayed
@@ -56,10 +59,10 @@ for constructing empty meshes, but experience security and memory budgets apply.
 
 When those APIs fail, built-in thin WedgeParts form segmented surface triangles.
 This fallback needs no uploads or Editable APIs. It uses a smaller near-detail
-radius and caps each face at 850 quads: at most 20,400 static wedges across all
-six faces, usually substantially fewer. Swapping a face briefly holds its old and
+radius and targets 850 quads per face. Exact fragmented holes can exceed that
+target and increase instance count. Swapping a face briefly holds its old and
 new representation. This fallback is more expensive in instance count and has
-coarser distant detail; the HUD labels it explicitly. It is not the preferred
+coarser distant detail; Settings diagnostics label it explicitly. It is not the preferred
 production/mobile renderer.
 
 ## Explicit limitations requiring Studio validation
@@ -71,11 +74,10 @@ production/mobile renderer.
 - A depth clamp on sampled vertices is not proof that every interpolated point
   has that same clearance above native Terrain. Ankle-depth appearance needs
   actual avatars and native terrain in Studio.
-- Extremely fragmented cleaning can exceed a face's geometry cap. The planner
-  refuses an incomplete partition and warns; the previous visual remains until
-  a valid rebuild. Server removal state remains correct. Such warnings mean
-  visual acceptance has failed and require a finer chunk/mask renderer before
-  production; do not treat that state as full visual completion.
+- Extremely fragmented cleaning can exceed the optional detail target. Exact
+  holes remain represented and mesh batches stay below their API limits, but
+  total geometry/instance cost grows. The warning requires native profiling;
+  the headless audit does not establish acceptable production/mobile performance.
 - Dynamic EditableMesh budgets may force fallback even after a successful initial
   probe. Full-size allocation, frame time, streaming and rebuild latency are not
   measurable here. High detail must be verified on low-end/mobile hardware.
@@ -103,16 +105,17 @@ snapshot retrieval, with version filtering to close the initialization race.
 
 ## Debug cleaning
 
-In Studio, hold **F** while walking toward dust. A mobile debug action button is
+Debug cleaning is **disabled by default**. Set DustConfig.DebugEnabled=true for
+this diagnostic only. In Studio, hold **F** while walking toward dust. A mobile debug action button is
 also registered. The server raycasts the permanent surface ahead of the character
 and removes at most five cells/second within a 2.5-stud radius. It checks alive
 character, physical proximity and hold-intent expiry. Clients cannot choose cell
 IDs, amounts or rewards. One no-yield state transaction prevents duplicate removal.
 
-DebugDustCollected is a server-set test count of collected cells, not Credits or
-a finished inventory. DustService.cleanAt is the internal server API for future
-validated vacuum integration. Debug cleaning is rejected outside Studio and can
-be switched off with DustConfig.DebugEnabled. Cleaning reveals the original
+DebugDustCollected is a server-set test count, separate from vacuum inventory.
+The MK1 already uses DustService.cleanAt and awards only actual removed cells.
+Debug cleaning intentionally bypasses inventory and is rejected outside Studio.
+Use the vacuum when verifying the gameplay loop. Cleaning reveals the original
 surface; particle puffs are client-only and have no collision.
 
 ## Automated verification and Studio checklist

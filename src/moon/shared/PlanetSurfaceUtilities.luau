@@ -1,6 +1,11 @@
 local Config = require(script.Parent.PlanetConfig)
 local Surface = {}
 
+function Surface.characterOffset(character,root,humanoid)
+	local leg=character:FindFirstChild("Left Leg")
+	return root.Size.Y/2+humanoid.HipHeight+(if leg then leg.Size.Y else 0)
+end
+
 function Surface.unit(vector, fallback)
 	return if vector.Magnitude > 1e-6 then vector.Unit else fallback
 end

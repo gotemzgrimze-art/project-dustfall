@@ -38,8 +38,14 @@ function HUD:refresh()
 	self.progressTitle.Text=if self.loading~=nil then "PREPARING MOON" else values.progressTitle
 	self.progressValue.Text=if self.loading~=nil then string.format("%d%%",self.loading) else values.progressText
 	self.zoneBar(if self.loading~=nil then self.loading/100 else values.progress,false)
-	self.status.Text=if self.baseNotice and os.clock()<self.baseNotice.untilTime then self.baseNotice.text else self.diagnostic or self.worldStatus or "WASD · Space to jump · Right-drag to look"
+	self.status.Text=if self.baseNotice and os.clock()<self.baseNotice.untilTime then self.baseNotice.text else self.worldStatus or "WASD · Space to jump · Right-drag to look"
 	if self.selected=="Tools" and self.menuText then self.menuText.Text="Equipped: "..values.tool.."\n\nEquipment purchases are not available in this build." end
+	if self.selected=="Base" and self.baseText then
+		local config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
+		local rows={}
+		for _,definition in config.Buildings do table.insert(rows,(if player:GetAttribute(definition.SaveKey)==true then "✓ " else "○ ")..definition.Name) end
+		self.baseText.Text=table.concat(rows,"\n")
+	end
 end
 
 function HUD:notifyBase(text)
@@ -74,7 +80,7 @@ function HUD:SetLocation(region,grounded)
 end
 
 function HUD:SetDustDiagnostics(faces,mesh,collected,progress)
-	self.diagnostic=string.format("Dust %d/6 · %s · Collected %d",faces,if mesh then "Mesh" else "Fallback",collected)
+	self.diagnostic=string.format("Dust %d/6 · %s · Debug cleaned %d",faces,if mesh then "Mesh" else "Fallback",collected)
 	self.moonProgress=progress
 	self:refresh()
 end
@@ -119,7 +125,7 @@ function HUD:open(name)
 		for _,definition in config.Buildings do
 			table.insert(rows,(if Players.LocalPlayer:GetAttribute(definition.SaveKey) then "✓ " else "○ ")..definition.Name)
 		end
-		paragraph(table.concat(rows,"\n"))
+		self.baseText=paragraph(table.concat(rows,"\n"))
 		paragraph("The collector and Sell Dust button share your 1 Dust = 1 Coin inventory. Future paid expansions are not enabled.")
 	elseif name=="Robots" then paragraph("Robot management is not available in this build. Robot purchases and upgrades are not connected.")
 	elseif name=="Planets" then
@@ -134,7 +140,8 @@ function HUD:open(name)
 			update()
 			button.Activated:Connect(function() Theme.setOverride(item[1],not Theme.Overrides[item[1]]); update() end)
 		end
-		paragraph((self.diagnostic or "Dust renderer initializing").."\n"..(self.worldStatus or "Preparing Moon").."\nHold F in Studio to debug-clean dust.")
+		local debug=require(game:GetService("ReplicatedStorage").DustfallDust.DustConfig).DebugEnabled
+		paragraph((self.diagnostic or "Dust renderer initializing").."\n"..(self.worldStatus or "Preparing Moon")..(if debug and game:GetService("RunService"):IsStudio() then "\nHold F in Studio to debug-clean dust (no inventory)." else ""))
 		if self.checkpointRemote then
 			paragraph("Studio surface checkpoints")
 			local row=Instance.new("Frame")
@@ -253,6 +260,9 @@ function HUD.get()
 	self.body.Parent=self.menu
 	for _,name in {"Coins","CoinsReady","SellingDust","Dust","DustCapacity","ZoneCleaningPercent"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
+	end
+	for _,definition in require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig).Buildings do
+		table.insert(self.connections,player:GetAttributeChangedSignal(definition.SaveKey):Connect(function() self:refresh() end))
 	end
 	local characterConnections={}
 	local function characterAdded(character)

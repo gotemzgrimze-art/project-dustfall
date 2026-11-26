@@ -42,14 +42,15 @@ local function collector(plot,model,cf)
 	anchor.Parent=model
 	local prompt=Instance.new("ProximityPrompt")
 	prompt.Name,prompt.ActionText,prompt.ObjectText="SellDust","Sell Dust · 1 = 1 Coin","DUSTFALL / COLLECTION"
-	prompt.HoldDuration,prompt.MaxActivationDistance,prompt.RequiresLineOfSight=.15,9,false
+	prompt.HoldDuration,prompt.MaxActivationDistance,prompt.RequiresLineOfSight=0,9,false
+	prompt.KeyboardKeyCode=Enum.KeyCode.E
 	prompt:SetAttribute("OwnerUserId",plot.owner.UserId)
 	prompt.Parent=anchor
 	prompt.Triggered:Connect(function(player)
 		local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local humanoid=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if player~=plot.owner or plot.cancelled or not plot.purchased.DustCollectorBuilt or not root or not humanoid or humanoid.Health<=0 then return end
-		if (root.Position-anchor.Position).Magnitude>10 then return end
+		if not prompt.Enabled or (root.Position-anchor.Position).Magnitude>prompt.MaxActivationDistance then return end
 		Sell.request(player)
 	end)
 	local face=Instance.new("Part")
@@ -164,7 +165,7 @@ function Service.add(player)
 		Dust.clearFootprint(plot.padFrame,7,7)
 		if base.purchased.FloorBuilt then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42) end
 		for _,definition in Config.Buildings do
-			if base.purchased[definition.SaveKey] then construct(plot,definition,false) end
+			if base.purchased[definition.SaveKey]==true then construct(plot,definition,false) end
 		end
 		nextPad(plot)
 	end)
@@ -196,12 +197,14 @@ function Service.step(dt)
 		end
 		if open==plot.doorOpen then continue end
 		plot.doorOpen=open
+		plot.doorTransition=(plot.doorTransition or 0)+1
+		local transition=plot.doorTransition
 		for _,door in plot.doors do
 			local target=door.closed+plot.frame.RightVector*(if open then door.side*3.6 else 0)
 			door.part.CanCollide,door.part.CanQuery=false,false
 			Tween:Create(door.part,TweenInfo.new(.4),{CFrame=target}):Play()
 			if not open and door.collision then task.delay(.4,function()
-				if door.part.Parent and not plot.doorOpen then door.part.CanCollide,door.part.CanQuery=true,true end
+				if door.part.Parent and not plot.doorOpen and plot.doorTransition==transition then door.part.CanCollide,door.part.CanQuery=true,true end
 			end) end
 		end
 	end

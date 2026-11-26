@@ -14,15 +14,15 @@ local snapshot=Shared:WaitForChild("DustSnapshot")
 local intent=Shared:WaitForChild("DebugClean")
 local pending={}
 local renderer
+local resync=false
+local lastSnapshot=-math.huge
 
 local function changes(version,cells,silent)
-	if not renderer then table.insert(pending,{version,cells,silent}); return end
-	if version<=renderer.state.version then return end
+	if not renderer or resync then table.insert(pending,{version,cells,silent}); return end
+	local applied,changed=Renderer.changes(renderer,version,cells)
+	if not applied then resync=true; table.insert(pending,{version,cells,silent}); return end
+	if not changed then return end
 	for _,cell in cells do
-		renderer.state:remove(cell[1],cell[2],cell[3])
-		local handle=renderer.faces[cell[1]]
-		if handle then handle:RemoveCell(cell[2],cell[3]) end
-		renderer.dirty[cell[1]]=true
 		local character=player.Character
 		local root=character and character:FindFirstChild("HumanoidRootPart")
 		if not silent and root and (root.Position-cell[5]).Magnitude<60 then
@@ -44,14 +44,24 @@ local function changes(version,cells,silent)
 			Debris:AddItem(puff,0.5)
 		end
 	end
-	renderer.state.version=version
 end
 events.OnClientEvent:Connect(changes)
-local data=snapshot:InvokeServer()
-assert(data,"Dust snapshot was rate limited; rejoin to initialize")
+local function getSnapshot()
+	lastSnapshot=os.clock()
+	local ok,data=pcall(function() return snapshot:InvokeServer() end)
+	if ok and data then return data end
+	warn("Dustfall: dust snapshot unavailable; retrying without resetting progress")
+	return nil
+end
+local data=getSnapshot()
+while not data do task.wait(5.1); data=getSnapshot() end
 renderer=Renderer.new(State.fromSnapshot(data))
-for _,event in pending do changes(event[1],event[2],event[3]) end
-pending={}
+local function drain()
+	local queued=pending
+	pending={}
+	for _,event in queued do changes(event[1],event[2],event[3]) end
+end
+drain()
 
 local hud=require(player.PlayerScripts:WaitForChild("MoonRuntime"):WaitForChild("LiquidGlassHUD")).get()
 local gui=hud.gui
@@ -78,6 +88,15 @@ local built={}
 local lastFace=0
 local priorNear={}
 while gui.Parent do
+	if resync and os.clock()-lastSnapshot>=5.1 then
+		local refreshed=getSnapshot()
+		if refreshed and refreshed.version>=renderer.state.version then
+			renderer.state=State.fromSnapshot(refreshed)
+			for face=1,6 do renderer.dirty[face]=true end
+			resync=false
+			drain()
+		end
+	end
 	local character=player.Character
 	local root=character and character:FindFirstChild("HumanoidRootPart")
 	local focus=root and root.Position
@@ -100,10 +119,8 @@ while gui.Parent do
 	for offset=1,6 do
 		local face=(lastFace+offset-1)%6+1
 		if not built[face] or renderer.dirty[face] then
-			local version=renderer.state.version
 			renderer.dirty[face]=nil
 			if Renderer.face(renderer,face,focus) then built[face]=true else renderer.dirty[face]=true end
-			if renderer.state.version~=version then renderer.dirty[face]=true end
 			lastFace=face
 			worked=true
 			break

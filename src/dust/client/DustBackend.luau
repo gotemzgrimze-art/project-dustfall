@@ -1,6 +1,7 @@
 local AssetService=game:GetService("AssetService")
 local Config=require(game:GetService("ReplicatedStorage").DustfallDust.DustConfig)
 local Backend={}
+local Index=require(script.Parent.DustVisualIndex)
 
 local function decorate(part)
 	part.Name="DustVisual"
@@ -18,48 +19,57 @@ function Backend.probe()
 	return false
 end
 
-function Backend.mesh(quads,parent)
+local function meshBatch(quads,parent)
 	local mesh
 	local part
-	local cells={}
+	local index
 	local ok,message=pcall(function()
 		mesh=AssetService:CreateEditableMesh()
 		assert(mesh,"EditableMesh memory budget exhausted")
 		local anchor=quads[1][1].position
 		local vertices={}
-		local activeFaces
 		local activeColor
 		local colors={}
+		local count=0
+		local vertexCount=0
 		local function vertex(position)
 			local key=string.format("%.7f:%.7f:%.7f",position.X,position.Y,position.Z)
 			local id=vertices[key]
-			if not id then id=mesh:AddVertex(position-anchor); vertices[key]=id end
+			if not id then id=mesh:AddVertex(position-anchor); vertices[key]=id; vertexCount+=1 end
 			return id
 		end
-		local function triangle(a,b,c)
+		local function triangle(a,b,c,faces)
 			local id=mesh:AddTriangle(vertex(a),vertex(b),vertex(c))
 			mesh:SetFaceColors(id,{activeColor,activeColor,activeColor})
-			if activeFaces then table.insert(activeFaces,id) end
+			table.insert(faces,id)
 		end
-		for index,q in quads do
+		local function draw(q)
+			local faces={}
 			local variation=(q.x*13+q.y*7+q.face)%7-3
 			activeColor=colors[variation]
 			if not activeColor then
 				activeColor=mesh:AddColor(Color3.fromRGB(153+variation,152+variation,154+variation),1)
 				colors[variation]=activeColor
 			end
-			activeFaces=if q.size==1 then {} else nil
-			if activeFaces then cells[q.x..":"..q.y]=activeFaces end
-			triangle(q[1].position,q[2].position,q[3].position)
-			triangle(q[1].position,q[3].position,q[4].position)
+			triangle(q[1].position,q[2].position,q[3].position,faces)
+			triangle(q[1].position,q[3].position,q[4].position,faces)
 			-- Narrow side skirts close LOD T-junctions down to the permanent
 			-- surface. They disappear with the same leaf as the top dust face.
 			for i=1,4 do
 				local j=i%4+1
-				triangle(q[i].position,q[i].ground,q[j].position)
-				triangle(q[i].ground,q[j].ground,q[j].position)
+				triangle(q[i].position,q[i].ground,q[j].position,faces)
+				triangle(q[i].ground,q[j].ground,q[j].position,faces)
 			end
-			if index%100==0 then task.wait() end
+			count+=1
+			return faces
+		end
+		index=Index.new(draw,function(faces)
+			for _,id in faces do mesh:RemoveFace(id) end
+			count-=1
+		end,function(_,increase) return count+increase<=1900 and vertexCount+math.max(0,increase+1)*8<58000 end)
+		for number,q in quads do
+			index:insert(q)
+			if number%100==0 then task.wait() end
 		end
 		part=AssetService:CreateMeshPartAsync(Content.fromObject(mesh))
 		decorate(part)
@@ -77,20 +87,34 @@ function Backend.mesh(quads,parent)
 	end
 	return {
 		Destroy=function() part:Destroy(); mesh:Destroy() end,
+		RemoveCell=function(_,x,y) return index:remove(x,y) end,
+	}
+end
+
+function Backend.mesh(quads,parent)
+	-- Ten triangles per leaf including skirts: never exceed EditableMesh's
+	-- documented 20,000-triangle limit, and reserve room for local subdivision.
+	local batches={}
+	for first=1,#quads,900 do
+		local batch={}
+		for i=first,math.min(first+899,#quads) do table.insert(batch,quads[i]) end
+		local result,message=meshBatch(batch,parent)
+		if not result then for _,handle in batches do handle:Destroy() end; return nil,message end
+		table.insert(batches,result)
+	end
+	return {
+		Destroy=function() for _,handle in batches do handle:Destroy() end end,
 		RemoveCell=function(_,x,y)
-			local key=x..":"..y
-			local faces=cells[key]
-			if not faces then return false end
-			for _,id in faces do mesh:RemoveFace(id) end
-			cells[key]=nil
-			return true
+			local removed=true
+			for _,handle in batches do if not handle:RemoveCell(x,y) then removed=false end end
+			return removed
 		end,
 	}
 end
 
 -- Two thin WedgeParts form one triangle. This uses built-in geometry and needs
 -- neither mesh uploads nor Editable APIs. Lower distant detail is explicit.
-local function triangle(a,b,c,parent,color)
+local function triangle(a,b,c,parent,color,created)
 	local ab,ac,bc=b-a,c-a,c-b
 	if ab:Dot(ab)>ac:Dot(ac) and ab:Dot(ab)>bc:Dot(bc) then a,c=c,a
 	elseif ac:Dot(ac)>bc:Dot(bc) then a,b=b,a end
@@ -109,36 +133,29 @@ local function triangle(a,b,c,parent,color)
 		wedge.Size=Vector3.new(0.05,height,data[4])
 		wedge.CFrame=CFrame.fromMatrix(data[1],data[2],up,data[3])
 		wedge.Parent=parent
+		table.insert(created,wedge)
 	end
 end
 
 function Backend.wedges(quads,parent)
 	local folder=Instance.new("Folder")
 	folder.Name="SegmentedDustFallback"
-	local cells={}
-	for index,q in quads do
+	local leaves=Index.new(function(q)
 		local variation=(q.x*13+q.y*7+q.face)%7-3
 		local color=Color3.fromRGB(153+variation,152+variation,154+variation)
-		local target=folder
-		if q.size==1 then
-			target=Instance.new("Folder")
-			target.Name="FineCell"
-			target.Parent=folder
-			cells[q.x..":"..q.y]=target
-		end
-		triangle(q[1].position,q[2].position,q[3].position,target,color)
-		triangle(q[1].position,q[3].position,q[4].position,target,color)
-		if index%50==0 then task.wait() end
+		local parts={}
+		triangle(q[1].position,q[2].position,q[3].position,folder,color,parts)
+		triangle(q[1].position,q[3].position,q[4].position,folder,color,parts)
+		return parts
+	end,function(parts) for _,part in parts do part:Destroy() end end)
+	for number,q in quads do
+		leaves:insert(q)
+		if number%50==0 then task.wait() end
 	end
 	folder.Parent=parent
 	return {
 		Destroy=function() folder:Destroy() end,
-		RemoveCell=function(_,x,y)
-			local key=x..":"..y
-			if not cells[key] then return false end
-			cells[key]:Destroy(); cells[key]=nil
-			return true
-		end,
+		RemoveCell=function(_,x,y) return leaves:remove(x,y) end,
 	}
 end
 

@@ -14,7 +14,7 @@ return {
 	FallbackMaxQuadsPerFace = 850,
 	FallbackNearDistance = 10,
 	RefreshSeconds = 1,
-	DebugEnabled = true,
+	DebugEnabled = false, -- Opt in explicitly; ordinary cleaning must award inventory.
 	DebugRadius = 2.5,
 	DebugRate = 5,
 }

@@ -53,6 +53,18 @@ end
 assert(count==30)
 assert(Budget.advance(0,10,5,true)==1)
 assert(Budget.advance(1,.1,5,false)==0)
+for _,fps in {30,60,144} do
+ local stored,credit,elapsed=0,0,0
+ for i=1,fps*6 do
+  elapsed+=1/fps
+  if elapsed>=Config.Tick then
+   credit=Budget.advance(credit,elapsed,Config.Rate,true)
+   elapsed=0
+   if credit>=1 then credit-=1; stored+=1 end
+  end
+ end
+ assert(stored>=29 and stored<=30,"Frame-rate rounding reduced configured collection speed")
+end
 print('PASS: actual server inventory capacity, invalid transactions, sale lock/reset, player isolation and 5/s bounded collection budget')
 for _,axis in {Vector3.xAxis,-Vector3.xAxis,Vector3.yAxis,-Vector3.yAxis,Vector3.zAxis,-Vector3.zAxis,vec(1,2,3).Unit,vec(-2,-3,1).Unit} do
  local seed=if math.abs(axis.Y)<.9 then Vector3.yAxis else Vector3.zAxis

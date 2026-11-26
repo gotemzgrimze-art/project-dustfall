@@ -1,6 +1,7 @@
 local Shared=game:GetService("ReplicatedStorage").DustfallVacuum
 local Config=require(Shared.VacuumConfig)
 local Geometry=require(Shared.MK1Geometry)
+local Surface=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetSurfaceUtilities)
 local Model={}
 
 local function vector(array) return Vector3.new(array[1],array[2],array[3]) end
@@ -73,21 +74,23 @@ end
 function Model.pose(character,tool,root,state)
 	local hand=character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
 	if not hand then return end
+	local humanoid=character:FindFirstChildOfClass("Humanoid")
+	local groundOffset=if humanoid then Surface.characterOffset(character,root,humanoid) else Config.ReferenceGroundOffset
+	local hold=CFrame.new(0,Config.ReferenceGroundOffset-groundOffset,0)*Config.HoldOffset
 	local grip=hand:FindFirstChild("RightGrip")
 	if grip and grip:IsA("JointInstance") and grip.Part1==tool.Handle then
 		-- Root-relative, not world-Y-relative. Both nozzle pose and hand target
 		-- therefore work on the sides and underside of the spherical Moon.
-		grip.C0=hand.CFrame:ToObjectSpace(root.CFrame*Config.HoldOffset)
+		grip.C0=hand.CFrame:ToObjectSpace(root.CFrame*hold)
 		grip.C1=CFrame.identity
 	end
 	if not state.poseCreated then
 		state.poseCreated=true
 		local upper=character:FindFirstChild("RightUpperArm")
-		local humanoid=character:FindFirstChildOfClass("Humanoid")
 		if upper and humanoid then
 			local target=Instance.new("Attachment")
 			target.Name="VacuumHandTarget"
-			target.CFrame=Config.HoldOffset*Config.HandContact
+			target.CFrame=hold*Config.HandContact
 			target.Parent=root
 			local control=Instance.new("IKControl")
 			control.Name="VacuumHandPose"
@@ -105,6 +108,7 @@ function Model.pose(character,tool,root,state)
 			end
 		end
 	end
+	if state.target then state.target.CFrame=hold*Config.HandContact end
 end
 
 function Model.releasePose(state)

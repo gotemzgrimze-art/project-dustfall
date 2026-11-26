@@ -12,6 +12,16 @@ function Service.subscribe(callback)
 	return function() listeners[callback]=nil end
 end
 
+local function publish(removed,silent)
+	local version=Service.state.version
+	for callback in listeners do
+		-- A failed observer must not abort an already-committed removal before
+		-- VacuumInventory receives the units. Observers must not yield.
+		local ok,message=pcall(callback,version,removed,silent)
+		if not ok then warn("Dustfall dust observer failed: "..tostring(message)) end
+	end
+end
+
 -- Server-internal API for future vacuums. Callers supply a validated position;
 -- clients never supply cell IDs, amounts or rewards.
 function Service.cleanAt(position,radius,limit,eligible)
@@ -39,7 +49,7 @@ function Service.cleanAt(position,radius,limit,eligible)
 		if Service.state:remove(cell[1],cell[2],cell[3]) then table.insert(removed,cell) end
 	end
 	if #removed>0 then
-		for callback in listeners do callback(Service.state.version,removed) end
+		publish(removed,false)
 	end
 	return removed
 end
@@ -60,7 +70,7 @@ function Service.clearFootprint(frame,width,depth)
 			table.insert(removed,{face,xx,yy,0,point})
 		end
 	end end
-	if #removed>0 then for callback in listeners do callback(Service.state.version,removed,true) end end
+	if #removed>0 then publish(removed,true) end
 	return #removed
 end
 return Service

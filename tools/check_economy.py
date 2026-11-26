@@ -248,6 +248,19 @@ assert(b.attrs.Dust==0 and b.attrs.Coins==82 and records.player_2.Coins==82)
 shared.SellDust.OnServerEvent:Fire(b); runFor(1)
 assert(records.player_2.Coins==82)
 print("PASS: saved owner/stages/levels, prerequisite rejection, four zero-price purchases, paid affordability, atomic debit/idempotent retry and no chain activation")
+for index,example in {{10,0,10},{20,50,70},{30,100,130},{0,100,100}} do
+ local customer=player(100+index)
+ records["player_"..customer.UserId]={Coins=example[2]}
+ Inventory.add(customer); fakeTask.spawn(Economy.open,customer); runFor(0)
+ Inventory.collect(customer,example[1])
+ Sell.request(customer); runFor(0)
+ assert(customer.attrs.Dust==0 and customer.attrs.Coins==example[3])
+ Sell.request(customer); runFor(1)
+ assert(customer.attrs.Coins==example[3])
+end
+local corrupt={version=1,ownerId=3,purchased={FloorBuilt="yes"},levels={},expansions={}}
+assert(not pcall(Ledger.base,{base=corrupt},3))
+print("PASS: all four requested selling examples execute through production inventory/selling/persistence; malformed saved construction flags are rejected")
 print("NOT TESTED: live Roblox DataStore, native remotes/replication, UI clicks, chamber animation or cross-server outages")
 ''')
 with tempfile.TemporaryDirectory(prefix='dustfall-economy-check-') as directory:

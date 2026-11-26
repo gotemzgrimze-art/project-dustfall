@@ -8,9 +8,10 @@ local Controller = {}
 local states = {}
 
 function Controller.attach(player, character)
-	local humanoid = character:WaitForChild("Humanoid")
-	local root = character:WaitForChild("HumanoidRootPart")
-	if player.Character ~= character then return end
+	local humanoid = character:WaitForChild("Humanoid",10)
+	local root = character:WaitForChild("HumanoidRootPart",10)
+	if not humanoid or not root or player.Character ~= character then return end
+	Controller.remove(player)
 	root.Anchored = true
 	humanoid.EvaluateStateMachine,humanoid.AutoRotate = false,false
 	local function configurePart(part)
@@ -32,8 +33,7 @@ function Controller.attach(player, character)
 	manager.GroundSensor = sensor
 	local ground = Instance.new("GroundController")
 	ground.Name = "PlanetGround"
-	local leg = character:FindFirstChild("Left Leg")
-	ground.GroundOffset = root.Size.Y/2+humanoid.HipHeight+(if leg then leg.Size.Y else 0)
+	ground.GroundOffset = Surface.characterOffset(character,root,humanoid)
 	ground.AccelerationTime,ground.DecelerationTime = 0.12,0.10
 	ground.Friction,ground.FrictionWeight = 4,100
 	ground.BalanceMaxTorque,ground.BalanceSpeed = 1e7,18
@@ -51,6 +51,7 @@ function Controller.attach(player, character)
 	manager.ActiveController = air
 	local ray = RaycastParams.new()
 	ray.FilterType = Enum.RaycastFilterType.Include
+	ray.RespectCanCollide = true
 	ray.FilterDescendantsInstances = {workspace.Terrain}
 	states[player] = {root=root,humanoid=humanoid,character=character,manager=manager,sensor=sensor,
 		ground=ground,air=air,force=force,ray=ray,move=Vector3.zero,inputTime=0,lastInput=0,
@@ -95,7 +96,16 @@ end
 
 function Controller.remove(player)
 	local state = states[player]
-	if state then state.collisionConnection:Disconnect() end
+	if state then
+		state.collisionConnection:Disconnect()
+		state.root:SetAttribute("PlanetControllerReady",false)
+		state.root:SetAttribute("Grounded",false)
+		local attachment=state.force.Attachment0
+		state.manager:Destroy()
+		state.sensor:Destroy()
+		state.force:Destroy()
+		if attachment then attachment:Destroy() end
+	end
 	states[player] = nil
 end
 
@@ -116,6 +126,7 @@ function Controller.step(dt)
 		end
 		local smoothUp = Surface.unit(state.manager.UpDirection:Lerp(up,1-math.exp(-dt*18)),up)
 		state.manager.UpDirection = smoothUp
+		state.ground.GroundOffset=Surface.characterOffset(state.character,root,state.humanoid)
 		local floors={workspace.Terrain}
 		local bases=workspace:FindFirstChild("DustfallBases")
 		if bases then table.insert(floors,bases) end
@@ -126,6 +137,7 @@ function Controller.step(dt)
 		if state.grounded then
 			state.sensor.SensedPart = hit.Instance
 			state.sensor.HitNormal = hit.Normal
+			state.sensor.SensedMaterial = hit.Material
 			state.sensor.HitFrame = Surface.frame(hit.Position,hit.Normal)
 			state.manager.ActiveController = state.ground
 		else

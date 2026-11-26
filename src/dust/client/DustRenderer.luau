@@ -6,6 +6,21 @@ local Planner=require(Shared.DustPlanner)
 local Backend=require(script.Parent.DustBackend)
 local Renderer={}
 
+function Renderer.changes(renderer,version,cells)
+	if version<=renderer.state.version then return true,false end
+	-- Version is the number of removed cells, not the number of messages.
+	-- Do not skip a lost batch and silently declare a divergent state current.
+	if version~=renderer.state.version+#cells then return false,false end
+	for _,cell in cells do
+		renderer.state:remove(cell[1],cell[2],cell[3])
+		local handle=renderer.faces[cell[1]]
+		local ok,removed=false,false
+		if handle then ok,removed=pcall(handle.RemoveCell,handle,cell[2],cell[3]) end
+		if not ok or not removed then renderer.dirty[cell[1]]=true end
+	end
+	return true,true
+end
+
 function Renderer.new(state)
 	local folder=Instance.new("Folder")
 	folder.Name="LocalMoonDust"
@@ -38,9 +53,10 @@ function Renderer.face(renderer,face,focus)
 		})
 	end
 	local quads=plan()
-	if not quads then
-		warn("Dust face budget exceeded; retaining previous visual. Masked/prebaked renderer required for very fragmented cleaning.")
-		return false
+	local target=if renderer.mesh then Config.MaxQuadsPerFace else Config.FallbackMaxQuadsPerFace
+	if #quads>target and not renderer.complexityWarning then
+		renderer.complexityWarning=true
+		warn("Dustfall: fragmented cleaning exceeds the visual detail target; exact holes are retained. Profile this session's rendering cost.")
 	end
 	local replacement
 	if #quads>0 then
@@ -60,8 +76,12 @@ function Renderer.face(renderer,face,focus)
 		for _,q in quads do
 			local removed=renderer.state:count(face,q.x,q.y,q.size)
 			if removed>0 then
-				if q.size==1 then replacement:RemoveCell(q.x,q.y)
-				else replacement:Destroy(); return false end
+				for y=q.y,q.y+q.size-1 do for x=q.x,q.x+q.size-1 do
+					if renderer.state:removed(face,x,y) then
+						local ok,erased=pcall(replacement.RemoveCell,replacement,x,y)
+						if not ok or not erased then replacement:Destroy(); return false end
+					end
+				end end
 			end
 		end
 	end

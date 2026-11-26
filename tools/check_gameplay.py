@@ -1,0 +1,368 @@
+"""Trace production server/client scripts across an explicit engine boundary double.
+
+This is headless integration testing. No native input, rendering or physics is run.
+"""
+import argparse
+import ast
+from pathlib import Path
+import subprocess
+import tempfile
+
+parser=argparse.ArgumentParser()
+parser.add_argument('--luau-dir',type=Path,required=True)
+args=parser.parse_args()
+root=Path(__file__).resolve().parents[1]
+tree=ast.parse((root/'tools/check_moon.py').read_text())
+prefix=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='prefix' for t in n.targets))
+parts=[prefix,(root/'tools/gameplay_runtime.luau').read_text()]
+def module(folder,name):
+    source=(root/f'src/{folder}/{name}.luau').read_text()
+    parts.append(f'modules["{name}"]=(function()\n{source}\nend)()')
+def entry(folder,name):
+    source=(root/f'src/{folder}/{name}.luau').read_text()
+    parts.append(f'do local function runEntry()\n{source}\nend\nrunEntry()\nend')
+for name in ('PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight'):
+    module('moon/shared',name)
+for name in ('BaseConfig','BaseRules','BaseRecipes'):
+    module('base/shared',name)
+for name in ('DustConfig','DustGrid','DustState','DustPlanner','DustSurface'):
+    module('dust/shared',name)
+for name in ('VacuumConfig','CollectionBudget','EconomyConfig'):
+    module('vacuum/shared',name)
+for path in sorted((root/'src/vacuum/shared').glob('MK1Geometry_*.luau')):
+    module('vacuum/shared',path.stem)
+module('vacuum/shared','MK1Geometry')
+module('dust/server','DustService')
+module('dust/client','DustVisualIndex')
+module('dust/client','DustBackend')
+module('dust/client','DustRenderer')
+for name in ('VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel'):
+    module('vacuum/server',name)
+module('vacuum/client','VacuumVisuals')
+module('moon/client','HUDModel')
+module('moon/client','SellButtonController')
+for name in ('PlanetGravityController','PlanetSpawnService','PlanetMovementController'):
+    module('moon/server',name)
+for name in ('BasePlacementUtils','BaseModelFactory','ConstructionAnimationController','PurchasePadController','BaseConstructionService'):
+    module('base/server',name)
+base_client=(root/'src/base/client/Base.client.luau').read_text()
+parts.append(f'local function startBaseClient()\n{base_client}\nend')
+parts.append(r'''
+local a,rootA,healthA=newPlayer(1,0)
+local b,rootB,healthB=newPlayer(2,50)
+Players.LocalPlayer=a
+move(a,rootA,Vector3.yAxis); move(b,rootB,Vector3.yAxis)
+-- Supply a fixture URI only to exercise existing Sound Play/Stop hooks.
+-- Production config is untouched; this does not test licensed audio playback.
+modules.VacuumConfig.SuctionSoundId="test-fixture://suction"
+''')
+entry('dust/server','DustLayer.server')
+entry('vacuum/server','Vacuum.server')
+entry('vacuum/client','Vacuum.client')
+parts.append(r'''
+advance(.01)
+local tool=a.Backpack:FindFirstChild(modules.VacuumConfig.Name)
+local toolB=b.Backpack:FindFirstChild(modules.VacuumConfig.Name)
+assert(tool and toolB and a:GetAttribute("Dust")==0 and a:GetAttribute("DustCapacity")==30)
+assert(a:GetAttribute("Coins")==0 and b:GetAttribute("Coins")==50)
+equip(a,tool); equip(b,toolB)
+frames(.25)
+local Shared=Replicated.DustfallDust
+local Renderer=modules.DustRenderer
+local State=modules.DustState
+local first=Renderer.new(State.fromSnapshot(Shared.DustSnapshot.OnServerInvoke(a)))
+local second=Renderer.new(State.fromSnapshot(Shared.DustSnapshot.OnServerInvoke(b)))
+local countA,countB=0,0
+Shared.DustChanges.OnClientEvent:Connect(function(version,cells)
+ local ok=Renderer.changes(first,version,cells); assert(ok)
+ ok=Renderer.changes(second,version,cells); assert(ok)
+ countA+=#cells; countB+=#cells
+end)
+local function build(renderer)
+ local finished=false
+ task.spawn(function() assert(Renderer.face(renderer,3,rootA.Position)); finished=true end)
+ advance(.5); assert(finished)
+end
+build(first); build(second)
+local serverDust=modules.DustService
+local stopBrokenObserver=serverDust.subscribe(function() error("Injected observer failure") end)
+local before=serverDust.state.version
+tool.Activated:Fire()
+local finished=0
+frames(2.5,function(i)
+ -- Move through new dust instead of repeatedly aiming at an exhausted cell.
+ move(a,rootA,vec((i%120)*.002,1,0).Unit)
+end)
+finished=a:GetAttribute("Dust")
+stopBrokenObserver()
+assert(finished>=10 and finished<=13,"Configured 5/s collection lost progress across frame ticks: "..finished)
+assert(serverDust.state.version-before==finished and countA==finished and countB==finished)
+assert(first.state.version==serverDust.state.version and second.state.version==serverDust.state.version)
+for id,chunk in serverDust.state.chunks do
+ assert(buffer.tostring(first.state.chunks[id])==buffer.tostring(chunk))
+ assert(buffer.tostring(second.state.chunks[id])==buffer.tostring(chunk))
+end
+assert(next(first.dirty)==nil,"Fine-cell collection should not rebuild a whole face")
+tool.Deactivated:Fire()
+before=serverDust.state.version; frames(.5)
+assert(serverDust.state.version==before)
+local sound=tool.Handle.VacuumNozzle:FindFirstChildOfClass("Sound")
+assert(sound and not sound.IsPlaying)
+local beforeA,beforeB=a:GetAttribute("Dust"),b:GetAttribute("Dust")
+before=serverDust.state.version
+move(a,rootA,vec(.6,1,0).Unit); move(b,rootB,vec(.6,1,0).Unit)
+tool.Activated:Fire()
+Replicated.DustfallVacuum.VacuumIntent.OnServerEvent:Fire(b,true)
+frames(.3)
+tool.Deactivated:Fire(); Replicated.DustfallVacuum.VacuumIntent.OnServerEvent:Fire(b,false)
+assert(serverDust.state.version-before==(a:GetAttribute("Dust")-beforeA)+(b:GetAttribute("Dust")-beforeB))
+tool.Activated:Fire(); frames(.3)
+obstruction=Instance.new("Part")
+before=serverDust.state.version; frames(.5,function(i) move(a,rootA,vec(.3+i*.002,1,0).Unit) end)
+assert(serverDust.state.version==before,"Vacuum collected through base collision")
+obstruction=nil
+print("PASS: actual vacuum input/server scripts -> nozzle/rate/occlusion validation -> dust ledger -> two client renderer states -> authoritative inventory")
+local meshCount=#meshObjects
+local liveBefore={}
+for i,mesh in meshObjects do if not mesh.destroyed then liveBefore[i]=true end end
+local extra=table.clone(modules.MK1Geometry.parts[1]); extra.name="AuditOnlyUnusedSource"
+table.insert(modules.MK1Geometry.parts,extra)
+local temporaryTool=modules.VacuumModel.create()
+services.AssetService.FailAfterParts=#modules.MK1Geometry.parts-1
+local failedVisual
+task.spawn(function() failedVisual=modules.VacuumVisuals.create(temporaryTool) end)
+advance(.1)
+assert(failedVisual and failedVisual.fallback)
+assert(#meshObjects==meshCount+1 and meshObjects[#meshObjects].destroyed)
+for i in liveBefore do assert(not meshObjects[i].destroyed,"A failed build invalidated another active mesh") end
+modules.VacuumVisuals.destroy(failedVisual); temporaryTool:Destroy()
+table.remove(modules.MK1Geometry.parts)
+print("PASS: actual partial mesh-allocation failure releases its orphaned source and keeps other tools' referenced sources alive")
+tool.Deactivated:Fire()
+for _,axis in {Vector3.yAxis,Vector3.xAxis,-Vector3.yAxis} do
+ for _,scale in {.5,1,1.5} do
+  rootA.Size=vec(2,2*scale,1); healthA.HipHeight=2*scale
+  local offset=modules.PlanetSurfaceUtilities.characterOffset(a.Character,rootA,healthA)
+  rootA.CFrame=modules.PlanetSurfaceUtilities.frame(axis*(600+offset),axis)
+  a.Character.RightHand.CFrame=rootA.CFrame*CFrame.new(1,0,0)
+  local state={}
+  modules.VacuumModel.pose(a.Character,tool,rootA,state)
+  local nozzle=tool.Handle.VacuumNozzle
+  local ray=RaycastParams.new(); ray.FilterDescendantsInstances={terrain}
+  local direction=(nozzle.WorldCFrame.LookVector*1.1-axis*2).Unit
+  local hit=workspace:Raycast(nozzle.WorldPosition,direction*2.5,ray)
+  assert(hit,"Scaled avatar's real nozzle cannot reach ground")
+  assert((nozzle.WorldPosition-rootA.Position).Magnitude<=modules.VacuumConfig.MaxNozzleDistance)
+  modules.VacuumModel.releasePose(state)
+ end
+end
+rootA.Size=vec(2,2,1); healthA.HipHeight=2; move(a,rootA,Vector3.yAxis)
+print("PASS: actual grip/nozzle pose reaches terrain for 0.5x/1x/1.5x rigs on top, side and underside using the same ground-offset calculation")
+
+-- Use the actual station constructor and actual prompt callback, not a copied sell function.
+local service=modules.BaseConstructionService
+local notices=Instance.new("RemoteEvent"); notices.Name="BaseNotice"; notices.Parent=Replicated.DustfallBase
+service.start(bases,notices)
+service.add(a); advance(.01)
+local plot=service.plots[a]
+assert(plot and plot.pad and plot.definition.Id=="Floor")
+local scripts=Instance.new("Folder"); scripts.Name="PlayerScripts"; scripts.Parent=a
+local moon=Instance.new("Folder"); moon.Name="MoonRuntime"; moon.Parent=scripts
+moon.properties.LiquidGlassHUD="LiquidGlassHUD"
+modules.LiquidGlassHUD={get=function() return {notifyBase=function() end} end}
+startBaseClient(); frames(.12)
+local disc=plot.pad:FindFirstChild("Green_3",true)
+assert(disc.Color==modules.BaseConfig.Colors.Green)
+local definition=plot.definition
+definition.Price=5
+a:SetAttribute("Coins",4)
+assert(disc.Color==modules.BaseConfig.Colors.Red)
+a:SetAttribute("Coins",5)
+assert(disc.Color==modules.BaseConfig.Colors.Green)
+definition.Price=0; a:SetAttribute("Coins",0)
+print("PASS: actual pad client updates owner affordability color immediately on Coins signals without reopening UI")
+-- Validated entry is exercised separately; here buy starts from an owned plot.
+for index=1,4 do
+ assert(plot.definition.Price==0)
+ service.buy(plot)
+ service.buy(plot)
+ advance(2.1)
+end
+assert(plot.purchased.DustCollectorBuilt and plot.pad==nil)
+local prompt=plot.model:FindFirstChildWhichIsA("ProximityPrompt",true)
+assert(prompt and prompt.KeyboardKeyCode==Enum.KeyCode.E and prompt.HoldDuration==0 and prompt.Enabled)
+rootA.CFrame=prompt.Parent.CFrame*CFrame.new(0,0,-3)
+tool.Deactivated:Fire()
+local dust=a:GetAttribute("Dust")
+local coins=a:GetAttribute("Coins")
+assert(dust>0)
+local near= rootA.CFrame
+rootA.CFrame=near*CFrame.new(0,0,-20)
+prompt.Triggered:Fire(a); advance(.01)
+assert(a:GetAttribute("Dust")==dust and a:GetAttribute("Coins")==coins)
+rootA.CFrame=near
+prompt.Triggered:Fire(b); advance(0)
+assert(a:GetAttribute("Dust")==dust and b:GetAttribute("Coins")==50)
+prompt.Triggered:Fire(a)
+prompt.Triggered:Fire(a)
+Replicated.DustfallVacuum.SellDust.OnServerEvent:Fire(a)
+advance(.01)
+assert(a:GetAttribute("Dust")==0 and a:GetAttribute("Coins")==coins+dust)
+assert(store.records.player_1.Coins==coins+dust)
+frames(.7)
+local modelParts=tool:GetDescendants()
+for _,part in modelParts do if part:IsA("MeshPart") and part.Name=="DustFill" then assert(part.Transparency==1) end end
+local hud=modules.HUDModel.values(a:GetAttributes(),tool.Name,nil,1)
+assert(hud.storage=="0 / 30" and hud.coins==tostring(coins+dust) and not hud.canSell)
+prompt.Triggered:Fire(a); advance(.01)
+assert(a:GetAttribute("Coins")==coins+dust)
+print("PASS: actual constructor creates E prompt; owner/range checks feed the same production SellService as UI; exactly one durable payout, empty chamber and real HUD projection")
+
+local assets=Instance.new("Folder"); assets.Name="DustfallAssets"; assets.Parent=services.ServerStorage
+local template=Instance.new("Model"); template.Name="VacuumMK1"; template.Parent=assets
+for _,record in modules.MK1Geometry.parts do
+ local part=Instance.new("MeshPart"); part.Name=record.name
+ part.Size=vec(table.unpack(record.size)); part.Parent=template
+end
+local imported=modules.VacuumModel.create()
+assert(imported:GetAttribute("ImportedVacuumVisual"))
+local sourceHeight=imported.DustFill.Size.Y
+for cycle=1,5 do
+ local visual=modules.VacuumVisuals.create(imported)
+ modules.VacuumVisuals.update(visual,1,.5,false)
+ assert(math.abs(imported.DustFill.Size.Y-sourceHeight*.5)<1e-7,"Re-equip compounded imported chamber scale")
+ modules.VacuumVisuals.destroy(visual)
+end
+imported:Destroy()
+print("PASS: imported tool chamber remains half-full after repeated visual recreation; its original size comes from mesh metadata")
+
+local temporary=modules.BaseModelFactory.stage(bases,modules.BaseConfig.Buildings[1],plot.frame)
+task.spawn(modules.ConstructionAnimationController.play,temporary,plot.frame,"Rise")
+advance(.01)
+for _,part in temporary:GetDescendants() do if part:IsA("BasePart") then assert(not part.CanCollide and not part.CanQuery) end end
+advance(2.1)
+assert(temporary:FindFirstChild("FloorCollision").CanCollide and temporary.FloorCollision.CanQuery)
+temporary:Destroy()
+local tweenCount=notices.messages and #notices.messages or 0
+service.remove(a); service.add(a); advance(.01)
+plot=service.plots[a]
+assert(plot.model:GetAttribute("DustCollectorBuilt") and plot.pad==nil)
+assert(#notices.messages==tweenCount,"Restoring must not replay purchase/assembly notifications")
+
+-- Continue on a fresh side/underside patch with the same tool/inventory.
+for _,axis in {Vector3.xAxis,-Vector3.yAxis,Vector3.zAxis} do
+ move(a,rootA,axis)
+ tool.Activated:Fire()
+ local initial=a:GetAttribute("Dust")
+ frames(.6,function(i)
+  local tangent=modules.PlanetSurfaceUtilities.forward(Vector3.zAxis,axis)
+  move(a,rootA,(axis+tangent*i*.001).Unit)
+ end)
+ assert(a:GetAttribute("Dust")>initial)
+ tool.Deactivated:Fire()
+end
+move(a,rootA,-Vector3.zAxis)
+tool.Activated:Fire()
+local starting=a:GetAttribute("Dust")
+before=serverDust.state.version
+frames(5.5,function(i) move(a,rootA,vec(i*.002,0,-1).Unit) end)
+assert(a:GetAttribute("Dust")==30 and serverDust.state.version-before==30-starting)
+before=serverDust.state.version
+frames(.7,function(i) move(a,rootA,vec(.9+i*.002,0,-1).Unit) end)
+assert(serverDust.state.version==before and not tool:GetAttribute("SuctionActive"))
+local hud={gui={Parent=true},sell={Activated=signal()},connections={}}
+function hud:refresh()
+ self.values=modules.HUDModel.values(a:GetAttributes(),tool.Name,nil,1)
+ self.sellEnabled=self.sellConnected and self.values.canSell and not self.sellPending
+end
+function hud:notifySale(text) self.notification=text end
+modules.SellButtonController.start(hud); advance(.01)
+local balance=a:GetAttribute("Coins")
+hud.sell.Activated:Fire(); advance(.01)
+assert(a:GetAttribute("Dust")==0 and a:GetAttribute("Coins")==balance+30 and hud.notification=="+30 Coins")
+assert(hud.values.storage=="0 / 30" and hud.values.coins==tostring(balance+30))
+tool.Deactivated:Fire()
+print("PASS: full 30/30 stops real server collection; actual HUD sell-button controller shares the E backend; completed stages restore without repurchasing")
+tool.Parent=a.Backpack
+frames(.02)
+assert(not tool.Handle.VacuumNozzle:FindFirstChildOfClass("Sound"))
+assert(not tool:FindFirstChild("ActualMK1MeshVisuals"))
+equip(a,tool); frames(.3)
+move(a,rootA,vec(-.8,1,-.2).Unit)
+tool.Activated:Fire(); frames(.25)
+healthA.Health=0; frames(.02)
+assert(not tool.Handle.VacuumNozzle:FindFirstChildOfClass("Sound"))
+assert(not tool:GetAttribute("SuctionActive"))
+print("PASS: resumed cleaning on side/bottom, standard unequip/re-equip, death and sound/effect cleanup in actual client/server scripts")
+local retainedDust,retainedCoins=a:GetAttribute("Dust"),a:GetAttribute("Coins")
+assert(retainedDust>0)
+for cycle=1,2 do
+ local previous=a.Character
+ local character=Instance.new("Model"); character.Name="Character"; character.Parent=workspace
+ local humanoid=Instance.new("Humanoid"); humanoid.Parent=character
+ local root=Instance.new("Part"); root.Name="HumanoidRootPart"; root.Size=vec(2,2,1); root.Parent=character
+ for _,name in {"RightHand","RightUpperArm"} do local arm=Instance.new("Part"); arm.Name=name; arm.Parent=character end
+ a.Character=character; move(a,root,Vector3.yAxis)
+ previous:Destroy(); a.CharacterAdded:Fire(character); advance(.01)
+ local issued=0
+ for _,child in a.Backpack:GetChildren() do if child:GetAttribute("DustfallVacuumMK1") then issued+=1 end end
+ assert(issued==1 and a:GetAttribute("Dust")==retainedDust and a:GetAttribute("Coins")==retainedCoins)
+end
+print("PASS: actual spawn handlers replace old tools on two character resets while preserving the same inventory and Coins")
+local movement=modules.PlanetMovementController
+movement.attach(a,a.Character); movement.attach(a,a.Character)
+local activeRoot=a.Character.HumanoidRootPart
+local forces,sensors,managers=0,0,0
+for _,child in activeRoot:GetChildren() do
+ if child.Name=="RadialGravity" then forces+=1 end
+ if child.Name=="PlanetGroundSensor" then sensors+=1 end
+end
+for _,child in a.Character:GetChildren() do if child:IsA("ControllerManager") then managers+=1 end end
+assert(forces==1 and sensors==1 and managers==1)
+activeRoot.CFrame=modules.PlanetSurfaceUtilities.frame(vec(0,603,0),Vector3.yAxis)
+movement.step(1/60)
+assert(activeRoot:GetAttribute("Grounded") and activeRoot.PlanetGroundSensor.SensedMaterial==Enum.Material.Rock)
+assert(activeRoot.RadialGravity.Force:Dot(Vector3.yAxis)<0)
+movement.remove(a)
+assert(not activeRoot:FindFirstChild("RadialGravity") and not a.Character:FindFirstChild("PlanetLocomotion"))
+print("PASS: actual movement attachment is idempotent, retains one radial force/controller/sensor, supplies ground material and cleans up on removal")
+print("NOT TESTED: native Tool grip/IK/input, mesh rendering, real E interaction, physical gravity or live DataStore persistence")
+''')
+parts.append(r'''
+-- Run the actual startup coordinator with generated-world/lighting boundaries
+-- already ready, and inject one transient LoadCharacterAsync failure.
+local server=Instance.new("Folder")
+server.VacuumRuntime=script.Parent; server.DustRuntime=script.Parent
+services.ServerScriptService=server
+services.StarterPlayer={StarterPlayerScripts=Instance.new("Folder")}
+modules.PlanetGenerator={build=function() return world end}
+modules.PlanetLighting={apply=function() end}
+a.Character:Destroy(); a.Character=nil
+local attempts=0
+function a:LoadCharacterAsync()
+ attempts+=1
+ if attempts==1 then error("Injected transient avatar load failure") end
+ local character=Instance.new("Model"); character.Name="Character"; character.Parent=workspace
+ local humanoid=Instance.new("Humanoid"); humanoid.Parent=character
+ local root=Instance.new("Part"); root.Name="HumanoidRootPart"; root.Size=vec(2,2,1); root.Parent=character
+ for _,name in {"RightHand","RightUpperArm"} do local arm=Instance.new("Part"); arm.Name=name; arm.Parent=character end
+ self.Character=character; move(self,root,Vector3.yAxis); self.CharacterAdded:Fire(character)
+end
+function b:LoadCharacterAsync() end
+''')
+entry('moon/server','Moon.server')
+parts.append(r'''
+advance(2.2)
+assert(attempts==2 and a.Character and a.Character.HumanoidRootPart:GetAttribute("PlanetControllerReady"))
+assert(workspace.Gravity==0)
+local count=0
+for _,part in a.Character.HumanoidRootPart:GetChildren() do if part.Name=="RadialGravity" then count+=1 end end
+assert(count==1)
+Players.PlayerAdded:Fire(a); advance(.01)
+assert(attempts==2,"Duplicate player startup must not load/attach another character")
+print("PASS: actual Moon startup retries a failed initial character load, leaves global gravity zero, and ignores duplicate player initialization")
+''')
+with tempfile.TemporaryDirectory(prefix='dustfall-gameplay-check-') as directory:
+    harness=Path(directory)/'check.luau'
+    harness.write_text('\n'.join(parts))
+    subprocess.run([str(args.luau_dir/'luau'),str(harness)],check=True)

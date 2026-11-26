@@ -35,14 +35,27 @@ if oldSpawn then oldSpawn:Destroy() end
 require(script.Parent.PlanetSpawnService).createReference(world)
 
 local loading = {}
+local initialized={}
 local function load(player)
 	if loading[player] or player.Parent ~= Players then return end
 	loading[player] = true
+	local before=player.Character
 	local ok,message = pcall(function() player:LoadCharacterAsync() end)
 	loading[player] = nil
-	if not ok and player.Parent == Players then warn("Dustfall character load failed: "..tostring(message)) end
+	if not ok and player.Parent == Players then
+		warn("Dustfall character load failed; retrying: "..tostring(message))
+		task.delay(2,function()
+			if player.Parent~=Players then return end
+			local current=player.Character
+			local humanoid=current and current:FindFirstChildOfClass("Humanoid")
+			local root=current and current:FindFirstChild("HumanoidRootPart")
+			if current==before or not humanoid or not root or humanoid.Health<=0 then load(player) end
+		end)
+	end
 end
 local function added(player)
+	if initialized[player] or player.Parent~=Players then return end
+	initialized[player]=true
 	player.CharacterAdded:Connect(function(character)
 		Controller.remove(player)
 		local humanoid = Controller.attach(player,character)
@@ -60,7 +73,7 @@ local function added(player)
 	task.spawn(load,player)
 end
 Players.PlayerAdded:Connect(added)
-Players.PlayerRemoving:Connect(function(player) Controller.remove(player); loading[player]=nil end)
+Players.PlayerRemoving:Connect(function(player) Controller.remove(player); loading[player]=nil; initialized[player]=nil end)
 for _, player in Players:GetPlayers() do added(player) end
 RunService.PreSimulation:Connect(Controller.step)
 

@@ -1,0 +1,76 @@
+"""Fault-inject asynchronous tool visuals while executing the actual input client."""
+import argparse
+import ast
+from pathlib import Path
+import subprocess
+import tempfile
+
+parser=argparse.ArgumentParser()
+parser.add_argument('--luau-dir',type=Path,required=True)
+args=parser.parse_args()
+root=Path(__file__).resolve().parents[1]
+tree=ast.parse((root/'tools/check_moon.py').read_text())
+prefix=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='prefix' for t in n.targets))
+parts=[prefix,(root/'tools/gameplay_runtime.luau').read_text()]
+for directory,name in [('moon/shared','PlanetConfig'),('moon/shared','PlanetSurfaceUtilities'),('vacuum/shared','VacuumConfig')]:
+    source=(root/f'src/{directory}/{name}.luau').read_text()
+    parts.append(f'modules["{name}"]=(function()\n{source}\nend)()')
+parts.append(r'''
+local owner,root,humanoid=newPlayer(1,0)
+Players.LocalPlayer=owner
+move(owner,root,Vector3.yAxis)
+local intent=Instance.new("RemoteEvent"); intent.Name="VacuumIntent"; intent.Parent=Replicated.DustfallVacuum
+local activations=0
+intent.OnServerEvent:Connect(function(_,active) if active then activations+=1 end end)
+modules.VacuumConfig.SuctionSoundId="test-fixture://suction"
+local tool=Instance.new("Tool"); tool:SetAttribute("DustfallVacuumMK1",true)
+local handle=Instance.new("Part"); handle.Name="Handle"; handle.Parent=tool
+local nozzle=Instance.new("Attachment"); nozzle.Name="VacuumNozzle"; nozzle.Parent=handle
+local created,destroyed=0,0
+local function model()
+ local folder=Instance.new("Folder"); folder.Name="TestVisual"; folder.Parent=tool
+ return {folder=folder,tool=tool,spin=0}
+end
+modules.VacuumVisuals={loading=function() return model() end,
+ create=function()
+  created+=1
+  if created==1 then task.wait(.5); error("Old generation failed after a new equip") end
+  task.wait(.4)
+  return model()
+ end,
+ destroy=function(value) value.folder:Destroy(); destroyed+=1 end,
+ update=function(value,_,_,active) value.active=active end,
+}
+''')
+source=(root/'src/vacuum/client/Vacuum.client.luau').read_text()
+parts.append(f'do local function entry()\n{source}\nend\nentry() end')
+parts.append(r'''
+equip(owner,tool); frames(.25)
+tool.Parent=owner.Backpack; frames(.2)
+equip(owner,tool); frames(.7)
+assert(created==2,"An old failed build must not clobber the replacement token")
+local sound=nozzle:FindFirstChildOfClass("Sound")
+assert(sound and not sound.IsPlaying)
+tool:SetAttribute("SuctionActive",true)
+tool.Activated:Fire(); frames(.02)
+assert(sound.IsPlaying and activations>0)
+tool.Deactivated:Fire()
+assert(not sound.IsPlaying,"Release must stop audio before waiting for a server echo")
+frames(.02); assert(not sound.IsPlaying)
+tool.Activated:Fire(); frames(.02); assert(sound.IsPlaying)
+services.UserInputService.WindowFocusReleased:Fire()
+assert(not sound.IsPlaying)
+tool.Parent=owner.Backpack; frames(.02)
+assert(not nozzle:FindFirstChildOfClass("Sound") and not tool:FindFirstChild("TestVisual"))
+equip(owner,tool); frames(.7)
+tool:SetAttribute("SuctionActive",true); tool.Activated:Fire(); frames(.02)
+sound=nozzle:FindFirstChildOfClass("Sound"); assert(sound and sound.IsPlaying)
+humanoid.Health=0; frames(.02)
+assert(not nozzle:FindFirstChildOfClass("Sound") and not tool:FindFirstChild("TestVisual"))
+assert(destroyed>=4)
+print("PASS: actual client recovers from a stale async build failure after re-equip; release/focus loss stop effects immediately; unequip/death destroy visuals and sound")
+print("NOT TESTED: real audio playback, native input routing or latency")
+''')
+with tempfile.TemporaryDirectory(prefix='dustfall-lifecycle-check-') as directory:
+    harness=Path(directory)/'check.luau'; harness.write_text('\n'.join(parts))
+    subprocess.run([str(args.luau_dir/'luau'),str(harness)],check=True)

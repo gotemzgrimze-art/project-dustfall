@@ -15,6 +15,7 @@ local Dust=require(game:GetService("ServerScriptService").DustRuntime.DustServic
 local intent=Instance.new("RemoteEvent")
 intent.Name,intent.Parent="VacuumIntent",Shared
 local states={}
+local initialized={}
 Sell.start()
 
 local function stop(state)
@@ -31,8 +32,8 @@ local function valid(player,state)
 end
 
 local function spawn(player,character)
-	local backpack=player:WaitForChild("Backpack")
-	if player.Character~=character then return end
+	local backpack=player:WaitForChild("Backpack",10)
+	if not backpack or player.Parent~=Players or player.Character~=character then return end
 	local old=states[player]
 	if old then stop(old); Model.releasePose(old); if old.tool then old.tool:Destroy() end end
 	local tool,nozzle=Model.create()
@@ -43,6 +44,8 @@ local function spawn(player,character)
 end
 
 local function added(player)
+	if initialized[player] or player.Parent~=Players then return end
+	initialized[player]=true
 	Inventory.add(player)
 	task.spawn(Economy.open,player)
 	player.CharacterAdded:Connect(function(character) task.spawn(spawn,player,character) end)
@@ -53,6 +56,7 @@ Players.PlayerRemoving:Connect(function(player)
 	local state=states[player]
 	if state then Model.releasePose(state) end
 	states[player]=nil
+	initialized[player]=nil
 	Sell.remove(player)
 	Inventory.remove(player)
 end)
@@ -92,10 +96,13 @@ RunService.PreSimulation:Connect(function(dt)
 		local ray=RaycastParams.new()
 		ray.FilterType=Enum.RaycastFilterType.Include
 		ray.FilterDescendantsInstances={workspace.Terrain}
+		local bases=workspace:FindFirstChild("DustfallBases")
+		if bases then ray.FilterDescendantsInstances={workspace.Terrain,bases} end
+		ray.RespectCanCollide=true
 		-- A short nozzle-forward probe angled down in the local planetary frame.
 		local direction=state.nozzle.WorldCFrame.LookVector*1.1-up*2
 		local hit=workspace:Raycast(origin,direction.Unit*Config.Radius,ray)
-		if not hit or (hit.Position-origin).Magnitude>Config.Radius then continue end
+		if not hit or hit.Instance~=workspace.Terrain or (hit.Position-origin).Magnitude>Config.Radius then continue end
 		local removed=Dust.cleanAt(hit.Position,Config.Radius,math.min(1,Inventory.room(player)),function(point)
 			local delta=point-origin
 			if delta.Magnitude>Config.Radius or delta:Dot(state.nozzle.WorldCFrame.LookVector)<-0.25 then return false end

@@ -139,6 +139,13 @@ for face=1,6 do
  assert(area==512^2-1)
 end
 print("PASS: all six actual cratered height-field faces retain complete logical coverage within mesh budgets")
+local fragmented=State.new()
+for i=1,500 do fragmented:remove(3,(i*71)%512,math.floor(i*199/512)%512) end
+local exact=Planner.face(3,fragmented,nil,sample,{near=0,farLevel=4,budget=64})
+local area=0
+for _,q in exact do assert(fragmented:count(3,q.x,q.y,q.size)==0); area+=q.size*q.size end
+assert(#exact>64 and area==512^2-fragmented.version)
+print("PASS: heavily fragmented state exceeding a detail target still produces complete exact holes instead of retaining stale dust")
 
 local service=modules.DustService
 local target=Surface.analytic(Grid.direction(3,256.5,256.5))

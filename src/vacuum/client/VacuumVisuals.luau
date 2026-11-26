@@ -6,6 +6,13 @@ local Visuals={}
 local sources={}
 local unavailable=false
 
+local function discardUnused()
+	if not unavailable then return end
+	for name,entry in sources do
+		if entry.refs==0 then entry.mesh:Destroy(); sources[name]=nil end
+	end
+end
+
 local function vector(value) return Vector3.new(value[1],value[2],value[3]) end
 local function configure(part)
 	part.Anchored=true
@@ -48,8 +55,9 @@ local function source(record)
 		end
 	end)
 	if not ok then editable:Destroy(); error(message) end
-	sources[record.name]=editable
-	return editable
+	local entry={mesh=editable,refs=0}
+	sources[record.name]=entry
+	return entry
 end
 
 local function runtimeModel(tool)
@@ -57,9 +65,13 @@ local function runtimeModel(tool)
 	local folder=Instance.new("Folder")
 	folder.Name="ActualMK1MeshVisuals"
 	local records={}
+	local acquired={}
 	local ok,message=pcall(function()
 		for _,record in Geometry.parts do
-			local editable=source(record)
+			local entry=source(record)
+			entry.refs+=1
+			table.insert(acquired,entry)
+			local editable=entry.mesh
 			local part=AssetService:CreateMeshPartAsync(Content.fromObject(editable))
 			configure(part)
 			part.Name=record.name
@@ -74,12 +86,13 @@ local function runtimeModel(tool)
 	end)
 	if not ok then
 		folder:Destroy()
-		-- Successful shared sources may already be referenced by another
-		-- player's visible Tool. Keep them alive; never invalidate those meshes.
 		unavailable=true
+		for _,entry in acquired do entry.refs-=1 end
+		-- Retain sources used by other Tools, release orphaned partial builds.
+		discardUnused()
 		error(message)
 	end
-	return {folder=folder,records=records,tool=tool,angle=0}
+	return {folder=folder,records=records,tool=tool,angle=0,leases=acquired}
 end
 
 local function fallback(tool)
@@ -122,8 +135,13 @@ function Visuals.create(tool)
 	if tool:GetAttribute("ImportedVacuumVisual") then
 		local records={}
 		for _,record in Geometry.parts do
-			local part=tool:FindFirstChild(record.name)
-			if part then table.insert(records,{part=part,data=record,size=part.Size,joint=tool.Handle:FindFirstChild("VacuumJoint_"..record.name)}) end
+			local part=tool:WaitForChild(record.name,5)
+			assert(part,"Imported MK1 component has not replicated: "..record.name)
+			-- DustFill.Size is already animated locally. Capturing that shrunk
+			-- size on re-equip compounds the scale and eventually empties the model.
+			local original=vector(record.size)
+			local size=Vector3.new(math.max(.05,original.X),math.max(.05,original.Y),math.max(.05,original.Z))
+			table.insert(records,{part=part,data=record,size=size,joint=tool.Handle:FindFirstChild("VacuumJoint_"..record.name)})
 		end
 		return {records=records,tool=tool,angle=0,imported=true}
 	end
@@ -137,11 +155,11 @@ end
 
 function Visuals.loading(tool) return fallback(tool) end
 
-function Visuals.update(model,dt,ratio)
+function Visuals.update(model,dt,ratio,suction)
 	local tool=model.tool
 	local handle=tool:FindFirstChild("Handle")
 	if not handle then return end
-	local active=tool:GetAttribute("SuctionActive")==true
+	local active=if suction~=nil then suction else tool:GetAttribute("SuctionActive")==true
 	local smoothing=1-math.exp(-dt*12)
 	model.spin=(model.spin or 0)+((if active then Config.TurbineSpeed else 0)-(model.spin or 0))*smoothing
 	model.fill=(model.fill or ratio)+(ratio-(model.fill or ratio))*smoothing
@@ -174,7 +192,11 @@ function Visuals.update(model,dt,ratio)
 end
 
 function Visuals.destroy(model)
+	if model.released then return end
+	model.released=true
 	if model.folder then model.folder:Destroy() end
+	for _,entry in model.leases or {} do entry.refs-=1 end
+	discardUnused()
 end
 
 return Visuals
