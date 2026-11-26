@@ -5,6 +5,7 @@ local Layout=require(script.Parent.HUDLayout)
 local Model=require(script.Parent.HUDModel)
 local EconomyConfig=require(game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum").EconomyConfig)
 local SellButton=require(script.Parent.SellButtonController)
+local StorageFeedback=require(script.Parent.StorageFeedback)
 local Input=game:GetService("UserInputService")
 local HUD={}
 HUD.__index=HUD
@@ -35,6 +36,7 @@ function HUD:refresh()
 	self.sell.Selectable=self.sellEnabled==true
 	self.sellSelect(values.full or self.sellEnabled==true)
 	self.storageBar(values.storageRatio,values.full)
+	self.storageFeedback:update(player:GetAttribute("Dust"),values.full,pending)
 	self.progressTitle.Text=if self.loading~=nil then "PREPARING MOON" else values.progressTitle
 	self.progressValue.Text=if self.loading~=nil then string.format("%d%%",self.loading) else values.progressText
 	self.zoneBar(if self.loading~=nil then self.loading/100 else values.progress,false)
@@ -258,6 +260,7 @@ function HUD.get()
 	self.body.CanvasSize=UDim2.new()
 	self.body.AutomaticCanvasSize=Enum.AutomaticSize.Y
 	self.body.Parent=self.menu
+	self.storageFeedback=StorageFeedback.new(self)
 	for _,name in {"Coins","CoinsReady","SellingDust","Dust","DustCapacity","ZoneCleaningPercent"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end

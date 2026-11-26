@@ -18,7 +18,9 @@ function Controller.start(hud)
 		end))
 		table.insert(hud.connections,result.OnClientEvent:Connect(function(status,amount)
 			hud.sellPending=status=="Pending" or status=="SessionLost"
-			if status=="Sold" then hud:notifySale(string.format("+%d Coins",amount),true)
+			if status=="Sold" then
+				if hud.storageFeedback then hud.storageFeedback:sold() end
+				hud:notifySale(string.format("+%d COINS",amount),true)
 			elseif status=="Pending" then hud:notifySale("Saving sale…",false)
 			elseif status=="SessionLost" then hud:notifySale("Please rejoin",false)
 			elseif status=="Unavailable" then hud:notifySale("Coins reconnecting",false)

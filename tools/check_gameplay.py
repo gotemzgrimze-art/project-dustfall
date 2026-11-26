@@ -279,7 +279,7 @@ function hud:notifySale(text) self.notification=text end
 modules.SellButtonController.start(hud); advance(.01)
 local balance=a:GetAttribute("Coins")
 hud.sell.Activated:Fire(); advance(.01)
-assert(a:GetAttribute("Dust")==0 and a:GetAttribute("Coins")==balance+30 and hud.notification=="+30 Coins")
+assert(a:GetAttribute("Dust")==0 and a:GetAttribute("Coins")==balance+30 and hud.notification=="+30 COINS")
 assert(hud.values.storage=="0 / 30" and hud.values.coins==tostring(balance+30))
 tool.Deactivated:Fire()
 print("PASS: full 30/30 stops real server collection; actual HUD sell-button controller shares the E backend; completed stages restore without repurchasing")
