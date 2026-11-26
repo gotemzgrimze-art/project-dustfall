@@ -1,3 +1,7 @@
+-- Remove the template floor before any dependency loading can yield or fail.
+local baseplate = workspace:FindFirstChild("Baseplate")
+if baseplate then baseplate:Destroy() end
+
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("DustfallMoon")
@@ -19,7 +23,7 @@ end
 Players.CharacterAutoLoads = false
 workspace.Gravity = 0
 workspace.FallenPartsDestroyHeight = math.min(-10000,Config.Center.Y-Config.Radius*3)
-for _, name in {"Baseplate","SpawnLocation","DustfallPrototype"} do
+for _, name in {"SpawnLocation","DustfallPrototype"} do
 	local old = workspace:FindFirstChild(name)
 	if old then old:Destroy() end
 end

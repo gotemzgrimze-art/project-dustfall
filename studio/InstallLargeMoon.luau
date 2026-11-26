@@ -1,5 +1,7 @@
 -- Generated from src/moon. Run in Studio Command Bar in EDIT mode.
 assert(not game:GetService("RunService"):IsRunning(), "Stop Play first")
+local baseplate=workspace:FindFirstChild("Baseplate")
+if baseplate then baseplate:Destroy() end
 local function folder(parent,name)
  local object=parent:FindFirstChild(name)
  if not object then object=Instance.new("Folder"); object.Name=name; object.Parent=parent end
@@ -266,7 +268,11 @@ end
 
 return Surface
 ]=])
-install(server,"Script","Moon",[=[local Players = game:GetService("Players")
+install(server,"Script","Moon",[=[-- Remove the template floor before any dependency loading can yield or fail.
+local baseplate = workspace:FindFirstChild("Baseplate")
+if baseplate then baseplate:Destroy() end
+
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("DustfallMoon")
 local Config = require(Shared.PlanetConfig)
@@ -287,7 +293,7 @@ end
 Players.CharacterAutoLoads = false
 workspace.Gravity = 0
 workspace.FallenPartsDestroyHeight = math.min(-10000,Config.Center.Y-Config.Radius*3)
-for _, name in {"Baseplate","SpawnLocation","DustfallPrototype"} do
+for _, name in {"SpawnLocation","DustfallPrototype"} do
 	local old = workspace:FindFirstChild(name)
 	if old then old:Destroy() end
 end

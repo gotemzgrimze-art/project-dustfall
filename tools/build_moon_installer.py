@@ -14,6 +14,8 @@ def quote(text):
 lines = [
     '-- Generated from src/moon. Run in Studio Command Bar in EDIT mode.',
     'assert(not game:GetService("RunService"):IsRunning(), "Stop Play first")',
+    'local baseplate=workspace:FindFirstChild("Baseplate")',
+    'if baseplate then baseplate:Destroy() end',
     'local function folder(parent,name)',
     ' local object=parent:FindFirstChild(name)',
     ' if not object then object=Instance.new("Folder"); object.Name=name; object.Parent=parent end',
