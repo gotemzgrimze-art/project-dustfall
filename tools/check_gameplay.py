@@ -27,7 +27,7 @@ for name in ('BaseConfig','BaseRules','BaseRecipes'):
     module('base/shared',name)
 for name in ('DustConfig','DustGrid','DustState','DustPlanner','DustSurface'):
     module('dust/shared',name)
-for name in ('EquipmentDefinitions','EquipmentShopModel','VacuumShopRecipe','VacuumConfig','CollectionBudget','EconomyConfig'):
+for name in ('EquipmentDefinitions','MonetizationConfig','EquipmentShopModel','VacuumShopRecipe','VacuumConfig','CollectionBudget','EconomyConfig'):
     module('vacuum/shared',name)
 for path in sorted((root/'src/vacuum/shared').glob('MK*Geometry_*.luau')):
     module('vacuum/shared',path.stem)
@@ -37,7 +37,7 @@ module('dust/server','DustService')
 module('dust/client','DustVisualIndex')
 module('dust/client','DustBackend')
 module('dust/client','DustRenderer')
-for name in ('VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','EquipmentService'):
+for name in ('VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService'):
     module('vacuum/server',name)
 module('vacuum/client','VacuumVisuals')
 module('moon/client','HUDModel')

@@ -9,6 +9,7 @@ local Economy=require(script.Parent.EconomyService)
 local Sell=require(script.Parent.SellService)
 local Model=require(script.Parent.VacuumModel)
 local Equipment=require(script.Parent.EquipmentService)
+local Entitlements=require(script.Parent.PassEntitlementService)
 local Planet=require(Replicated.DustfallMoon.PlanetConfig)
 -- The existing dust service remains the single authoritative resource ledger.
 Replicated:WaitForChild("DustfallDust"):WaitForChild("DustChanges")
@@ -22,6 +23,7 @@ Sell.start()
 
 local function stop(state)
 	state.active,state.tokens=false,0
+	state.rateSince=os.clock()
 	if state.tool then state.tool:SetAttribute("SuctionActive",false) end
 end
 
@@ -63,7 +65,11 @@ local function added(player)
 	Inventory.add(player)
 	player:SetAttribute("EquippedVacuumId","MK1")
 	player:SetAttribute("VacuumOwned_MK1",true)
-	task.spawn(function() Economy.open(player); Equipment.restore(player) end)
+	task.spawn(function()
+		Economy.open(player)
+		while player.Parent==Players and not Economy.ready(player) do task.wait(.25) end
+		if player.Parent==Players then Equipment.restore(player) end
+	end)
 	player.CharacterAdded:Connect(function(character) task.spawn(spawn,player,character) end)
 	if player.Character then task.spawn(spawn,player,player.Character) end
 end
@@ -89,6 +95,8 @@ intent.OnServerEvent:Connect(function(player,action)
 	if action==true then
 		if now-state.lastPacket<0.08 then return end
 		state.lastPacket=now
+		if not state.active or now-state.lastIntent>Config.HoldTimeout then state.rateSince=now end
+		if not state.active and state.definition.Premium then Entitlements.refreshIfDue(player) end
 		state.active,state.lastIntent=true,now
 	end
 end)
@@ -106,9 +114,16 @@ RunService.PreSimulation:Connect(function(dt)
 		if not valid(player,state) then stop(state); Model.releasePose(state); continue end
 		Model.pose(character,state.tool,root,state)
 		local active=state.active and os.clock()-state.lastIntent<=Config.HoldTimeout and Inventory.room(player)>0
+		if definition.Premium then
+			Entitlements.refreshIfDue(player)
+			active=active and Entitlements.allowed(player)
+		end
 		state.tool:SetAttribute("SuctionActive",active)
 		if not collect then continue end
-		state.tokens=Budget.advance(state.tokens,elapsed,definition.Rate,active,.15)
+		local now=os.clock()
+		local activeElapsed=math.min(elapsed,math.max(0,now-(state.rateSince or now)))
+		state.rateSince=now
+		state.tokens=Budget.advance(state.tokens,activeElapsed,definition.Rate,active,.15)
 		if state.tokens<1 then continue end
 		local up=(root.Position-Planet.Center).Unit
 		local origin=state.nozzle.WorldPosition

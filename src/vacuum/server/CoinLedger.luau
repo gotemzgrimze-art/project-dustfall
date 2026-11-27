@@ -2,6 +2,7 @@
 -- assigns defaults to failed reads, or overwrites unknown future player fields.
 local Config=require(game:GetService("ReplicatedStorage").DustfallVacuum.EconomyConfig)
 local Equipment=require(game:GetService("ReplicatedStorage").DustfallVacuum.EquipmentDefinitions)
+local Monetization=require(game:GetService("ReplicatedStorage").DustfallVacuum.MonetizationConfig)
 local Ledger={}
 assert(Config.DUST_TO_COIN_RATE==1,"This economy requires exactly 1 Dust = 1 Coin")
 
@@ -40,7 +41,7 @@ function Ledger.equipment(value)
 	local source=value.equipment
 	if source~=nil then assert(type(source)=="table" and source.version==1 and type(source.owned)=="table","Invalid saved equipment") end
 	local owned={[Equipment.Starter]=true}
-	for id in Equipment.ById do if source and source.owned[id]==true then owned[id]=true end end
+	for id,definition in Equipment.ById do if not definition.Premium and source and source.owned[id]==true then owned[id]=true end end
 	local equipped=if source and owned[source.equipped] then source.equipped else Equipment.Starter
 	return {version=1,owned=owned,equipped=equipped}
 end
@@ -50,6 +51,7 @@ function Ledger.equip(value,session,id,buy,now)
 	if record.sessionId~=session then return nil,"SessionLost" end
 	local definition=Equipment.ById[id]
 	if not definition then return nil,"UnknownEquipment" end
+	if definition.Premium then return nil,"PassRequired" end -- Never persist pass/trial ownership.
 	local equipment=Ledger.equipment(record)
 	if buy then
 		if not equipment.owned[id] then
@@ -124,6 +126,30 @@ function Ledger.release(value,session)
 	local record=read(value)
 	if record.sessionId~=session then return nil,"SessionLost" end
 	record.sessionId,record.leaseUntil=nil,nil
+	return record
+end
+
+function Ledger.receipt(value,session,purchaseId,productId,now)
+	local record=read(value)
+	if record.sessionId~=session then return nil,"SessionLost" end
+	local product=Monetization.product(productId)
+	if not product then return nil,"UnknownProduct" end
+	assert(type(purchaseId)=="string" and #purchaseId>0 and #purchaseId<=256,"Invalid receipt identifier")
+	assert(integer(product.Coins) and product.Coins>0,"Invalid configured Coin grant")
+	assert(record.receipts==nil or type(record.receipts)=="table","Invalid receipt history")
+	local receipts=table.clone(record.receipts or {})
+	local previous=receipts[purchaseId]
+	if previous then
+		assert(type(previous)=="table" and previous.productId==productId and integer(previous.coins),"Receipt history mismatch")
+	else
+		assert(record.Coins<=Config.MaxCoins-product.Coins,"Coins overflow")
+		record.Coins+=product.Coins
+		receipts[purchaseId]={productId=productId,coins=product.Coins}
+	end
+	-- Currency and its idempotency key commit in ONE UpdateAsync record.
+	-- Do not prune acknowledged IDs: Roblox can redeliver old receipts.
+	record.receipts=receipts
+	record.leaseUntil=now+Config.LeaseSeconds
 	return record
 end
 

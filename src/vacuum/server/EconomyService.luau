@@ -18,7 +18,7 @@ local function publish(player,account)
 	player:SetAttribute("EconomyStatus",account.status)
 	if account.coins~=nil then player:SetAttribute("Coins",account.coins) end
 	if account.equipment then
-		for id in Equipment.ById do player:SetAttribute("VacuumOwned_"..id,account.equipment.owned[id]==true) end
+		for id,item in Equipment.ById do if not item.Premium then player:SetAttribute("VacuumOwned_"..id,account.equipment.owned[id]==true) end end
 	end
 end
 
@@ -118,6 +118,22 @@ function Economy.build(player,id)
 	account.ready,account.status=true,"Ready"
 	publish(player,account)
 	return Ledger.base(result,player.UserId)
+end
+
+function Economy.receipt(player,purchaseId,productId)
+	if not Economy.ready(player) then return nil,"Unavailable" end
+	local account=accounts[player]
+	local result,reason=update(player,account,function(old)
+		return Ledger.receipt(old,account.session,purchaseId,productId,os.time())
+	end)
+	if not result then
+		if reason=="SessionLost" then account.ready=false; publish(player,account) end
+		return nil,reason
+	end
+	local grant=result.receipts[purchaseId]
+	account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+	publish(player,account)
+	return grant.coins
 end
 
 function Economy.transaction(player,dust)

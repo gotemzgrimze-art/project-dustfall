@@ -34,7 +34,7 @@ function Shop.new(hud)
 				InsufficientCoins="NOT ENOUGH COINS",NotOwned="PURCHASE THIS VACUUM FIRST",Busy="FINISH SELLING BEFORE SWITCHING",
 				Pending="SAVING EQUIPMENT…",Unavailable="COINS UNAVAILABLE · TRY AGAIN",SessionLost="SESSION UNAVAILABLE · PLEASE REJOIN"}
 			self.message=messages[status] or status
-			if (status=="Purchased" or status=="Equipped") and self.large then self:select(id) end
+			if (status=="Purchased" or status=="Equipped") and self.large and not Definitions.ById[id].Premium then self:select(id) end
 			self:refresh()
 		end))
 		self:refresh()
@@ -128,7 +128,8 @@ function Shop:render(parent)
 		end)
 		table.insert(small,{id=item.Id,world=world})
 	end
-	self:select(Players.LocalPlayer:GetAttribute("EquippedVacuumId") or "MK1")
+	local current=Players.LocalPlayer:GetAttribute("EquippedVacuumId")
+	self:select(if Definitions.ById[current] and not Definitions.ById[current].Premium then current else "MK1")
 	-- Allocate sequentially, release on close, and reuse the same sources as held tools.
 	task.spawn(function()
 		for _,entry in small do

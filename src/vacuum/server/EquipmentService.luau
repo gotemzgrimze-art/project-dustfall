@@ -3,6 +3,7 @@ local Shared=game:GetService("ReplicatedStorage").DustfallVacuum
 local Definitions=require(Shared.EquipmentDefinitions)
 local Economy=require(script.Parent.EconomyService)
 local Inventory=require(script.Parent.VacuumInventory)
+local Entitlements=require(script.Parent.PassEntitlementService)
 local Service={}
 local selected,jobs,lastRequest,shops={},{},{},{}
 local result,apply
@@ -41,6 +42,29 @@ function Service.request(player,action,id)
 	local humanoid=character and character:FindFirstChildOfClass("Humanoid")
 	if not root or not humanoid or humanoid.Health<=0 then reject("Unavailable"); return end
 	local buying=action=="Buy"
+	local definition=Definitions.ById[id]
+	if definition.Premium then
+		if buying then reject("PassRequired");return end
+		if selected[player]==id and Entitlements.allowed(player) then reject("Equipped");return end
+		local ok,reason=Inventory.beginEquipment(player,definition.Capacity)
+		if not ok then reject(reason);return end
+		local job={}
+		jobs[player]=job
+		player:SetAttribute("EquipmentBusy",true)
+		task.spawn(function()
+			local active=Entitlements.check(player) -- Fresh check; no client or saved unlock.
+			if jobs[player]~=job or player.Parent~=Players then return end
+			jobs[player]=nil
+			player:SetAttribute("EquipmentBusy",false)
+			if not active then Inventory.cancelEquipment(player);reject("PassRequired");return end
+			selected[player]=id
+			Inventory.finishEquipment(player,definition.Capacity)
+			player:SetAttribute("EquippedVacuumId",id)
+			apply(player,definition,true)
+			result:FireClient(player,"Equipped",id)
+		end)
+		return -- Pass/trial benefits never become saved equipment ownership.
+	end
 	if buying then
 		local anchor=shops[player]
 		if not anchor or not anchor.Parent or (root.Position-anchor.Position).Magnitude>Definitions.InteractionRange then reject("VisitShop"); return end
@@ -48,7 +72,6 @@ function Service.request(player,action,id)
 	local saved=Economy.equipment(player)
 	if buying and saved.owned[id] then reject("Owned"); return end
 	if not buying and not saved.owned[id] then reject("NotOwned"); return end
-	local definition=Definitions.ById[id]
 	if not buying then
 		local ok,reason=Inventory.beginEquipment(player,definition.Capacity)
 		if not ok then reject(reason); return end
@@ -101,6 +124,24 @@ function Service.start(callback)
 	request.OnServerEvent:Connect(function(player,...)
 		if select("#",...)~=2 then return end
 		Service.request(player,...)
+	end)
+	local elapsed=0
+	game:GetService("RunService").Heartbeat:Connect(function(dt)
+		elapsed+=dt
+		if elapsed<.25 then return end
+		elapsed=0
+		for player,id in selected do
+			if not Definitions.ById[id].Premium then continue end
+			Entitlements.refreshIfDue(player)
+			if not Entitlements.revoked(player) or jobs[player] or not Economy.ready(player) then continue end
+			local saved=Economy.equipment(player)
+			local fallback=Definitions.ById[saved.equipped] or Definitions.ById.MK1
+			if not Inventory.revokeCapacity(player,fallback.Capacity) then continue end
+			selected[player]=fallback.Id
+			player:SetAttribute("EquippedVacuumId",fallback.Id)
+			apply(player,fallback,true)
+			result:FireClient(player,"AccessEnded",fallback.Id)
+		end
 	end)
 end
 return Service

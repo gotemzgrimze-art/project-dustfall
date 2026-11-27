@@ -1,7 +1,7 @@
 -- Command Bar, EDIT mode: select the imported GameReady GLB Model, then run.
 -- This uses only real MeshParts imported by Roblox, never invented asset IDs.
 assert(not game:GetService("RunService"):IsRunning(),"Stop Play first")
-local EQUIPMENT_ID="MK1" -- Change to MK2, MK3, MK4 or MK5 for that model.
+local EQUIPMENT_ID="MK1" -- MK2, MK3, MK4, MK5, or PRISMATIC for the premium asset.
 local shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum")
 local definition=require(shared.EquipmentDefinitions).ById[EQUIPMENT_ID]
 assert(definition,"Unknown equipment ID")

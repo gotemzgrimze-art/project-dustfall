@@ -2,6 +2,13 @@
 
 A Roblox Luau game.
 
+The [Robux storefront and Prismatic vacuum](docs/MONETIZATION.md) add one compact
+bag icon, Coins/Premium/Codes/More tabs, durable Developer Product receipt grants
+inside the existing Coins profile, and live pass/trial checks for a new RGB
+vacuum. **Marketplace IDs are unconfigured**; buttons remain disabled until the
+three Developer Products and one pass are created in Creator Hub. Actual Robux
+purchases and native Studio gameplay have not been tested.
+
 The [five-tier vacuum shop](docs/VACUUM_SHOP.md) adds an owner-specific outdoor
 workstation (E), Liquid Glass equipment cards/3D previews, fixed-price purchases,
 saved ownership/selection, and shared cleaning at 5–35 dust/s with 30–650 storage.

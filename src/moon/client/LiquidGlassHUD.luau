@@ -7,6 +7,7 @@ local EconomyConfig=require(game:GetService("ReplicatedStorage"):WaitForChild("D
 local SellButton=require(script.Parent.SellButtonController)
 local StorageFeedback=require(script.Parent.StorageFeedback)
 local EquipmentShop=require(script.Parent.EquipmentShop)
+local MonetizationShop=require(script.Parent.MonetizationShop)
 local Input=game:GetService("UserInputService")
 local HUD={}
 HUD.__index=HUD
@@ -89,10 +90,12 @@ end
 
 function HUD:close()
 	self.shop:clear()
+	self.monetization:clear()
 	self.transition+=1
 	local token=self.transition
 	self.selected=nil
 	for _,select in self.selectors do select(false) end
+	self.shopSelect(false)
 	Glass.animate(self.menuScale,{Scale=0.985},Theme.Animation.Menu)
 	task.delay(Theme.duration(Theme.Animation.Menu),function() if self.transition==token then self.menu.Visible=false end end)
 end
@@ -101,13 +104,16 @@ function HUD:open(name)
 	if self.selected==name and self.menu.Visible then self:close(); return end
 	self.transition+=1
 	self.shop:clear()
+	self.monetization:clear()
 	self.selected=name
 	for key,select in self.selectors do select(key==name) end
+	self.shopSelect(name=="Shop")
 	self.menu.Visible=true
 	self.menuScale.Scale=if Theme.preferences().reducedMotion then 1 else 0.985
 	Glass.animate(self.menuScale,{Scale=1},Theme.Animation.Menu)
-	self.menuTitle.Text=({Tools="Equipment",Base="Base construction",Robots="Robot management",Planets="Planets",Settings="Settings"})[name]
+	self.menuTitle.Text=({Shop="Shop",Tools="Equipment",Base="Base construction",Robots="Robot management",Planets="Planets",Settings="Settings"})[name]
 	for _,child in self.body:GetChildren() do child:Destroy() end
+	self.body.AutomaticCanvasSize=Enum.AutomaticSize.Y
 	local list=Instance.new("UIListLayout")
 	list.Padding=UDim.new(0,10)
 	list.SortOrder=Enum.SortOrder.LayoutOrder
@@ -120,7 +126,9 @@ function HUD:open(name)
 		label.LayoutOrder=#self.body:GetChildren()
 		return label
 	end
-	if name=="Tools" then
+	if name=="Shop" then
+		self.monetization:render(self.body)
+	elseif name=="Tools" then
 		self.shop:render(self.body)
 	elseif name=="Base" then
 		local config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
@@ -174,6 +182,7 @@ function HUD:resize()
 	rectangle(self.storage,layout.storage)
 	rectangle(self.sell,layout.sell)
 	rectangle(self.navToggle,layout.nav)
+	rectangle(self.shopIcon,layout.shop)
 	self.navToggle.Visible=layout.collapsed
 	rectangle(self.nav,if layout.collapsed then layout.navPopup else layout.nav)
 	self.nav.Visible=not layout.collapsed or self.navExpanded
@@ -245,6 +254,17 @@ function HUD.get()
 	end
 	self.navToggle=Glass.button(root,"OpenNavigation","Menu",UDim2.fromOffset(124,46),position)
 	self.navToggle.Activated:Connect(function() self.navExpanded=not self.navExpanded; self:resize() end)
+	self.shopIcon,self.shopSelect=Glass.button(root,"Shop","",UDim2.fromOffset(48,48),position)
+	self.shopIcon.Activated:Connect(function() self:open("Shop");self.navExpanded=false;self:resize() end)
+	-- Native vector-like bag silhouette, no external icon asset or extra HUD entry.
+	for _,shape in {{"Bag",16,19,16,18,4},{"Handle",20,12,8,10,4}} do
+		local outline=Instance.new("Frame")
+		outline.Name,outline.Position,outline.Size=shape[1],UDim2.fromOffset(shape[2],shape[3]),UDim2.fromOffset(shape[4],shape[5])
+		outline.BackgroundTransparency,outline.ZIndex=1,3
+		outline.Parent=self.shopIcon
+		local rounded=Instance.new("UICorner");rounded.CornerRadius=UDim.new(0,shape[6]);rounded.Parent=outline
+		local stroke=Instance.new("UIStroke");stroke.Color,stroke.Thickness,stroke.Parent=Theme.Colors.White,1.5,outline
+	end
 	self.menu=Glass.panel(root,"Menu",UDim2.fromOffset(540,430),position)
 	self.menu.ZIndex=20
 	self.menu.Visible=false
@@ -264,6 +284,7 @@ function HUD.get()
 	self.body.Parent=self.menu
 	self.storageFeedback=StorageFeedback.new(self)
 	self.shop=EquipmentShop.new(self)
+	self.monetization=MonetizationShop.new(self)
 	for _,name in {"Coins","CoinsReady","SellingDust","EquipmentChanging","Dust","DustCapacity","ZoneCleaningPercent"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end

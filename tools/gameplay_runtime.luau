@@ -52,10 +52,16 @@ cf.__add=function(self,offset) return frame(self.p+offset,self.r,self.u,self.b) 
 local frameIndex=cf.__index
 cf.__index=function(self,key) return if key=="RightVector" then self.r else frameIndex(self,key) end
 Color3.new=function(r,g,b) return color(r or 0,g or 0,b or 0) end
+Color3.fromHSV=function(h,s,v)
+	local k=h%1*6;local i=math.floor(k);local f=k-i
+	local p,q,t=v*(1-s),v*(1-f*s),v*(1-(1-f)*s)
+	local rgb=({{v,t,p},{q,v,p},{p,v,t},{p,q,v},{t,p,v},{v,p,q}})[i+1]
+	return color(rgb[1]*255,rgb[2]*255,rgb[3]*255)
+end
 local Vector2={new=function(x,y) return vec(x,y,0) end,zero=vec(0,0,0)}
 local UDim2={new=function(...) return {...} end,fromOffset=function(...) return {...} end,fromScale=function(...) return {...} end}
 local function enum() return setmetatable({},{__index=function(self,key) rawset(self,key,key); return key end}) end
-for _,name in {"PartType","Font","NormalId","EasingStyle","EasingDirection","IKControlType","KeyCode","RaycastFilterType","SensorUpdateType","ActuatorRelativeTo"} do Enum[name]=enum() end
+for _,name in {"PartType","Font","NormalId","EasingStyle","EasingDirection","IKControlType","KeyCode","RaycastFilterType","SensorUpdateType","ActuatorRelativeTo","ProductPurchaseDecision","InfoType","AutomaticSize","SortOrder","TextTruncate","ScreenInsets","ZIndexBehavior","TextXAlignment"} do Enum[name]=enum() end
 local PhysicalProperties={new=function() return {} end}
 local TweenInfo={new=function(seconds) return {Time=seconds} end}
 local ColorSequence={new=function(...) return {...} end}
@@ -71,7 +77,11 @@ function objectMeta.__index(self,key)
 	if key=="Position" then return properties.CFrame.Position end
 	if key=="WorldCFrame" then return properties.Parent.CFrame*properties.CFrame end
 	if key=="WorldPosition" then return (properties.Parent.CFrame*properties.CFrame).Position end
-	return methods[key] or properties[key] or self:FindFirstChild(key)
+	local value=methods[key]
+	if value~=nil then return value end
+	value=properties[key]
+	if value~=nil then return value end -- Engine boolean properties must retain false.
+	return self:FindFirstChild(key)
 end
 function objectMeta.__newindex(self,key,value)
 	local p=self.properties
@@ -175,6 +185,10 @@ local Players=Instance.new("Players")
 services.Players=Players
 local playerList={}
 function Players:GetPlayers() return table.clone(playerList) end
+function Players:GetPlayerByUserId(id)
+	for _,player in playerList do if player.UserId==id and player.Parent==Players then return player end end
+	return nil
+end
 local Replicated=Instance.new("Folder")
 for _,namespace in {"DustfallMoon","DustfallDust","DustfallVacuum","DustfallBase"} do
 	local folder=Instance.new("Folder"); folder.Name=namespace; folder.Parent=Replicated
@@ -186,6 +200,26 @@ function services.RunService:IsStudio() return false end
 services.ServerStorage=Instance.new("Folder")
 services.ServerScriptService={VacuumRuntime=script.Parent,DustRuntime=script.Parent,BaseRuntime=script.Parent}
 services.UserInputService={WindowFocusReleased=signal(),InputBegan=signal(),GetFocusedTextBox=function() return nil end}
+services.GuiService={ReducedMotionEnabled=false}
+local marketplace=Instance.new("MarketplaceService")
+marketplace.PromptGamePassPurchaseFinished=signal()
+marketplace.PromptProductPurchaseFinished=signal()
+marketplace.entitlements={}
+marketplace.products={}
+marketplace.prompts={}
+function marketplace:GetPassOwnershipAsync(player,_id)
+	if self.entitlementDelay then task.wait(self.entitlementDelay) end
+	if self.failEntitlement then error("Injected entitlement outage") end
+	return self.entitlements[player.UserId] or {Owned=false,Active=false}
+end
+function marketplace:GetProductInfoAsync(id,kind)
+	local info=self.products[tostring(kind)..":"..id]
+	if not info then error("Injected missing product info") end
+	return info
+end
+function marketplace:PromptProductPurchase(player,id) table.insert(self.prompts,{kind="Product",player=player,id=id}) end
+function marketplace:PromptGamePassPurchase(player,id) table.insert(self.prompts,{kind="GamePass",player=player,id=id}) end
+services.MarketplaceService=marketplace
 services.TweenService={Create=function(_,part,info,properties)
 	local tween={cancelled=false}
 	function tween:Cancel() self.cancelled=true end

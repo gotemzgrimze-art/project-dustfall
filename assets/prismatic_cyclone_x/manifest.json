@@ -1,0 +1,32 @@
+{
+  "source_triangles": 62824,
+  "game_triangles": 9736,
+  "game_meshes": {
+    "WhiteShell_1": 1800,
+    "WhiteShell_2": 1392,
+    "Titanium": 1536,
+    "RGBRing": 768,
+    "Mechanicals": 1432,
+    "SafetyTrim": 1536,
+    "ChamberGlass": 384,
+    "Turbine": 576,
+    "RGBStrips": 24,
+    "RGBNozzle": 36,
+    "Trigger": 48,
+    "DustFill": 192,
+    "LogoPlate": 12
+  },
+  "generated": [
+    "HighDetail GLB",
+    "GameReady GLB",
+    "Label PNG",
+    "Preview PNG",
+    "runtime triangle data",
+    "original motor WAVs"
+  ],
+  "not_generated": [
+    "FBX",
+    ".blend",
+    "normal map"
+  ]
+}

@@ -22,6 +22,7 @@ function Layout.calculate(width,height,touch)
 		coins={width-margin-coinsWidth,margin,coinsWidth,74},
 		progress={progressX,progressY,progressWidth,74},
 		nav={margin,navY,124,if collapsed then 46 else 282},
+		shop={margin+132,navY,48,48},
 		navPopup={margin,navY+52,150,popupHeight},
 		storage={storageX,storageY,storageWidth,84},
 		sell={storageX,sellY,storageWidth,48},

@@ -21,12 +21,12 @@ def entry(directory,name):
     parts.append('do local function entry()\n'+(root/f'src/{directory}/{name}.luau').read_text()+'\nend\nentry() end')
 for directory,names in [('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
     ('base/shared',['BaseConfig','BaseRules','BaseRecipes']),('dust/shared',['DustConfig','DustGrid','DustState','DustPlanner','DustSurface']),
-    ('vacuum/shared',['EquipmentDefinitions','EquipmentShopModel','VacuumShopRecipe','VacuumConfig','CollectionBudget','EconomyConfig'])]:
+    ('vacuum/shared',['EquipmentDefinitions','MonetizationConfig','EquipmentShopModel','VacuumShopRecipe','VacuumConfig','CollectionBudget','EconomyConfig'])]:
     for name in names: module(directory,name)
 for path in sorted((root/'src/vacuum/shared').glob('MK*Geometry_*.luau')): module('vacuum/shared',path.stem)
 for tier in range(1,6): module('vacuum/shared',f'MK{tier}Geometry')
 for directory,names in [('dust/server',['DustService']),('dust/client',['DustVisualIndex','DustBackend','DustRenderer']),
-    ('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','EquipmentService']),
+    ('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService']),
     ('vacuum/client',['VacuumVisuals']),('base/server',['BasePlacementUtils','BaseModelFactory']),('vacuum/server',['VacuumShopTerminal'])]:
     for name in names: module(directory,name)
 parts.append(r'''

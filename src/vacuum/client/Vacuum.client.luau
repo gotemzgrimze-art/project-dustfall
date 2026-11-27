@@ -16,7 +16,7 @@ local inputConnections={}
 local function isVacuum(tool) return tool:GetAttribute("DustfallVacuum")==true or tool:GetAttribute("DustfallVacuumMK1")==true end
 
 local function stopEffects(model,shutdown)
-	model.spin=0
+	if not shutdown then model.spin=0 end -- Release decelerates; disposal/death stops immediately.
 	if model.emitter then model.emitter.Enabled=false end
 	if model.sound then model.sound:Stop() end
 	if model.startSound then model.startSound:Stop() end

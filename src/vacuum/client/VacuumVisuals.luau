@@ -201,6 +201,18 @@ function Visuals.update(model,dt,ratio,suction)
 	model.fill=(model.fill or ratio)+(ratio-(model.fill or ratio))*smoothing
 	model.trigger=(model.trigger or 0)+((if active then -.16 else 0)-(model.trigger or 0))*smoothing
 	model.angle=(model.angle+dt*model.spin)%(math.pi*2)
+	local rgb=definition(tool).Effects.RGB
+	model.rgbClock=(model.rgbClock or 0)+dt*(if active then .16 else .08)
+	model.rgbPower=(model.rgbPower or 0)+((if active then 1 else 0)-(model.rgbPower or 0))*smoothing
+	model.rgbElapsed=(model.rgbElapsed or 0)+dt
+	local updateRGB=rgb and (model.rgbElapsed>=1/15 or not model.rgbInitialized)
+	if updateRGB then
+		model.rgbElapsed=0
+		model.rgbInitialized=true
+		local ok,reduced=pcall(function() return game:GetService("GuiService").ReducedMotionEnabled end)
+		model.rgbHue=if ok and reduced then .48 else model.rgbClock%1
+		model.rgbValue=math.clamp(.78+.18*model.rgbPower+(if ok and reduced then 0 else .04*model.rgbPower*math.sin(model.rgbClock*math.pi*8)),0,1)
+	end
 	for _,record in model.records do
 		local part,data=record.part,record.data
 		local center,pivot,axis=vector(data.center),vector(data.pivot),vector(data.axis)
@@ -219,6 +231,15 @@ function Visuals.update(model,dt,ratio,suction)
 			transform=CFrame.new(0,-height*.5*(1-fill),0)
 		end
 		if data.name=="StatusLights" then part.Material=Enum.Material.Neon end
+		if updateRGB then
+			if data.name:match("^RGB") or data.name=="StatusLights" then
+				local offset=if data.name:find("Strips") then .28 elseif data.name:find("Nozzle") then .55 else 0
+				part.Material=Enum.Material.Neon
+				part.Color=Color3.fromHSV((model.rgbHue+offset)%1,.58,model.rgbValue)
+			elseif data.name=="ChamberGlass" then
+				part.Color=Color3.fromRGB(170,198,214):Lerp(Color3.fromHSV(model.rgbHue,.4,1),.08)
+			end
+		end
 		if record.joint then record.joint.Transform=transform
 		elseif not model.imported then
 			part.CFrame=handle.CFrame*CFrame.new(pivot)*transform*CFrame.new(center-pivot)*(record.rotation or CFrame.identity)

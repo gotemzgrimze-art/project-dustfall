@@ -35,8 +35,8 @@ for line in (result.stdout + result.stderr).splitlines():
     match = re.search(r"Unknown global '([^']+)'", line)
     if match and match[1] in known:
         missing[match[1]] += 1
-    elif "UnknownType: Unknown type 'Vector3'" in line:
-        missing["Vector3 type"] += 1
+    elif "UnknownType: Unknown type 'Vector3'" in line or "UnknownType: Unknown type 'DateTime'" in line:
+        missing["Roblox engine type"] += 1
     else:
         unexpected.append(line)
 print(f"Raw luau-analyze exit: {result.returncode}; missing-Roblox-definition diagnostics: {sum(missing.values())}")

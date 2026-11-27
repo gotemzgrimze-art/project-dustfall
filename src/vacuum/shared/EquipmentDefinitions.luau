@@ -17,4 +17,10 @@ for index,item in ordered do
 	item.Effects={ParticleRate=10+index*2,TurbineSpeed=item.TurbineSpeed}
 	definitions.ById[item.Id]=item
 end
+-- Premium equipment deliberately stays OUT of the ordinary Coins shop.
+definitions.ById.PRISMATIC={Id="PRISMATIC",Name="PRISMATIC CYCLONE X",Premium=true,Tier=6,
+	Capacity=1200,Rate=65,Radius=6,NozzleZ=-2.35,NozzleOffset=CFrame.new(0,-.40,-2.35),
+	Model="VacuumPRISMATIC",Geometry="PrismaticGeometry",
+	Sound={StartId="",LoopId="",StopId="",Pitch=.92,Volume=.14},
+	Effects={ParticleRate=24,TurbineSpeed=62,RGB=true}}
 return definitions
