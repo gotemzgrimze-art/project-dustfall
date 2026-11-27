@@ -13,7 +13,7 @@ function Model.values(attributes,toolName,moonProgress,coinRate)
 	local progress=if zoneAvailable then math.clamp(zone/100,0,1) elseif number(moonProgress) then math.clamp(moonProgress,0,1) else nil
 	return {
 		coins=if number(coins) then string.format("%s",math.floor(coins)) else "—",
-		canSell=storage and dust>0 and attributes.CoinsReady==true and attributes.SellingDust~=true,
+		canSell=storage and dust>0 and attributes.CoinsReady==true and attributes.SellingDust~=true and attributes.EquipmentChanging~=true,
 		earnings=if storage then math.floor(dust*(coinRate or 1)) else 0,
 		selling=attributes.SellingDust==true,
 		storage=if storage then string.format("%d / %d",math.floor(dust),math.floor(capacity)) else "— / —",

@@ -21,6 +21,7 @@ function Sell.request(player)
 		if now-(lastRequest[player] or -math.huge)<Config.RequestCooldown then result:FireClient(player,"RateLimited",0); return end
 		lastRequest[player]=now
 		if not Economy.ready(player) then result:FireClient(player,"Unavailable",0); return end
+		if Inventory.isChanging(player) then result:FireClient(player,"EquipmentChanging",0); return end
 		local quantity=Inventory.beginSale(player)
 		if not quantity then result:FireClient(player,"Empty",0); return end
 		local transaction=Economy.transaction(player,quantity)

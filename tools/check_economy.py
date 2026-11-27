@@ -22,7 +22,7 @@ local vectorFrame=CFrame.new
 CFrame.new=function(x,y,z) return vectorFrame(if type(x)=="number" then vec(x,y or 0,z or 0) else x) end
 ''']
 for name, folder, directory in [('BaseConfig','base','shared'), ('BaseRules','base','shared'),
-                        ('VacuumConfig','vacuum','shared'), ('EconomyConfig','vacuum','shared'),
+                        ('EquipmentDefinitions','vacuum','shared'), ('VacuumConfig','vacuum','shared'), ('EconomyConfig','vacuum','shared'),
                         ('CoinLedger','vacuum','server'), ('VacuumInventory','vacuum','server')]:
     source = (root/f'src/{folder}/{directory}/{name}.luau').read_text()
     parts.append(f'modules["{name}"]=(function()\n{source}\nend)()')
@@ -55,6 +55,29 @@ end
 local maximum=Ledger.claim({Coins=Config.MaxCoins},"A",100)
 assert(not pcall(Ledger.sell,maximum,"A",1,1,101))
 print("PASS: exact 1:1 ledger, pure callback replay, session locks/takeover, stale retry rejection, schema/quantity/overflow protection")
+
+local definitions=modules.EquipmentDefinitions
+local equipment=Ledger.equipment({})
+assert(equipment.owned.MK1 and equipment.equipped=="MK1")
+equipment=Ledger.equipment({equipment={version=1,owned={MK2=true,Unknown=true,MK3="yes"},equipped="Unknown"}})
+assert(equipment.owned.MK1 and equipment.owned.MK2 and not equipment.owned.Unknown and not equipment.owned.MK3 and equipment.equipped=="MK1")
+local buyer=Ledger.claim({Coins=74,OtherProgress={level=9}},"SHOP",100,7)
+assert(Ledger.equip(buyer,"SHOP","MK2",true,101)==nil)
+buyer.Coins=75
+local purchased=Ledger.equip(buyer,"SHOP","MK2",true,101)
+assert(purchased.Coins==0 and purchased.equipment.owned.MK2 and purchased.OtherProgress.level==9 and buyer.Coins==75)
+assert(Ledger.equip(purchased,"SHOP","MK2",true,102).Coins==0)
+assert(Ledger.equip(purchased,"SHOP","MK3",false,102)==nil)
+local equipped=Ledger.equip(purchased,"SHOP","MK2",false,102)
+assert(equipped.equipment.equipped=="MK2")
+assert(Ledger.equipment(Ledger.claim(Ledger.release(equipped,"SHOP"),"REJOIN",103,7)).equipped=="MK2")
+assert(Ledger.equip(equipped,"OTHER","MK2",true,102)==nil)
+local specs={{0,30,5,2.5},{75,75,8,3},{300,150,12,3.5},{1000,300,20,4},{4000,650,35,5}}
+for index,item in definitions.Ordered do
+ local expected=specs[index]
+ assert(item.Price==expected[1] and item.Capacity==expected[2] and item.Rate==expected[3] and item.Radius==expected[4])
+end
+print("PASS: five exact equipment definitions, starter migration, unknown-ID filtering, fixed-price atomic/idempotent purchase, ownership validation and equipped selection round-trip")
 
 local clockTime=0
 local queue={}
@@ -261,6 +284,33 @@ end
 local corrupt={version=1,ownerId=3,purchased={FloorBuilt="yes"},levels={},expansions={}}
 assert(not pcall(Ledger.base,{base=corrupt},3))
 print("PASS: all four requested selling examples execute through production inventory/selling/persistence; malformed saved construction flags are rejected")
+local shopper=player(200)
+records.player_200={Coins=500,LegacyResearch={level=4}}
+Inventory.add(shopper); fakeTask.spawn(Economy.open,shopper); runFor(0)
+assert(shopper.attrs.VacuumOwned_MK1 and not shopper.attrs.VacuumOwned_MK2)
+store.dropResponse=3
+local purchasedEquipment
+fakeTask.spawn(function() purchasedEquipment=Economy.changeEquipment(shopper,"MK2",true) end); runFor(2)
+assert(not purchasedEquipment and records.player_200.Coins==425)
+fakeTask.spawn(function() purchasedEquipment=Economy.changeEquipment(shopper,"MK2",true) end); runFor(0)
+assert(purchasedEquipment.owned.MK2 and shopper.attrs.Coins==425 and shopper.attrs.VacuumOwned_MK2)
+assert(records.player_200.LegacyResearch.level==4)
+Inventory.collect(shopper,20)
+assert(Inventory.beginEquipment(shopper,75))
+assert(Inventory.room(shopper)==0 and Inventory.beginSale(shopper)==nil)
+Inventory.finishEquipment(shopper,75)
+Inventory.collect(shopper,55)
+local ok,reason=Inventory.beginEquipment(shopper,30)
+assert(not ok and reason=="SellFirst" and shopper.attrs.Dust==75 and shopper.attrs.DustCapacity==75)
+Sell.request(shopper); runFor(0)
+assert(shopper.attrs.Dust==0 and shopper.attrs.Coins==500 and Inventory.room(shopper)==75)
+assert(Inventory.beginEquipment(shopper,30)); Inventory.finishEquipment(shopper,30)
+fakeTask.spawn(function() purchasedEquipment=Economy.changeEquipment(shopper,"MK2",false) end); runFor(0)
+assert(purchasedEquipment.equipped=="MK2")
+fakeTask.spawn(Economy.close,shopper); runFor(0)
+local returning=player(200); fakeTask.spawn(Economy.open,returning); runFor(0)
+assert(Economy.equipment(returning).equipped=="MK2" and returning.attrs.Coins==500)
+print("PASS: equipment response-loss retry charges once, publishes real ownership/Coins, preserves old data, capacity/sale lock prevents overflow, one-to-one selling and selection reload")
 print("NOT TESTED: live Roblox DataStore, native remotes/replication, UI clicks, chamber animation or cross-server outages")
 ''')
 with tempfile.TemporaryDirectory(prefix='dustfall-economy-check-') as directory:

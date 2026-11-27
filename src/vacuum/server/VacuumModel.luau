@@ -1,6 +1,6 @@
 local Shared=game:GetService("ReplicatedStorage").DustfallVacuum
 local Config=require(Shared.VacuumConfig)
-local Geometry=require(Shared.MK1Geometry)
+local Definitions=require(Shared.EquipmentDefinitions)
 local Surface=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetSurfaceUtilities)
 local Model={}
 
@@ -11,14 +11,18 @@ local function configure(part)
 	part.CanCollide,part.CanTouch,part.CanQuery=false,false,false
 end
 
-function Model.create()
+function Model.create(definition)
+	definition=definition or Definitions.ById.MK1
+	local Geometry=require(Shared[definition.Geometry])
 	local tool=Instance.new("Tool")
-	tool.Name=Config.Name
-	tool.ToolTip="Hold to vacuum • 30 dust capacity • Sell Dust in the HUD"
+	tool.Name=definition.Name
+	tool.ToolTip=string.format("Hold to vacuum • %d dust • %d/s • %g stud radius",definition.Capacity,definition.Rate,definition.Radius)
 	tool.CanBeDropped=false
 	tool.RequiresHandle=true
 	tool.Grip=CFrame.identity
-	tool:SetAttribute("DustfallVacuumMK1",true)
+	tool:SetAttribute("DustfallVacuum",true)
+	tool:SetAttribute("DustfallVacuumMK1",definition.Id=="MK1")
+	tool:SetAttribute("EquipmentId",definition.Id)
 	tool:SetAttribute("SuctionActive",false)
 	local handle=Instance.new("Part")
 	handle.Name="Handle"
@@ -28,10 +32,10 @@ function Model.create()
 	handle.Parent=tool
 	local nozzle=Instance.new("Attachment")
 	nozzle.Name="VacuumNozzle"
-	nozzle.CFrame=Config.NozzleOffset
+	nozzle.CFrame=definition.NozzleOffset
 	nozzle.Parent=handle
 	local assets=game:GetService("ServerStorage"):FindFirstChild("DustfallAssets")
-	local template=assets and assets:FindFirstChild("VacuumMK1")
+	local template=assets and assets:FindFirstChild(definition.Model)
 	local imported={}
 	if template then
 		for _,record in Geometry.parts do

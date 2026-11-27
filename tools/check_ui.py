@@ -47,6 +47,7 @@ local empty=HUDModel.values({Coins=0,CoinsReady=true,Dust=0,DustCapacity=30},nil
 assert(empty.coins=="0" and empty.storageRatio==0 and not empty.full and empty.progressTitle=="MOON CLEANING" and not empty.canSell)
 local pending=HUDModel.values({Coins=0,CoinsReady=true,SellingDust=true,Dust=24,DustCapacity=30},nil,nil,1)
 assert(pending.selling and not pending.canSell and pending.earnings==24)
+assert(not HUDModel.values({Coins=10,CoinsReady=true,Dust=24,DustCapacity=30,EquipmentChanging=true},nil,nil,1).canSell)
 local unloaded=HUDModel.values({Dust=24,DustCapacity=30},nil,nil,1)
 assert(not unloaded.canSell and unloaded.coins=="—")
 local invalid=HUDModel.values({Coins=0/0,Dust=-1,DustCapacity=0,ZoneCleaningPercent=math.huge},nil,math.huge,1)

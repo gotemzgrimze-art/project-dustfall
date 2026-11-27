@@ -1,9 +1,13 @@
 -- Command Bar, EDIT mode: select the imported GameReady GLB Model, then run.
 -- This uses only real MeshParts imported by Roblox, never invented asset IDs.
 assert(not game:GetService("RunService"):IsRunning(),"Stop Play first")
+local EQUIPMENT_ID="MK1" -- Change to MK2, MK3, MK4 or MK5 for that model.
+local shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum")
+local definition=require(shared.EquipmentDefinitions).ById[EQUIPMENT_ID]
+assert(definition,"Unknown equipment ID")
 local selected=game:GetService("Selection"):Get()[1]
-assert(selected,"Select the imported Dustfall_MK1_GameReady model")
-local geometry=require(game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum").MK1Geometry)
+assert(selected,"Select the imported Dustfall_"..EQUIPMENT_ID.."_GameReady model")
+local geometry=require(shared[definition.Geometry])
 local parts={}
 for _,record in geometry.parts do
 	local part=selected:FindFirstChild(record.name,true)
@@ -13,9 +17,9 @@ end
 local storage=game:GetService("ServerStorage")
 local assets=storage:FindFirstChild("DustfallAssets")
 if not assets then assets=Instance.new("Folder"); assets.Name="DustfallAssets"; assets.Parent=storage end
-assert(not assets:FindFirstChild("VacuumMK1"),"VacuumMK1 template already exists; rename the previous template before replacing it")
+assert(not assets:FindFirstChild(definition.Model),definition.Model.." template already exists; rename the previous template before replacing it")
 local template=Instance.new("Model")
-template.Name="VacuumMK1"
+template.Name=definition.Model
 for _,item in parts do
 	local part=item.part:Clone()
 	local record=item.record
@@ -29,4 +33,4 @@ for _,item in parts do
 	part.Parent=template
 end
 template.Parent=assets
-print("Imported MK1 template prepared in ServerStorage/DustfallAssets/VacuumMK1. Save the place, then Play.")
+print("Imported "..EQUIPMENT_ID.." prepared in ServerStorage/DustfallAssets/"..definition.Model..". Save the place, then Play.")

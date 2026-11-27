@@ -24,6 +24,7 @@ function Controller.start(hud)
 			elseif status=="Pending" then hud:notifySale("Saving sale…",false)
 			elseif status=="SessionLost" then hud:notifySale("Please rejoin",false)
 			elseif status=="Unavailable" then hud:notifySale("Coins reconnecting",false)
+			elseif status=="EquipmentChanging" then hud:notifySale("Finish switching vacuum first",false)
 			elseif status=="Empty" then hud:notifySale("No dust to sell",false) end
 			hud:refresh()
 		end))

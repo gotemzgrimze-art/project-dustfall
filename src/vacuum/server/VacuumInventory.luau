@@ -2,17 +2,20 @@ local Config=require(game:GetService("ReplicatedStorage").DustfallVacuum.VacuumC
 local Inventory={}
 local records={}
 local locked={}
+local capacities={}
+local changing={}
 
 local function sync(player)
 	player:SetAttribute("Dust",records[player])
-	player:SetAttribute("DustCapacity",Config.Capacity)
+	player:SetAttribute("DustCapacity",capacities[player] or Config.Capacity)
 end
 function Inventory.add(player)
 	if records[player]==nil then records[player]=0 end
 	sync(player)
 end
 function Inventory.room(player)
-	return if locked[player] then 0 else Config.Capacity-(records[player] or Config.Capacity)
+	local capacity=capacities[player] or Config.Capacity
+	return if locked[player] or changing[player] then 0 else capacity-(records[player] or capacity)
 end
 function Inventory.collect(player,units)
 	assert(units>=0 and units%1==0 and units<=Inventory.room(player),"Invalid server dust transaction")
@@ -20,7 +23,7 @@ function Inventory.collect(player,units)
 	sync(player)
 end
 function Inventory.beginSale(player)
-	if locked[player] or not records[player] or records[player]<=0 then return nil end
+	if locked[player] or changing[player] or not records[player] or records[player]<=0 then return nil end
 	locked[player]=true
 	player:SetAttribute("SellingDust",true)
 	return records[player]
@@ -39,5 +42,25 @@ function Inventory.cancelSale(player)
 	locked[player]=nil
 	player:SetAttribute("SellingDust",false)
 end
-function Inventory.remove(player) records[player]=nil; locked[player]=nil end
+function Inventory.beginEquipment(player,capacity)
+	if locked[player] or changing[player] or records[player]==nil then return false,"Busy" end
+	if records[player]>capacity then return false,"SellFirst" end
+	changing[player]=true
+	player:SetAttribute("EquipmentChanging",true)
+	return true
+end
+function Inventory.isChanging(player) return changing[player]==true end
+function Inventory.finishEquipment(player,capacity)
+	if records[player]==nil then return end
+	assert(changing[player] and records[player]<=capacity,"Invalid equipment capacity transition")
+	capacities[player]=capacity
+	changing[player]=nil
+	player:SetAttribute("EquipmentChanging",false)
+	sync(player)
+end
+function Inventory.cancelEquipment(player)
+	changing[player]=nil
+	player:SetAttribute("EquipmentChanging",false)
+end
+function Inventory.remove(player) records[player]=nil; locked[player]=nil; capacities[player]=nil; changing[player]=nil end
 return Inventory

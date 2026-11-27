@@ -27,24 +27,27 @@ for name in ('BaseConfig','BaseRules','BaseRecipes'):
     module('base/shared',name)
 for name in ('DustConfig','DustGrid','DustState','DustPlanner','DustSurface'):
     module('dust/shared',name)
-for name in ('VacuumConfig','CollectionBudget','EconomyConfig'):
+for name in ('EquipmentDefinitions','EquipmentShopModel','VacuumShopRecipe','VacuumConfig','CollectionBudget','EconomyConfig'):
     module('vacuum/shared',name)
-for path in sorted((root/'src/vacuum/shared').glob('MK1Geometry_*.luau')):
+for path in sorted((root/'src/vacuum/shared').glob('MK*Geometry_*.luau')):
     module('vacuum/shared',path.stem)
-module('vacuum/shared','MK1Geometry')
+for tier in range(1,6):
+    module('vacuum/shared',f'MK{tier}Geometry')
 module('dust/server','DustService')
 module('dust/client','DustVisualIndex')
 module('dust/client','DustBackend')
 module('dust/client','DustRenderer')
-for name in ('VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel'):
+for name in ('VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','EquipmentService'):
     module('vacuum/server',name)
 module('vacuum/client','VacuumVisuals')
 module('moon/client','HUDModel')
 module('moon/client','SellButtonController')
 for name in ('PlanetGravityController','PlanetSpawnService','PlanetMovementController'):
     module('moon/server',name)
-for name in ('BasePlacementUtils','BaseModelFactory','ConstructionAnimationController','PurchasePadController','BaseConstructionService'):
+for name in ('BasePlacementUtils','BaseModelFactory','ConstructionAnimationController','PurchasePadController'):
     module('base/server',name)
+module('vacuum/server','VacuumShopTerminal')
+module('base/server','BaseConstructionService')
 base_client=(root/'src/base/client/Base.client.luau').read_text()
 parts.append(f'local function startBaseClient()\n{base_client}\nend')
 parts.append(r'''
@@ -189,7 +192,7 @@ for index=1,4 do
  advance(2.1)
 end
 assert(plot.purchased.DustCollectorBuilt and plot.pad==nil)
-local prompt=plot.model:FindFirstChildWhichIsA("ProximityPrompt",true)
+local prompt=plot.model:FindFirstChild("SellDust",true)
 assert(prompt and prompt.KeyboardKeyCode==Enum.KeyCode.E and prompt.HoldDuration==0 and prompt.Enabled)
 rootA.CFrame=prompt.Parent.CFrame*CFrame.new(0,0,-3)
 tool.Deactivated:Fire()

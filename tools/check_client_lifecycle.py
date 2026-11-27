@@ -12,7 +12,7 @@ root=Path(__file__).resolve().parents[1]
 tree=ast.parse((root/'tools/check_moon.py').read_text())
 prefix=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='prefix' for t in n.targets))
 parts=[prefix,(root/'tools/gameplay_runtime.luau').read_text()]
-for directory,name in [('moon/shared','PlanetConfig'),('moon/shared','PlanetSurfaceUtilities'),('vacuum/shared','VacuumConfig')]:
+for directory,name in [('moon/shared','PlanetConfig'),('moon/shared','PlanetSurfaceUtilities'),('vacuum/shared','EquipmentDefinitions'),('vacuum/shared','VacuumConfig')]:
     source=(root/f'src/{directory}/{name}.luau').read_text()
     parts.append(f'modules["{name}"]=(function()\n{source}\nend)()')
 parts.append(r'''

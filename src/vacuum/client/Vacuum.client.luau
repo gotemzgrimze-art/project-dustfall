@@ -3,6 +3,7 @@ local RunService=game:GetService("RunService")
 local Input=game:GetService("UserInputService")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum")
 local Config=require(Shared.VacuumConfig)
+local Definitions=require(Shared.EquipmentDefinitions)
 local Visuals=require(script.Parent.VacuumVisuals)
 local player=Players.LocalPlayer
 local intent=Shared:WaitForChild("VacuumIntent")
@@ -12,11 +13,17 @@ local retryAt={}
 local held=false
 local boundTool
 local inputConnections={}
+local function isVacuum(tool) return tool:GetAttribute("DustfallVacuum")==true or tool:GetAttribute("DustfallVacuumMK1")==true end
 
-local function stopEffects(model)
+local function stopEffects(model,shutdown)
 	model.spin=0
 	if model.emitter then model.emitter.Enabled=false end
 	if model.sound then model.sound:Stop() end
+	if model.startSound then model.startSound:Stop() end
+	if model.stopSound then
+		if shutdown and model.wasActive then model.stopSound:Play() else model.stopSound:Stop() end
+	end
+	model.wasActive=false
 end
 local function dispose(tool)
 	local record=models[tool]
@@ -25,6 +32,9 @@ local function dispose(tool)
 	Visuals.destroy(record.model)
 	if record.model.emitter then record.model.emitter:Destroy() end
 	if record.model.sound then record.model.sound:Destroy() end
+	if record.model.startSound then record.model.startSound:Destroy() end
+	if record.model.stopSound then record.model.stopSound:Destroy() end
+	if record.model.particleAnchor then record.model.particleAnchor:Destroy() end
 	models[tool]=nil
 end
 
@@ -37,7 +47,7 @@ end
 local function stop()
 	held=false
 	local record=boundTool and models[boundTool]
-	if record then stopEffects(record.model) end
+	if record then stopEffects(record.model,true) end
 	intent:FireServer(false)
 end
 local function bind(tool)
@@ -64,7 +74,7 @@ local function watchCharacter(character)
 	for _,connection in characterConnections do connection:Disconnect() end
 	characterConnections={
 		character.ChildAdded:Connect(function(child)
-			if child:IsA("Tool") and child:GetAttribute("DustfallVacuumMK1") then bind(child) end
+			if child:IsA("Tool") and isVacuum(child) then bind(child) end
 		end),
 		character.ChildRemoved:Connect(function(child) if child==boundTool then bind(nil) end end),
 	}
@@ -73,27 +83,37 @@ player.CharacterAdded:Connect(watchCharacter)
 if player.Character then watchCharacter(player.Character) end
 
 local function effects(tool)
+	local item=Definitions.ById[tool:GetAttribute("EquipmentId")] or Definitions.ById.MK1
 	local nozzle=tool.Handle:FindFirstChild("VacuumNozzle")
 	if not nozzle then return end
+	local inlet=Instance.new("Attachment")
+	inlet.Name="SuctionParticleOrigin"
+	inlet.CFrame=nozzle.CFrame*CFrame.new(0,0,-.55)
+	inlet.Parent=tool.Handle
 	local emitter=Instance.new("ParticleEmitter")
-	emitter.Name="MK1Suction"
+	emitter.Name=item.Id.."Suction"
 	emitter.Texture="rbxasset://textures/particles/smoke_main.dds"
-	emitter.Color=ColorSequence.new(Color3.fromRGB(93,212,208))
+	emitter.Color=ColorSequence.new(Color3.fromRGB(153,152,154))
 	emitter.Transparency=NumberSequence.new(.7)
 	emitter.Size=NumberSequence.new(.08)
-	emitter.Speed=NumberRange.new(.3,.7)
-	emitter.Lifetime=NumberRange.new(.1,.2)
-	emitter.Rate=12
+	emitter.EmissionDirection=Enum.NormalId.Back -- +Z carries dust back into the -Z-facing mouth.
+	emitter.Speed=NumberRange.new(1.5,2)
+	emitter.Lifetime=NumberRange.new(.25,.35)
+	emitter.Rate=item.Effects.ParticleRate
 	emitter.Enabled=false
-	emitter.Parent=nozzle
-	local sound
-	if Config.SuctionSoundId~="" then
-		sound=Instance.new("Sound")
-		sound.SoundId,sound.Looped,sound.Volume=Config.SuctionSoundId,true,.12
+	emitter.Parent=inlet
+	local function audio(id,looped)
+		if id=="" then return nil end
+		local sound=Instance.new("Sound")
+		sound.SoundId,sound.Looped,sound.Volume=id,looped,item.Sound.Volume
+		sound.PlaybackSpeed=item.Sound.Pitch
 		sound.RollOffMaxDistance=30
 		sound.Parent=nozzle
+		return sound
 	end
-	return emitter,sound
+	local loopId=item.Sound.LoopId
+	if item.Id=="MK1" and loopId=="" then loopId=Config.SuctionSoundId end
+	return emitter,audio(loopId,true),audio(item.Sound.StartId,false),audio(item.Sound.StopId,false),inlet
 end
 
 local elapsed=0
@@ -102,14 +122,14 @@ RunService.Heartbeat:Connect(function(dt)
 	if elapsed<.2 then return end
 	elapsed=0
 	local mine=player.Character and player.Character:FindFirstChildOfClass("Tool")
-	if mine and not mine:GetAttribute("DustfallVacuumMK1") then mine=nil end
+	if mine and not isVacuum(mine) then mine=nil end
 	bind(mine)
 	if held and mine then intent:FireServer(true) end
 	local seen={}
 	for _,owner in Players:GetPlayers() do
 		local character=owner.Character
 		local tool=character and character:FindFirstChildOfClass("Tool")
-		if not tool or not tool:GetAttribute("DustfallVacuumMK1") or not equipped(owner,tool) then continue end
+		if not tool or not isVacuum(tool) or not equipped(owner,tool) then continue end
 		seen[tool]=true
 		if not models[tool] and not generations[tool] and os.clock()>=(retryAt[tool] or 0) then
 			local token={}
@@ -130,7 +150,8 @@ RunService.Heartbeat:Connect(function(dt)
 				local previous=models[tool]
 				if previous then Visuals.destroy(previous.model) end
 				models[tool]={model=model,owner=owner}
-				model.emitter,model.sound=effects(tool)
+				model.emitter,model.sound,model.startSound,model.stopSound,model.particleAnchor=effects(tool)
+				model.wasActive=false
 				generations[tool]=nil
 			end)
 		end
@@ -149,6 +170,11 @@ RunService.PreSimulation:Connect(function(dt)
 		if record.owner==player then active=active and held and ratio<1 and not player:GetAttribute("SellingDust") end
 		Visuals.update(record.model,dt,ratio,active)
 		if record.model.emitter then record.model.emitter.Enabled=active end
+		if active~=record.model.wasActive then
+			local oneShot=if active then record.model.startSound else record.model.stopSound
+			if oneShot then oneShot:Play() end
+			record.model.wasActive=active
+		end
 		local sound=record.model.sound
 		if sound then if active and not sound.IsPlaying then sound:Play() elseif not active then sound:Stop() end end
 	end

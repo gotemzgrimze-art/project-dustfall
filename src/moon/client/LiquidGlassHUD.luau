@@ -6,6 +6,7 @@ local Model=require(script.Parent.HUDModel)
 local EconomyConfig=require(game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum").EconomyConfig)
 local SellButton=require(script.Parent.SellButtonController)
 local StorageFeedback=require(script.Parent.StorageFeedback)
+local EquipmentShop=require(script.Parent.EquipmentShop)
 local Input=game:GetService("UserInputService")
 local HUD={}
 HUD.__index=HUD
@@ -21,7 +22,7 @@ function HUD:refresh()
 	local character=player.Character
 	local tool=character and character:FindFirstChildOfClass("Tool")
 	local values=Model.values({Coins=player:GetAttribute("Coins"),Dust=player:GetAttribute("Dust"),
-		CoinsReady=player:GetAttribute("CoinsReady"),SellingDust=player:GetAttribute("SellingDust"),
+		CoinsReady=player:GetAttribute("CoinsReady"),SellingDust=player:GetAttribute("SellingDust"),EquipmentChanging=player:GetAttribute("EquipmentChanging"),
 		DustCapacity=player:GetAttribute("DustCapacity"),ZoneCleaningPercent=player:GetAttribute("ZoneCleaningPercent")},tool and tool.Name,self.moonProgress,EconomyConfig.DUST_TO_COIN_RATE)
 	self.values=values
 	self.coinValue.Text=values.coins
@@ -30,7 +31,7 @@ function HUD:refresh()
 	self.storageValue.TextColor3=if values.full then Theme.Colors.Warning else Theme.Colors.Secondary
 	local pending=values.selling or self.sellPending
 	self.sellEnabled=values.canSell and self.sellConnected and not pending
-	self.sell.Text=if pending then "SAVING SALE…" elseif player:GetAttribute("CoinsReady")~=true then "COINS CONNECTING…" else string.format("SELL DUST — +%d COINS",values.earnings)
+	self.sell.Text=if player:GetAttribute("EquipmentChanging") then "SWITCHING VACUUM…" elseif pending then "SAVING SALE…" elseif player:GetAttribute("CoinsReady")~=true then "COINS CONNECTING…" else string.format("SELL DUST — +%d COINS",values.earnings)
 	self.sell.TextTransparency=if self.sellEnabled then 0 else 0.45
 	self.sell.Active=self.sellEnabled==true
 	self.sell.Selectable=self.sellEnabled==true
@@ -41,7 +42,6 @@ function HUD:refresh()
 	self.progressValue.Text=if self.loading~=nil then string.format("%d%%",self.loading) else values.progressText
 	self.zoneBar(if self.loading~=nil then self.loading/100 else values.progress,false)
 	self.status.Text=if self.baseNotice and os.clock()<self.baseNotice.untilTime then self.baseNotice.text else self.worldStatus or "WASD · Space to jump · Right-drag to look"
-	if self.selected=="Tools" and self.menuText then self.menuText.Text="Equipped: "..values.tool.."\n\nEquipment purchases are not available in this build." end
 	if self.selected=="Base" and self.baseText then
 		local config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
 		local rows={}
@@ -88,6 +88,7 @@ function HUD:SetDustDiagnostics(faces,mesh,collected,progress)
 end
 
 function HUD:close()
+	self.shop:clear()
 	self.transition+=1
 	local token=self.transition
 	self.selected=nil
@@ -99,6 +100,7 @@ end
 function HUD:open(name)
 	if self.selected==name and self.menu.Visible then self:close(); return end
 	self.transition+=1
+	self.shop:clear()
 	self.selected=name
 	for key,select in self.selectors do select(key==name) end
 	self.menu.Visible=true
@@ -119,7 +121,7 @@ function HUD:open(name)
 		return label
 	end
 	if name=="Tools" then
-		self.menuText=paragraph("Equipped: "..self.values.tool.."\n\nEquipment purchases are not available in this build.")
+		self.shop:render(self.body)
 	elseif name=="Base" then
 		local config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
 		paragraph("Your lunar habitat • walk onto ground pads to build.\nAll four starter stages are FREE.")
@@ -261,7 +263,8 @@ function HUD.get()
 	self.body.AutomaticCanvasSize=Enum.AutomaticSize.Y
 	self.body.Parent=self.menu
 	self.storageFeedback=StorageFeedback.new(self)
-	for _,name in {"Coins","CoinsReady","SellingDust","Dust","DustCapacity","ZoneCleaningPercent"} do
+	self.shop=EquipmentShop.new(self)
+	for _,name in {"Coins","CoinsReady","SellingDust","EquipmentChanging","Dust","DustCapacity","ZoneCleaningPercent"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end
 	for _,definition in require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig).Buildings do

@@ -20,7 +20,8 @@ function Factory.collider(parent,size,cf,name)
 	p.CanCollide,p.CanQuery=true,true
 	return p
 end
-function Factory.component(parent,name,cf,order)
+function Factory.component(parent,name,cf,order,recipes)
+	recipes=recipes or Recipes
 	local model=Instance.new("Model")
 	model.Name=name
 	local assets=game:GetService("ServerStorage"):FindFirstChild("DustfallBaseAssets")
@@ -30,8 +31,8 @@ function Factory.component(parent,name,cf,order)
 		model=template:Clone()
 		model:PivotTo(cf)
 	else
-		for i,record in Recipes.components[name] do
-			local color=Color3.fromRGB(table.unpack(Recipes.colors[record.color]))
+		for i,record in recipes.components[name] do
+			local color=Color3.fromRGB(table.unpack(recipes.colors[record.color]))
 			local localFrame=cf*frame(record.position,record.rotation)
 			local size=Vector3.new(table.unpack(record.size))
 			local label=record.color.."_"..i

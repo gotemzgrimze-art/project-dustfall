@@ -4,6 +4,7 @@ local HttpService=game:GetService("HttpService")
 local Config=require(game:GetService("ReplicatedStorage").DustfallVacuum.EconomyConfig)
 local Ledger=require(script.Parent.CoinLedger)
 local BaseConfig=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
+local Equipment=require(game:GetService("ReplicatedStorage").DustfallVacuum.EquipmentDefinitions)
 local name=Config.StoreName..(if RunService:IsStudio() then Config.StudioSuffix else "")
 local DataStores=game:GetService("DataStoreService")
 local store
@@ -16,6 +17,9 @@ local function publish(player,account)
 	player:SetAttribute("CoinsReady",account.ready and account.expires>os.time() and not account.closing)
 	player:SetAttribute("EconomyStatus",account.status)
 	if account.coins~=nil then player:SetAttribute("Coins",account.coins) end
+	if account.equipment then
+		for id in Equipment.ById do player:SetAttribute("VacuumOwned_"..id,account.equipment.owned[id]==true) end
+	end
 end
 
 local function update(player,account,transform)
@@ -59,6 +63,7 @@ function Economy.open(player)
 		if result then
 			account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
 			account.base=Ledger.base(result,player.UserId)
+			account.equipment=Ledger.equipment(result)
 			account.ready,account.status=true,"Ready"
 			publish(player,account)
 			return
@@ -72,6 +77,27 @@ end
 function Economy.base(player)
 	local account=accounts[player]
 	return if Economy.ready(player) then Ledger.base({base=account.base},player.UserId) else nil
+end
+
+function Economy.equipment(player)
+	local account=accounts[player]
+	return if Economy.ready(player) then Ledger.equipment({equipment=account.equipment}) else nil
+end
+
+function Economy.changeEquipment(player,id,buy)
+	if not Economy.ready(player) then return nil,"Unavailable" end
+	local account=accounts[player]
+	local result,reason=update(player,account,function(old)
+		return Ledger.equip(old,account.session,id,buy,os.time())
+	end)
+	if not result then
+		if reason=="SessionLost" then account.ready=false; publish(player,account) end
+		return nil,reason
+	end
+	account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+	account.equipment=Ledger.equipment(result)
+	publish(player,account)
+	return Ledger.equipment(result)
 end
 
 function Economy.build(player,id)

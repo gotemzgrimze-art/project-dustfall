@@ -9,6 +9,7 @@ local Pads=require(script.Parent.PurchasePadController)
 local Vacuum=game:GetService("ServerScriptService").VacuumRuntime
 local Economy=require(Vacuum.EconomyService)
 local Sell=require(Vacuum.SellService)
+local Shop=require(Vacuum.VacuumShopTerminal)
 local Dust=require(game:GetService("ServerScriptService").DustRuntime.DustService)
 local Tween=game:GetService("TweenService")
 local Service={plots={}}
@@ -162,6 +163,10 @@ function Service.add(player)
 		plot.model:SetAttribute("PlotSlot",slot)
 		plot.model.Parent=container
 		player:SetAttribute("BasePlotSlot",slot)
+		-- The outdoor workstation is reachable even before the free floor is built.
+		local shopFrame=Placement.ground(plot.frame,Vector3.new(10,0,-25))
+		Dust.clearFootprint(shopFrame,12,10)
+		Shop.create(plot.model,shopFrame,player)
 		Dust.clearFootprint(plot.padFrame,7,7)
 		if base.purchased.FloorBuilt then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42) end
 		for _,definition in Config.Buildings do

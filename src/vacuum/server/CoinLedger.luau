@@ -1,6 +1,7 @@
 -- Pure DataStore transformations. No callback mutates the input, yields,
 -- assigns defaults to failed reads, or overwrites unknown future player fields.
 local Config=require(game:GetService("ReplicatedStorage").DustfallVacuum.EconomyConfig)
+local Equipment=require(game:GetService("ReplicatedStorage").DustfallVacuum.EquipmentDefinitions)
 local Ledger={}
 assert(Config.DUST_TO_COIN_RATE==1,"This economy requires exactly 1 Dust = 1 Coin")
 
@@ -35,12 +36,43 @@ function Ledger.base(value,owner)
 	return base
 end
 
+function Ledger.equipment(value)
+	local source=value.equipment
+	if source~=nil then assert(type(source)=="table" and source.version==1 and type(source.owned)=="table","Invalid saved equipment") end
+	local owned={[Equipment.Starter]=true}
+	for id in Equipment.ById do if source and source.owned[id]==true then owned[id]=true end end
+	local equipped=if source and owned[source.equipped] then source.equipped else Equipment.Starter
+	return {version=1,owned=owned,equipped=equipped}
+end
+
+function Ledger.equip(value,session,id,buy,now)
+	local record=read(value)
+	if record.sessionId~=session then return nil,"SessionLost" end
+	local definition=Equipment.ById[id]
+	if not definition then return nil,"UnknownEquipment" end
+	local equipment=Ledger.equipment(record)
+	if buy then
+		if not equipment.owned[id] then
+			if record.Coins<definition.Price then return nil,"InsufficientCoins" end
+			record.Coins-=definition.Price
+			equipment.owned[id]=true
+		end -- Ownership is the durable idempotency key, including response-loss retries.
+	else
+		if not equipment.owned[id] then return nil,"NotOwned" end
+		equipment.equipped=id
+	end
+	record.equipment=equipment
+	record.leaseUntil=now+Config.LeaseSeconds
+	return record
+end
+
 function Ledger.claim(value,session,now,owner)
 	local record=read(value)
 	if record.sessionId and record.sessionId~=session and record.leaseUntil>now then return nil,"SessionBusy" end
 	if record.sessionId~=session then record.saleSequence,record.saleAmount=0,0 end
 	record.sessionId,record.leaseUntil=session,now+Config.LeaseSeconds
 	if owner then record.base=Ledger.base(record,owner) end
+	record.equipment=Ledger.equipment(record)
 	return record
 end
 

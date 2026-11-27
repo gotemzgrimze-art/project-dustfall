@@ -1,7 +1,6 @@
 local Replicated=game:GetService("ReplicatedStorage")
 local AssetService=game:GetService("AssetService")
-local Config=require(Replicated.DustfallVacuum.VacuumConfig)
-local Geometry=require(Replicated.DustfallVacuum.MK1Geometry)
+local Definitions=require(Replicated.DustfallVacuum.EquipmentDefinitions)
 local Visuals={}
 local sources={}
 local unavailable=false
@@ -21,7 +20,10 @@ local function configure(part)
 	part.Material=Enum.Material.SmoothPlastic
 end
 
-local function wordmark(part)
+local function definition(tool) return Definitions.ById[tool:GetAttribute("EquipmentId")] or Definitions.ById.MK1 end
+local function geometry(tool) return require(Replicated.DustfallVacuum[definition(tool).Geometry]) end
+
+local function wordmark(part,id)
 	local gui=Instance.new("SurfaceGui")
 	gui.Name="OriginalDustfallMark"
 	gui.Face=Enum.NormalId.Right
@@ -30,15 +32,16 @@ local function wordmark(part)
 	local label=Instance.new("TextLabel")
 	label.Size=UDim2.fromScale(1,1)
 	label.BackgroundTransparency=1
-	label.Text="DUSTFALL\nLUNAR / MK1"
+	label.Text="DUSTFALL\nLUNAR / "..id
 	label.TextColor3=Color3.fromRGB(50,78,100)
 	label.Font=Enum.Font.GothamBold
 	label.TextScaled=true
 	label.Parent=gui
 end
 
-local function source(record)
-	if sources[record.name] then return sources[record.name] end
+local function source(record,id)
+	local key=id..":"..record.name
+	if sources[key] then return sources[key] end
 	local editable=AssetService:CreateEditableMesh()
 	assert(editable,"EditableMesh allocation denied or budget exhausted")
 	local ok,message=pcall(function()
@@ -56,19 +59,21 @@ local function source(record)
 	end)
 	if not ok then editable:Destroy(); error(message) end
 	local entry={mesh=editable,refs=0}
-	sources[record.name]=entry
+	sources[key]=entry
 	return entry
 end
 
 local function runtimeModel(tool)
+	local item=definition(tool)
+	local Geometry=geometry(tool)
 	assert(not unavailable,"Runtime mesh API disabled after an earlier allocation failure")
 	local folder=Instance.new("Folder")
-	folder.Name="ActualMK1MeshVisuals"
+	folder.Name="Actual"..item.Id.."MeshVisuals"
 	local records={}
 	local acquired={}
 	local ok,message=pcall(function()
 		for _,record in Geometry.parts do
-			local entry=source(record)
+			local entry=source(record,item.Id)
 			entry.refs+=1
 			table.insert(acquired,entry)
 			local editable=entry.mesh
@@ -80,7 +85,7 @@ local function runtimeModel(tool)
 			part.Transparency=if record.name=="ChamberGlass" then .65 else 0
 			part.Size=editable:GetSize()
 			part.Parent=folder
-			if record.name=="LogoPlate" then wordmark(part) end
+			if record.name=="LogoPlate" then wordmark(part,item.Id) end
 			table.insert(records,{part=part,data=record,size=part.Size})
 		end
 	end)
@@ -96,10 +101,17 @@ local function runtimeModel(tool)
 end
 
 local function fallback(tool)
+	local item=definition(tool)
+	local tier=item.Tier
 	local folder=Instance.new("Folder")
-	folder.Name="MK1PrimitiveFallback_NotMasterAsset"
+	folder.Name=item.Id.."PrimitiveFallback_NotMasterAsset"
 	local records={}
 	local function add(name,kind,size,center,color,shape,rotation,pivot)
+		if tier>1 then
+			local scale=if kind=="MotorHousing" then 1+(tier-1)*.10 elseif kind=="ChamberGlass" or kind=="DustFill" then 1+(tier-1)*.14 else 1
+			size=Vector3.new(size.X*scale,size.Y*scale,size.Z*scale)
+			if name=="MouthRail" then center=Vector3.new(center.X*(1+(tier-1)*.13),center.Y,item.NozzleZ+.15) end
+		end
 		local part=Instance.new("Part")
 		configure(part)
 		part.Name,part.Size,part.Color=name,size,color
@@ -121,17 +133,25 @@ local function fallback(tool)
 		local angle=i*math.pi/4
 		add("Blade"..i,"Turbine",Vector3.new(.2,.025,.05),Vector3.new(.18*math.cos(angle),.46,-.72+.18*math.sin(angle)),white,nil,CFrame.Angles(0,-angle,0),{0,.46,-.72})
 	end
-	for _,item in {{0,-.54,.85,.05},{0,-.26,.85,.05},{-.4,-.4,.05,.28},{.4,-.4,.05,.28}} do
-		add("MouthRail","MotorHousing",Vector3.new(item[3],item[4],.3),Vector3.new(item[1],item[2],-1.5),blue)
+	for _,rail in {{0,-.54,.85,.05},{0,-.26,.85,.05},{-.4,-.4,.05,.28},{.4,-.4,.05,.28}} do
+		add("MouthRail","MotorHousing",Vector3.new(rail[3],rail[4],.3),Vector3.new(rail[1],rail[2],-1.5),blue)
 	end
 	local logo=add("Logo","LogoPlate",Vector3.new(.05,.14,.34),Vector3.new(.49,.48,-.02),white)
-	wordmark(logo)
+	wordmark(logo,item.Id)
+	if tier>=4 then
+		for _,side in {-1,1} do
+			add("AuxiliaryMotor","MotorHousing",Vector3.new(.6,.48,.48),Vector3.new(side*.6,.65,.26),blue,Enum.PartType.Cylinder,CFrame.Angles(0,math.pi/2,0))
+		end
+	elseif tier==3 then
+		for index=-1,1 do add("CycloneCrown","MotorHousing",Vector3.new(.4,.34,.34),Vector3.new(index*.32,1.12,-.12),blue,Enum.PartType.Cylinder,CFrame.Angles(0,0,math.pi/2)) end
+	end
 	local light=add("PowerIndicator","StatusLights",Vector3.one*.08,Vector3.new(0,1.11,.06),Color3.fromRGB(93,212,208),Enum.PartType.Ball)
 	light.Material=Enum.Material.Neon
 	return {folder=folder,records=records,tool=tool,angle=0,fallback=true}
 end
 
 function Visuals.create(tool)
+	local Geometry=geometry(tool)
 	if tool:GetAttribute("ImportedVacuumVisual") then
 		local records={}
 		for _,record in Geometry.parts do
@@ -147,7 +167,7 @@ function Visuals.create(tool)
 	end
 	local ok,model=pcall(runtimeModel,tool)
 	if not ok then
-		warn("Dustfall MK1: actual runtime meshes unavailable. Import GameReady GLB for premium visuals. Using functional primitive fallback. "..tostring(model))
+		warn("Dustfall "..definition(tool).Id..": runtime meshes unavailable. Import its GameReady GLB for detailed visuals. Using provisional primitive fallback. "..tostring(model))
 		model=fallback(tool)
 	end
 	return model
@@ -155,13 +175,29 @@ end
 
 function Visuals.loading(tool) return fallback(tool) end
 
+function Visuals.preview(id,parent)
+	local tool=Instance.new("Tool")
+	tool.Name="Preview_"..id
+	tool:SetAttribute("EquipmentId",id)
+	local handle=Instance.new("Part")
+	handle.Name,handle.Transparency,handle.Anchored="Handle",1,true
+	handle.CFrame=CFrame.identity
+	handle.Parent=tool
+	tool.Parent=parent
+	local ok,model=pcall(Visuals.create,tool)
+	if not ok then tool:Destroy(); error(model) end
+	model.preview=true
+	Visuals.update(model,0,0,false)
+	return model
+end
+
 function Visuals.update(model,dt,ratio,suction)
 	local tool=model.tool
 	local handle=tool:FindFirstChild("Handle")
 	if not handle then return end
 	local active=if suction~=nil then suction else tool:GetAttribute("SuctionActive")==true
 	local smoothing=1-math.exp(-dt*12)
-	model.spin=(model.spin or 0)+((if active then Config.TurbineSpeed else 0)-(model.spin or 0))*smoothing
+	model.spin=(model.spin or 0)+((if active then definition(tool).Effects.TurbineSpeed else 0)-(model.spin or 0))*smoothing
 	model.fill=(model.fill or ratio)+(ratio-(model.fill or ratio))*smoothing
 	model.trigger=(model.trigger or 0)+((if active then -.16 else 0)-(model.trigger or 0))*smoothing
 	model.angle=(model.angle+dt*model.spin)%(math.pi*2)
@@ -195,6 +231,7 @@ function Visuals.destroy(model)
 	if model.released then return end
 	model.released=true
 	if model.folder then model.folder:Destroy() end
+	if model.preview then model.tool:Destroy() end
 	for _,entry in model.leases or {} do entry.refs-=1 end
 	discardUnused()
 end

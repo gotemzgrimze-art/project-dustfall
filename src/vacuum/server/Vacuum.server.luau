@@ -8,6 +8,7 @@ local Inventory=require(script.Parent.VacuumInventory)
 local Economy=require(script.Parent.EconomyService)
 local Sell=require(script.Parent.SellService)
 local Model=require(script.Parent.VacuumModel)
+local Equipment=require(script.Parent.EquipmentService)
 local Planet=require(Replicated.DustfallMoon.PlanetConfig)
 -- The existing dust service remains the single authoritative resource ledger.
 Replicated:WaitForChild("DustfallDust"):WaitForChild("DustChanges")
@@ -16,6 +17,7 @@ local intent=Instance.new("RemoteEvent")
 intent.Name,intent.Parent="VacuumIntent",Shared
 local states={}
 local initialized={}
+local spawnVersions={}
 Sell.start()
 
 local function stop(state)
@@ -28,26 +30,40 @@ local function valid(player,state)
 	local root=character and character:FindFirstChild("HumanoidRootPart")
 	local humanoid=character and character:FindFirstChildOfClass("Humanoid")
 	return character and root and humanoid and humanoid.Health>0 and state.tool and state.tool.Parent==character
+		and state.tool:GetAttribute("EquipmentId")==state.definition.Id
 		and state.nozzle and state.nozzle.Parent and (state.nozzle.WorldPosition-root.Position).Magnitude<=Config.MaxNozzleDistance
 end
 
-local function spawn(player,character)
+local function spawn(player,character,autoEquip)
+	spawnVersions[player]=(spawnVersions[player] or 0)+1
+	local version=spawnVersions[player]
 	local backpack=player:WaitForChild("Backpack",10)
-	if not backpack or player.Parent~=Players or player.Character~=character then return end
+	if not backpack or player.Parent~=Players or player.Character~=character or spawnVersions[player]~=version then return end
 	local old=states[player]
 	if old then stop(old); Model.releasePose(old); if old.tool then old.tool:Destroy() end end
-	local tool,nozzle=Model.create()
-	local state={tool=tool,nozzle=nozzle,active=false,tokens=0,lastIntent=0,lastPacket=-math.huge}
+	local definition=Equipment.selected(player)
+	local tool,nozzle=Model.create(definition)
+	local state={tool=tool,nozzle=nozzle,definition=definition,active=false,tokens=0,lastIntent=0,lastPacket=-math.huge}
 	states[player]=state
 	tool.Unequipped:Connect(function() stop(state); Model.releasePose(state) end)
 	tool.Parent=backpack
+	if autoEquip then
+		local humanoid=character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Health>0 then humanoid:EquipTool(tool) end
+	end
 end
+
+Equipment.start(function(player,_definition,autoEquip)
+	if player.Character then spawn(player,player.Character,autoEquip) end
+end)
 
 local function added(player)
 	if initialized[player] or player.Parent~=Players then return end
 	initialized[player]=true
 	Inventory.add(player)
-	task.spawn(Economy.open,player)
+	player:SetAttribute("EquippedVacuumId","MK1")
+	player:SetAttribute("VacuumOwned_MK1",true)
+	task.spawn(function() Economy.open(player); Equipment.restore(player) end)
 	player.CharacterAdded:Connect(function(character) task.spawn(spawn,player,character) end)
 	if player.Character then task.spawn(spawn,player,player.Character) end
 end
@@ -57,6 +73,8 @@ Players.PlayerRemoving:Connect(function(player)
 	if state then Model.releasePose(state) end
 	states[player]=nil
 	initialized[player]=nil
+	spawnVersions[player]=nil
+	Equipment.remove(player)
 	Sell.remove(player)
 	Inventory.remove(player)
 end)
@@ -82,6 +100,7 @@ RunService.PreSimulation:Connect(function(dt)
 	local elapsed=accumulated
 	if collect then accumulated=0 end
 	for player,state in states do
+		local definition=state.definition
 		local character=player.Character
 		local root=character and character:FindFirstChild("HumanoidRootPart")
 		if not valid(player,state) then stop(state); Model.releasePose(state); continue end
@@ -89,7 +108,7 @@ RunService.PreSimulation:Connect(function(dt)
 		local active=state.active and os.clock()-state.lastIntent<=Config.HoldTimeout and Inventory.room(player)>0
 		state.tool:SetAttribute("SuctionActive",active)
 		if not collect then continue end
-		state.tokens=Budget.advance(state.tokens,elapsed,Config.Rate,active)
+		state.tokens=Budget.advance(state.tokens,elapsed,definition.Rate,active,.15)
 		if state.tokens<1 then continue end
 		local up=(root.Position-Planet.Center).Unit
 		local origin=state.nozzle.WorldPosition
@@ -101,11 +120,11 @@ RunService.PreSimulation:Connect(function(dt)
 		ray.RespectCanCollide=true
 		-- A short nozzle-forward probe angled down in the local planetary frame.
 		local direction=state.nozzle.WorldCFrame.LookVector*1.1-up*2
-		local hit=workspace:Raycast(origin,direction.Unit*Config.Radius,ray)
-		if not hit or hit.Instance~=workspace.Terrain or (hit.Position-origin).Magnitude>Config.Radius then continue end
-		local removed=Dust.cleanAt(hit.Position,Config.Radius,math.min(1,Inventory.room(player)),function(point)
+		local hit=workspace:Raycast(origin,direction.Unit*definition.Radius,ray)
+		if not hit or hit.Instance~=workspace.Terrain or (hit.Position-origin).Magnitude>definition.Radius then continue end
+		local removed=Dust.cleanAt(hit.Position,definition.Radius,math.min(math.floor(state.tokens),Inventory.room(player)),function(point)
 			local delta=point-origin
-			if delta.Magnitude>Config.Radius or delta:Dot(state.nozzle.WorldCFrame.LookVector)<-0.25 then return false end
+			if delta.Magnitude>definition.Radius or delta:Dot(state.nozzle.WorldCFrame.LookVector)<-0.25 then return false end
 			local obstruction=workspace:Raycast(origin,delta,ray)
 			return not obstruction or (obstruction.Position-point).Magnitude<0.5
 		end)

@@ -2,6 +2,13 @@
 
 A Roblox Luau game.
 
+The [five-tier vacuum shop](docs/VACUUM_SHOP.md) adds an owner-specific outdoor
+workstation (E), Liquid Glass equipment cards/3D previews, fixed-price purchases,
+saved ownership/selection, and shared cleaning at 5–35 dust/s with 30–650 storage.
+MK2–MK5 have generated source/gameplay GLBs; original motor WAVs need uploading
+before audio IDs can be configured. Automated integration and asset checks are
+provided; native Studio gameplay, appearance and performance remain unverified.
+
 See the [gameplay logic audit](docs/GAMEPLAY_AUDIT.md) for verified fixes and the
 remaining Studio acceptance checks. Headless integration now exercises the actual
 vacuum scripts, two dust replicas, collector E callback, HUD selling controller,
@@ -30,7 +37,7 @@ Coins balance and storage meter read authoritative server state.
 The active build now also includes [full-Moon removable dust](docs/FULL_MOON_DUST.md).
 It adds sparse authoritative cleaning data and adaptive client visuals. The Studio
 hold-F debug bypass is now opt-in (`DustConfig.DebugEnabled=false` by default),
-so normal cleaning always fills inventory. MK1 adds the working Tool/inventory; shops remain inactive. Preferred mesh
+so normal cleaning always fills inventory. All five vacuums use this same ledger. Preferred mesh
 rendering needs Mesh/Image APIs; a labelled coarse wedge fallback is provided.
 Native visual quality, seams and performance still require Studio acceptance.
 

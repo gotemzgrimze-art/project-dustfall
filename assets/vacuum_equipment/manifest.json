@@ -1,0 +1,75 @@
+{
+  "MK2": {
+    "source_triangles": 52320,
+    "game_triangles": 8968,
+    "meshes": {
+      "MotorHousing_1": 1800,
+      "MotorHousing_2": 1800,
+      "MotorHousing_3": 80,
+      "WhiteShell": 1724,
+      "Mechanicals": 1048,
+      "ChamberGlass": 512,
+      "SafetyTrim": 1072,
+      "Turbine": 496,
+      "StatusLights": 280,
+      "Trigger": 48,
+      "DustFill": 96,
+      "LogoPlate": 12
+    }
+  },
+  "MK3": {
+    "source_triangles": 57248,
+    "game_triangles": 10024,
+    "meshes": {
+      "MotorHousing_1": 1800,
+      "MotorHousing_2": 1800,
+      "MotorHousing_3": 656,
+      "WhiteShell_1": 1800,
+      "WhiteShell_2": 404,
+      "Mechanicals": 1048,
+      "ChamberGlass": 512,
+      "SafetyTrim": 832,
+      "Turbine": 496,
+      "StatusLights": 520,
+      "Trigger": 48,
+      "DustFill": 96,
+      "LogoPlate": 12
+    }
+  },
+  "MK4": {
+    "source_triangles": 53112,
+    "game_triangles": 9376,
+    "meshes": {
+      "MotorHousing_1": 1800,
+      "MotorHousing_2": 1800,
+      "MotorHousing_3": 272,
+      "WhiteShell": 1508,
+      "Mechanicals": 1240,
+      "ChamberGlass": 512,
+      "SafetyTrim": 1312,
+      "Turbine": 496,
+      "StatusLights": 280,
+      "Trigger": 48,
+      "DustFill": 96,
+      "LogoPlate": 12
+    }
+  },
+  "MK5": {
+    "source_triangles": 57104,
+    "game_triangles": 10136,
+    "meshes": {
+      "MotorHousing_1": 1800,
+      "MotorHousing_2": 1800,
+      "MotorHousing_3": 272,
+      "WhiteShell": 1508,
+      "Mechanicals": 1496,
+      "ChamberGlass": 512,
+      "SafetyTrim": 1552,
+      "Turbine": 496,
+      "StatusLights": 544,
+      "Trigger": 48,
+      "DustFill": 96,
+      "LogoPlate": 12
+    }
+  }
+}

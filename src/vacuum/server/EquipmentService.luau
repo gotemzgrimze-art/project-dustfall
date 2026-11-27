@@ -1,0 +1,106 @@
+local Players=game:GetService("Players")
+local Shared=game:GetService("ReplicatedStorage").DustfallVacuum
+local Definitions=require(Shared.EquipmentDefinitions)
+local Economy=require(script.Parent.EconomyService)
+local Inventory=require(script.Parent.VacuumInventory)
+local Service={}
+local selected,jobs,lastRequest,shops={},{},{},{}
+local result,apply
+
+function Service.selected(player) return Definitions.ById[selected[player] or Definitions.Starter] end
+function Service.registerShop(player,anchor) shops[player]=anchor end
+function Service.openShop(player,anchor)
+	local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local humanoid=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if shops[player]~=anchor or not anchor.Parent or not root or not humanoid or humanoid.Health<=0 then return end
+	if (root.Position-anchor.Position).Magnitude>Definitions.InteractionRange then return end
+	result:FireClient(player,"Open")
+end
+
+function Service.restore(player)
+	local saved=Economy.equipment(player)
+	if not saved or player.Parent~=Players then return end
+	local definition=Definitions.ById[saved.equipped]
+	if not Inventory.beginEquipment(player,definition.Capacity) then return end
+	selected[player]=definition.Id
+	Inventory.finishEquipment(player,definition.Capacity)
+	player:SetAttribute("EquippedVacuumId",definition.Id)
+	apply(player,definition,false)
+end
+
+function Service.request(player,action,id)
+	if (action~="Buy" and action~="Equip") or typeof(id)~="string" or not Definitions.ById[id] then return end
+	if jobs[player] then return end
+	local now=os.clock()
+	if now-(lastRequest[player] or -math.huge)<Definitions.RequestCooldown then return end
+	lastRequest[player]=now
+	local function reject(reason) result:FireClient(player,reason,id) end
+	if not Economy.ready(player) then reject("Unavailable"); return end
+	local character=player.Character
+	local root=character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+	if not root or not humanoid or humanoid.Health<=0 then reject("Unavailable"); return end
+	local buying=action=="Buy"
+	if buying then
+		local anchor=shops[player]
+		if not anchor or not anchor.Parent or (root.Position-anchor.Position).Magnitude>Definitions.InteractionRange then reject("VisitShop"); return end
+	end
+	local saved=Economy.equipment(player)
+	if buying and saved.owned[id] then reject("Owned"); return end
+	if not buying and not saved.owned[id] then reject("NotOwned"); return end
+	local definition=Definitions.ById[id]
+	if not buying then
+		local ok,reason=Inventory.beginEquipment(player,definition.Capacity)
+		if not ok then reject(reason); return end
+	end
+	local job={}
+	jobs[player]=job
+	player:SetAttribute("EquipmentBusy",true)
+	result:FireClient(player,"Pending",id)
+	task.spawn(function()
+		while jobs[player]==job and player.Parent==Players do
+			local equipment,reason=Economy.changeEquipment(player,id,buying)
+			if equipment then
+				if jobs[player]~=job or player.Parent~=Players then return end
+				if not buying then
+					selected[player]=id
+					Inventory.finishEquipment(player,definition.Capacity)
+					player:SetAttribute("EquippedVacuumId",id)
+					apply(player,definition,true)
+				end
+				jobs[player]=nil
+				player:SetAttribute("EquipmentBusy",false)
+				result:FireClient(player,if buying then "Purchased" else "Equipped",id)
+				return
+			end
+			if reason=="InsufficientCoins" or reason=="NotOwned" or reason=="UnknownEquipment" then
+				if not buying then Inventory.cancelEquipment(player) end
+				jobs[player]=nil
+				player:SetAttribute("EquipmentBusy",false)
+				reject(reason)
+				return
+			end
+			if reason=="SessionLost" or reason=="Closed" then reject("SessionLost"); return end
+			-- Keep the same equipment ID and inventory lock after an uncertain write.
+			-- Purchases use durable ownership; no new transaction can overtake this job.
+			result:FireClient(player,"Pending",id)
+			task.wait(5)
+		end
+	end)
+end
+
+function Service.remove(player)
+	selected[player],jobs[player],lastRequest[player],shops[player]=nil,nil,nil,nil
+end
+function Service.start(callback)
+	apply=callback
+	local request=Instance.new("RemoteEvent")
+	request.Name,request.Parent="EquipmentRequest",Shared
+	result=Instance.new("RemoteEvent")
+	result.Name,result.Parent="EquipmentResult",Shared
+	request.OnServerEvent:Connect(function(player,...)
+		if select("#",...)~=2 then return end
+		Service.request(player,...)
+	end)
+end
+return Service

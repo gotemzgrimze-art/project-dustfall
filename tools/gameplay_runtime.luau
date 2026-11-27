@@ -184,8 +184,8 @@ services.ReplicatedStorage=Replicated
 services.RunService=Instance.new("RunService")
 function services.RunService:IsStudio() return false end
 services.ServerStorage=Instance.new("Folder")
-services.ServerScriptService={VacuumRuntime=script.Parent,DustRuntime=script.Parent}
-services.UserInputService={WindowFocusReleased=signal(),GetFocusedTextBox=function() return nil end}
+services.ServerScriptService={VacuumRuntime=script.Parent,DustRuntime=script.Parent,BaseRuntime=script.Parent}
+services.UserInputService={WindowFocusReleased=signal(),InputBegan=signal(),GetFocusedTextBox=function() return nil end}
 services.TweenService={Create=function(_,part,info,properties)
 	local tween={cancelled=false}
 	function tween:Cancel() self.cancelled=true end
@@ -279,6 +279,13 @@ local function equip(player,tool)
 	if previous then previous:Destroy() end
 	local grip=Instance.new("Motor6D"); grip.Name="RightGrip"; grip.Part0=player.Character.RightHand; grip.Part1=tool.Handle; grip.Parent=player.Character.RightHand
 	tool.Parent=player.Character
+end
+function methods:EquipTool(tool)
+	assert(self:IsA("Humanoid"))
+	for _,player in Players:GetPlayers() do
+		if player.Character==self.Parent then equip(player,tool); return end
+	end
+	error("No owner for test Humanoid")
 end
 local function frames(seconds,callback)
 	for i=1,math.ceil(seconds*60) do
