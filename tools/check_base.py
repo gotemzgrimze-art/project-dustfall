@@ -134,6 +134,7 @@ assert(math.abs(surface.CFrame:VectorToWorldSpace(Vector3.xAxis):Dot(baseFrame.U
 assert(surface.Anchored and surface.CanCollide and surface.CanQuery and not surface.CanTouch)
 local colliders=0
 for _,definition in Config.Buildings do
+ if definition.Id=="Garage" then continue end -- Separate garage factory is tested in check_robots.
  local model=Factory.stage(parent,definition,baseFrame)
  for _,part in model:GetDescendants() do
   if not part:IsA("BasePart") then continue end

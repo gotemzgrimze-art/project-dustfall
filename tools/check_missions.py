@@ -20,6 +20,8 @@ def entry(directory,name):
     parts.append('do local function entry()\n'+(root/f'src/{directory}/{name}.luau').read_text()+'\nend\nentry() end')
 module('vacuum/shared','ProgressionUnlocks')
 module('vacuum/shared','LevelConfig')
+module('base/shared','RobotDefinitions')
+module('base/shared','RobotState')
 for directory,names in [('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
     ('base/shared',['BaseConfig','BaseRules','BaseRecipes']),('dust/shared',['DustConfig','DustGrid','DustState','DustPlanner','DustSurface']),
     ('vacuum/shared',['EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','MissionTerminalRecipe','VacuumConfig','VacuumShopRecipe','CollectionBudget','EconomyConfig'])]:
@@ -28,7 +30,7 @@ for path in sorted((root/'src/vacuum/shared').glob('MK1Geometry_*.luau')):module
 module('vacuum/shared','MK1Geometry')
 for directory,names in [('dust/server',['DustService']),('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService']),
     ('base/server',['BasePlacementUtils','BaseModelFactory','ConstructionAnimationController','PurchasePadController']),
-    ('vacuum/server',['VacuumShopTerminal','MissionTerminal']),('base/server',['BaseConstructionService'])]:
+    ('vacuum/server',['VacuumShopTerminal','MissionTerminal']),('base/shared',['RobotRecipes']),('base/server',['RobotGarage','RobotNavigation','RobotMachine','RobotService','BaseConstructionService'])]:
     for name in names:module(directory,name)
 parts.append(r'''
 local a,rootA=newPlayer(1,10)

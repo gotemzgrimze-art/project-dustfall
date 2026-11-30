@@ -6,6 +6,8 @@ local Monetization=require(game:GetService("ReplicatedStorage").DustfallVacuum.M
 local Missions=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionDefinitions)
 local MissionState=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionState)
 local Levels=require(game:GetService("ReplicatedStorage").DustfallVacuum.LevelConfig)
+local RobotState=require(game:GetService("ReplicatedStorage").DustfallBase.RobotState)
+local Robots=require(game:GetService("ReplicatedStorage").DustfallBase.RobotDefinitions)
 local Ledger={}
 assert(Config.DUST_TO_COIN_RATE==1,"This economy requires exactly 1 Dust = 1 Coin")
 
@@ -81,7 +83,46 @@ function Ledger.claim(value,session,now,owner)
 	record.equipment=Ledger.equipment(record)
 	record.missions=MissionState.read(record.missions)
 	record.progression=Levels.read(record.progression)
+	record.robots=RobotState.read(record.robots)
 	return record
+end
+
+function Ledger.robotProgress(value,session,snapshot)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ record.robots=RobotState.merge(record.robots,snapshot)
+ return record
+end
+function Ledger.robotBuy(value,session,owner,now)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ local state=RobotState.read(record.robots)
+ if not state.owned.R1 then
+  if not Ledger.base(record,owner).purchased.GarageBuilt then return nil,"GarageRequired" end
+  if Levels.level(Levels.read(record.progression).totalXP)<Robots.R1.MinLevel then return nil,"LevelRequired" end
+  if record.Coins<Robots.R1.Price then return nil,"InsufficientCoins" end
+  record.Coins-=Robots.R1.Price
+  state.owned.R1={level=1,collected=0,delivered=0}
+ end
+ record.robots=state
+ record.leaseUntil=now+Config.LeaseSeconds
+ return record
+end
+function Ledger.robotDelivery(value,session,total,now)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ local state=RobotState.read(record.robots)
+ local robot=state.owned.R1
+ assert(robot and integer(total) and total<=robot.collected,"Unbacked robot delivery")
+ if total>robot.delivered then
+  local quantity=total-robot.delivered
+  assert(quantity<=Robots.R1.Capacity and record.Coins<=Config.MaxCoins-quantity,"Robot delivery overflow")
+  record.Coins+=quantity
+  robot.delivered=total
+ end -- An absolute delivered counter is the permanent idempotency key.
+ record.robots=state
+ record.leaseUntil=now+Config.LeaseSeconds
+ return record
 end
 
 function Ledger.progressionProgress(value,session,snapshot)

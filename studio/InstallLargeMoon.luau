@@ -1195,6 +1195,7 @@ local StorageFeedback=require(script.Parent.StorageFeedback)
 local EquipmentShop=require(script.Parent.EquipmentShop)
 local MonetizationShop=require(script.Parent.MonetizationShop)
 local MissionUI=require(script.Parent.MissionUIController)
+local RobotUI=require(script.Parent.RobotUIController)
 local ProgressionUI=require(script.Parent.ProgressionUIController)
 local Input=game:GetService("UserInputService")
 local HUD={}
@@ -1281,6 +1282,7 @@ function HUD:close()
 	self.monetization:clear()
 	self.missions:clear()
 	self.progression:clear()
+	self.robots:clear()
 	self.transition+=1
 	local token=self.transition
 	self.selected=nil
@@ -1297,6 +1299,7 @@ function HUD:open(name)
 	self.monetization:clear()
 	self.missions:clear()
 	self.progression:clear()
+	self.robots:clear()
 	self.selected=name
 	for key,select in self.selectors do select(key==name) end
 	self.shopSelect(name=="Shop")
@@ -1334,8 +1337,8 @@ function HUD:open(name)
 			table.insert(rows,(if Players.LocalPlayer:GetAttribute(definition.SaveKey) then "✓ " else "○ ")..definition.Name)
 		end
 		self.baseText=paragraph(table.concat(rows,"\n"))
-		paragraph("The collector and Sell Dust button share your 1 Dust = 1 Coin inventory. Future paid expansions are not enabled.")
-	elseif name=="Robots" then paragraph("Robot management is not available in this build. Robot purchases and upgrades are not connected.")
+		paragraph("The collector and Sell Dust button share your 1 Dust = 1 Coin inventory. Build the Robot Garage for 3,000 Coins at Level 30 after the collector. Other expansions are not enabled.")
+	elseif name=="Robots" then self.robots:render(self.body)
 	elseif name=="Planets" then
 		local config=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetConfig)
 		paragraph(string.format("Current world: Moon\nRadius: %g studs\n\nAdditional planetary operations are not available in this build.",config.Radius))
@@ -1483,6 +1486,7 @@ function HUD.get()
 	self.monetization=MonetizationShop.new(self)
 	self.missions=MissionUI.new(self)
 	self.progression=ProgressionUI.new(self)
+	self.robots=RobotUI.new(self)
 	for _,name in {"Coins","CoinsReady","SellingDust","EquipmentChanging","Dust","DustCapacity","ZoneCleaningPercent"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end
@@ -2228,7 +2232,7 @@ function Controller:details(total)
 	for _,tier in Unlocks.MissionTiers do table.insert(tiers,{tier[1],tier[2]..(if tier[1]>5 then " (FUTURE CONTENT)" else "")}) end
 	upcoming("NEXT MISSION TIER",tiers)
 	local buildings={}
-	for _,id in {"Storage","Solar","Workshop","Garage","Factory"} do table.insert(buildings,{Unlocks.Buildings[id],id.." (FUTURE CONTENT)"}) end
+	for _,id in {"Storage","Solar","Workshop","Garage","Factory"} do table.insert(buildings,{Unlocks.Buildings[id],id..(if id=="Garage" then "" else " (FUTURE CONTENT)")}) end
 	upcoming("NEXT BASE ELIGIBILITY",buildings)
 	table.insert(lines,"\n1 COLLECTED DUST = 1 XP. Selling and Robux purchases grant no XP. Level eligibility does not grant free equipment.")
 	return table.concat(lines,"\n\n")
@@ -2240,6 +2244,102 @@ function Controller:render(parent)
 	self.detail.TextTruncate=Enum.TextTruncate.None
 	self.detail.AutomaticSize=Enum.AutomaticSize.Y
 	self:refresh()
+end
+return Controller
+]=])
+install(client,"ModuleScript","RobotUIController",[=[local Players=game:GetService("Players")
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallBase")
+local Definitions=require(Shared.RobotDefinitions)
+local Config=Definitions.R1
+local Visuals=require(Shared.RobotVisualFactory)
+local Glass=require(script.Parent.GlassComponents)
+local Theme=require(script.Parent.LiquidGlassTheme)
+local Controller={}
+Controller.__index=Controller
+function Controller.new(hud)
+	local self=setmetatable({hud=hud},Controller)
+	local player=Players.LocalPlayer
+	for _,name in {"Coins","CoinsReady","PlayerLevel","GarageBuilt","RobotOwned_R1","RobotCargo","RobotLifetime","RobotDelivered","RobotActivity","RobotBattery","RobotDeployed","RobotBusy"} do
+		table.insert(hud.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
+	end
+	table.insert(hud.connections,game:GetService("UserInputService").InputBegan:Connect(function(input)
+		if hud.selected=="Robots" and (input.KeyCode==Enum.KeyCode.Escape or input.KeyCode==Enum.KeyCode.ButtonB) then hud:close() end
+	end))
+	hud.gui.Destroying:Once(function() self:clear() end)
+	task.spawn(function()
+		self.request=Shared:WaitForChild("RobotRequest")
+		local result=Shared:WaitForChild("RobotResult")
+		if not hud.gui.Parent then return end
+		table.insert(hud.connections,result.OnClientEvent:Connect(function(status,amount)
+			if status=="Open" then
+				if hud.selected~="Robots" or not hud.menu.Visible then hud:open("Robots") end
+			elseif status=="Delivered" then hud:notifySale(string.format("+%d COINS · ROBOT DELIVERY",amount),true)
+			else
+				self.message=({Purchased="LUNAR SWEEPER R1 PURCHASED",GarageRequired="BUILD YOUR ROBOT GARAGE FIRST",VisitGarage="VISIT THE TERMINAL INSIDE YOUR GARAGE TO BUY",
+					InsufficientCoins="NOT ENOUGH COINS",LevelRequired="REQUIRES LEVEL "..Config.MinLevel,SessionLost="SESSION UNAVAILABLE · PLEASE REJOIN"})[status] or status
+			end
+			self:refresh()
+		end))
+		self:refresh()
+	end)
+	return self
+end
+function Controller:clear()
+	if self.preview then self.preview.model:Destroy();self.preview=nil end
+	self.stats,self.status,self.button,self.tank,self.battery=nil,nil,nil,nil,nil
+end
+function Controller:render(parent)
+	local card=Glass.panel(parent,"LunarSweeperR1",UDim2.new(1,-12,0,560),UDim2.new())
+	Glass.text(card,"RobotName",Config.Name,UDim2.new(1,-28,0,28),UDim2.fromOffset(14,12),19)
+	local viewport=Instance.new("ViewportFrame")
+	viewport.Name,viewport.Size,viewport.Position="RobotPreview",UDim2.new(1,-28,0,160),UDim2.fromOffset(14,45)
+	viewport.BackgroundTransparency=1
+	viewport.Ambient,viewport.LightColor=Color3.fromRGB(170,185,205),Color3.fromRGB(255,247,233)
+	viewport.LightDirection=Vector3.new(-1,-1,-1)
+	viewport.Parent=card
+	local world=Instance.new("WorldModel");world.Parent=viewport
+	local camera=Instance.new("Camera")
+	camera.FieldOfView,camera.CFrame=36,CFrame.lookAt(Vector3.new(7,5,-8),Vector3.new(0,1.3,0),Vector3.yAxis)
+	camera.Parent,viewport.CurrentCamera=viewport,camera
+	self.preview=Visuals.create(world)
+	self.status=Glass.text(card,"RobotStatus","",UDim2.new(1,-28,0,52),UDim2.fromOffset(14,212),12,Theme.Colors.Cyan)
+	self.status.TextWrapped=true
+	self.stats=Glass.text(card,"RobotStatistics","",UDim2.new(1,-28,0,95),UDim2.fromOffset(14,270),12,Theme.Colors.Secondary)
+	self.stats.TextWrapped=true
+	self.tank=Glass.progress(card,"RobotTankBar",UDim2.fromOffset(14,371),UDim2.new(1,-28,0,7))
+	self.battery=Glass.progress(card,"RobotBatteryBar",UDim2.fromOffset(14,388),UDim2.new(1,-28,0,7))
+	self.button=Glass.button(card,"RobotAction","",UDim2.new(1,-28,0,46),UDim2.fromOffset(14,412),Theme.Colors.Warning)
+	self.button.TextSize=12
+	self.button.Activated:Connect(function() if self.action and self.button.Active and self.request then self.request:FireServer(self.action) end end)
+	local note=Glass.text(card,"RobotRules","Works near its garage. Returns to unload and recharge. Robot dust grants no player XP or manual contract progress.",UDim2.new(1,-28,0,76),UDim2.fromOffset(14,474),12,Theme.Colors.Secondary)
+	note.TextWrapped=true
+	self:refresh()
+end
+function Controller:refresh()
+	if not self.button then return end
+	local player=Players.LocalPlayer
+	local owned=player:GetAttribute("RobotOwned_R1")==true
+	local deployed=player:GetAttribute("RobotDeployed")==true
+	local cargo=player:GetAttribute("RobotCargo") or 0
+	local battery=player:GetAttribute("RobotBattery") or Config.Battery
+	local state=player:GetAttribute("RobotActivity") or "IDLE"
+	self.status.Text=(if owned then "OWNED · "..(if deployed then "DEPLOYED" else "RECALLED / DOCKED").." · "..state else "NOT OWNED · "..Config.Price.." COINS")..(if self.message then "\n"..self.message else "")
+	self.stats.Text=string.format("%g DUST / SECOND · %g STUD RADIUS · %g STUDS / SECOND\nTANK %d / %d%s · BATTERY %.0f%%\nLIFETIME CLEANED %d · COINS DELIVERED %d",Config.Rate,Config.Radius,Config.Speed,cargo,Config.Capacity,if cargo>=Config.Capacity then " FULL" else "",battery/Config.Battery*100,player:GetAttribute("RobotLifetime") or 0,player:GetAttribute("RobotDelivered") or 0)
+	self.tank(cargo/Config.Capacity,cargo>=Config.Capacity)
+	self.battery(battery/Config.Battery,battery<=Config.ReturnReserve)
+	Visuals.update(self.preview,CFrame.identity,0,0,cargo/Config.Capacity,state)
+	local label,action
+	if player:GetAttribute("CoinsReady")~=true then label="PROFILE CONNECTING…"
+	elseif player:GetAttribute("RobotBusy") then label="SAVING ROBOT PURCHASE…"
+	elseif not player:GetAttribute("GarageBuilt") then label="BUILD ROBOT GARAGE · LEVEL "..Config.MinLevel
+	elseif owned then label,action=if deployed then "RECALL" else "DEPLOY",if deployed then "Recall" else "Deploy"
+	elseif (player:GetAttribute("PlayerLevel") or 1)<Config.MinLevel then label="REQUIRES LEVEL "..Config.MinLevel
+	elseif (player:GetAttribute("Coins") or 0)<Config.Price then label="NOT ENOUGH COINS"
+	else label,action="BUY ROBOT — "..Config.Price.." COINS","Buy" end
+	self.action=action
+	self.button.Text=label
+	self.button.Active,self.button.Selectable=action~=nil and self.request~=nil,action~=nil and self.request~=nil
+	self.button.TextTransparency=if action then 0 else .4
 end
 return Controller
 ]=])
@@ -3632,7 +3732,7 @@ function Unlocks.milestones(level)
 		if tier[1]==level and level>1 then table.insert(results,string.upper(tier[2]).." MISSION TIER"..(if level>5 then " · FUTURE CONTENT" else " UNLOCKED")) end
 	end
 	for _,id in {"Storage","Solar","Workshop","Garage","Factory"} do
-		if Unlocks.Buildings[id]==level then table.insert(results,string.upper(id).." ELIGIBILITY · FUTURE CONTENT") end
+		if Unlocks.Buildings[id]==level then table.insert(results,if id=="Garage" then "ROBOT GARAGE CONSTRUCTION UNLOCKED" else string.upper(id).." ELIGIBILITY · FUTURE CONTENT") end
 	end
 	return results
 end
@@ -3662,6 +3762,8 @@ local Monetization=require(game:GetService("ReplicatedStorage").DustfallVacuum.M
 local Missions=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionDefinitions)
 local MissionState=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionState)
 local Levels=require(game:GetService("ReplicatedStorage").DustfallVacuum.LevelConfig)
+local RobotState=require(game:GetService("ReplicatedStorage").DustfallBase.RobotState)
+local Robots=require(game:GetService("ReplicatedStorage").DustfallBase.RobotDefinitions)
 local Ledger={}
 assert(Config.DUST_TO_COIN_RATE==1,"This economy requires exactly 1 Dust = 1 Coin")
 
@@ -3737,7 +3839,46 @@ function Ledger.claim(value,session,now,owner)
 	record.equipment=Ledger.equipment(record)
 	record.missions=MissionState.read(record.missions)
 	record.progression=Levels.read(record.progression)
+	record.robots=RobotState.read(record.robots)
 	return record
+end
+
+function Ledger.robotProgress(value,session,snapshot)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ record.robots=RobotState.merge(record.robots,snapshot)
+ return record
+end
+function Ledger.robotBuy(value,session,owner,now)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ local state=RobotState.read(record.robots)
+ if not state.owned.R1 then
+  if not Ledger.base(record,owner).purchased.GarageBuilt then return nil,"GarageRequired" end
+  if Levels.level(Levels.read(record.progression).totalXP)<Robots.R1.MinLevel then return nil,"LevelRequired" end
+  if record.Coins<Robots.R1.Price then return nil,"InsufficientCoins" end
+  record.Coins-=Robots.R1.Price
+  state.owned.R1={level=1,collected=0,delivered=0}
+ end
+ record.robots=state
+ record.leaseUntil=now+Config.LeaseSeconds
+ return record
+end
+function Ledger.robotDelivery(value,session,total,now)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ local state=RobotState.read(record.robots)
+ local robot=state.owned.R1
+ assert(robot and integer(total) and total<=robot.collected,"Unbacked robot delivery")
+ if total>robot.delivered then
+  local quantity=total-robot.delivered
+  assert(quantity<=Robots.R1.Capacity and record.Coins<=Config.MaxCoins-quantity,"Robot delivery overflow")
+  record.Coins+=quantity
+  robot.delivered=total
+ end -- An absolute delivered counter is the permanent idempotency key.
+ record.robots=state
+ record.leaseUntil=now+Config.LeaseSeconds
+ return record
 end
 
 function Ledger.progressionProgress(value,session,snapshot)
@@ -3871,6 +4012,7 @@ local Equipment=require(game:GetService("ReplicatedStorage").DustfallVacuum.Equi
 local Missions=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionDefinitions)
 local MissionState=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionState)
 local Levels=require(game:GetService("ReplicatedStorage").DustfallVacuum.LevelConfig)
+local RobotState=require(game:GetService("ReplicatedStorage").DustfallBase.RobotState)
 local name=Config.StoreName..(if RunService:IsStudio() then Config.StudioSuffix else "")
 local DataStores=game:GetService("DataStoreService")
 local store
@@ -3879,6 +4021,7 @@ type Account={session:string,ready:boolean,busy:boolean,expires:number,status:st
  closing:boolean?,coins:number?,sequence:number?,missionDirty:boolean?,xpDirty:boolean?,
  progression:{version:number,totalXP:number,collectionXP:number}?,
  missions:{version:number,active:string?,progress:number,claimed:{[string]:boolean}}?,
+ robots:any,robotDirty:boolean?,
  equipment:{version:number,equipped:string,owned:{[string]:boolean}}?,base:any}
 local accounts: {[any]: Account} = {}
 local shuttingDown=false
@@ -3902,6 +4045,13 @@ local function publish(player,account)
 	if account.equipment then
 		for id,item in Equipment.ById do if not item.Premium then player:SetAttribute("VacuumOwned_"..id,account.equipment.owned[id]==true) end end
 	end
+	if account.robots then
+		local robot=account.robots.owned.R1
+		player:SetAttribute("RobotOwned_R1",robot~=nil)
+		player:SetAttribute("RobotCargo",if robot then robot.collected-robot.delivered else 0)
+		player:SetAttribute("RobotLifetime",if robot then robot.collected else 0)
+		player:SetAttribute("RobotDelivered",if robot then robot.delivered else 0)
+	end
 	missionAttributes(player,account)
 	if account.progression then
 		local view=Levels.view(account.progression.totalXP)
@@ -3917,6 +4067,7 @@ local function update(player,account,transform)
 	account.busy=true
 	local snapshot=if account.missions then MissionState.read(account.missions) else nil
 	local xpSnapshot=if account.progression then Levels.read(account.progression) else nil
+	local robotSnapshot=if account.robots then RobotState.read(account.robots) else nil
 	-- UpdateAsync returns an extensible versioned profile; Ledger validates it.
 	local outcome: any = nil
 	local reason: string? = nil
@@ -3933,6 +4084,11 @@ local function update(player,account,transform)
 				end
 				if xpSnapshot then
 					local merged,message=Ledger.progressionProgress(old,account.session,xpSnapshot)
+					if not merged then reason=message;return nil end
+					old=merged
+				end
+				if robotSnapshot then
+					local merged,message=Ledger.robotProgress(old,account.session,robotSnapshot)
 					if not merged then reason=message;return nil end
 					old=merged
 				end
@@ -3955,6 +4111,10 @@ local function update(player,account,transform)
 		local savedXP=Levels.read(outcome.progression)
 		account.progression=Levels.merge(savedXP,account.progression)
 		account.xpDirty=account.progression.collectionXP>savedXP.collectionXP
+		local savedRobots=RobotState.read(outcome.robots)
+		account.robots=RobotState.merge(savedRobots,account.robots)
+		local robot,savedRobot=account.robots.owned.R1,savedRobots.owned.R1
+		account.robotDirty=robot~=nil and savedRobot~=nil and robot.collected>savedRobot.collected
 	end
 	return outcome,reason
 end
@@ -3994,6 +4154,35 @@ end
 function Economy.equipment(player)
 	local account=accounts[player]
 	return if Economy.ready(player) then Ledger.equipment({equipment=account.equipment}) else nil
+end
+
+function Economy.robots(player)
+ local account=accounts[player]
+ -- Read-only cargo remains visible while a saved-profile connection is paused.
+ return if account and account.robots then RobotState.read(account.robots) else nil
+end
+function Economy.collectRobot(player,units)
+ assert(Economy.ready(player),"Robot collection requires a ready session")
+ local account=accounts[player]
+ account.robots=RobotState.collect(account.robots,units)
+ account.robotDirty=true
+ publish(player,account)
+end
+function Economy.robotAction(player,action,total)
+ if not Economy.ready(player) then return nil,"Unavailable" end
+ local account=accounts[player]
+ local result,reason=update(player,account,function(old)
+  if action=="Buy" then return Ledger.robotBuy(old,account.session,player.UserId,os.time()) end
+  if action=="Deliver" then return Ledger.robotDelivery(old,account.session,total,os.time()) end
+  return nil,"InvalidAction"
+ end)
+ if not result then
+  if reason=="SessionLost" then account.ready=false;publish(player,account) end
+  return nil,reason
+ end
+ account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+ publish(player,account)
+ return RobotState.read(account.robots)
 end
 
 function Economy.progression(player)
@@ -4144,7 +4333,7 @@ task.spawn(function()
 	while not shuttingDown do
 		task.wait(Levels.SaveInterval)
 		for player,account in accounts do
-			if Economy.ready(player) and (account.missionDirty or account.xpDirty) and not account.busy then
+			if Economy.ready(player) and (account.missionDirty or account.xpDirty or account.robotDirty) and not account.busy then
 				task.spawn(function()
 					local result,reason=update(player,account,function(old) return Ledger.renew(old,account.session,os.time()) end)
 					if result then account.expires=result.leaseUntil
@@ -5567,13 +5756,13 @@ local Config={
 		{Id="Walls",Name="WALLS",Price=0,Prerequisites={"FloorBuilt"},Model="Walls",SaveKey="WallsBuilt",Position=Vector3.zero,Animation="Slide",Message="WALLS CONSTRUCTED"},
 		{Id="Roof",Name="ROOF",Price=0,Prerequisites={"WallsBuilt"},Model="Roof",SaveKey="RoofBuilt",Position=Vector3.zero,Animation="Lower",Message="ROOF COMPLETE"},
 		{Id="Collector",Name="DUST COLLECTOR",Price=0,Prerequisites={"RoofBuilt"},Model="Collector",SaveKey="DustCollectorBuilt",Position=Vector3.new(8,0,5),Animation="Rise",Message="DUST COLLECTOR ONLINE"},
+		{Id="Garage",Name="ROBOT GARAGE",Price=3000,Prerequisites={"DustCollectorBuilt"},Model="Garage",SaveKey="GarageBuilt",Position=Vector3.zero,Animation="Garage",Message="ROBOT GARAGE ONLINE"},
 	},
 	-- Deliberately not live pads: add models/functions before enabling paid content.
 	FutureBuildings={
 		{Id="Storage",Price=250,Prerequisites={"DustCollectorBuilt"}},
 		{Id="Solar",Price=500,Prerequisites={"DustCollectorBuilt"}},
 		{Id="Workshop",Price=1000,Prerequisites={"DustCollectorBuilt"}},
-		{Id="Garage",Price=3000,Prerequisites={"DustCollectorBuilt"}},
 		{Id="Factory",Price=5000,Prerequisites={"DustCollectorBuilt"}},
 	},
 }
@@ -5602,6 +5791,155 @@ function Rules.entry(state,inside,eligible)
 	return false
 end
 return Rules
+]=])
+install(baseshared,"ModuleScript","RobotDefinitions",[=[local Unlocks=require(game:GetService("ReplicatedStorage").DustfallVacuum.ProgressionUnlocks)
+return {
+	R1={Id="R1",Name="Lunar Sweeper R1",Price=2000,MinLevel=Unlocks.Buildings.Garage,
+		Rate=6,Radius=4,Capacity=60,Speed=12,Battery=100,
+		TravelDrain=.35,CleanDrain=.55,ReturnReserve=20,ChargeRate=10,
+		OperatingRadius=64,GridStep=8,MaxSlope=35,Clearance=1.6,
+		WheelRadius=.65,ChassisHeight=1.15,MaxCounter=1000000000000,
+		UnloadSeconds=2,RecoverySeconds=4,SearchWait=8,Tick=.1,MaxElapsed=.2,
+		Sound={MotorId="",SuctionId="",UnloadId=""}},
+	InteractionRange=12,RequestCooldown=.4,SaveInterval=3,
+}
+]=])
+install(baseshared,"ModuleScript","RobotRecipes",[=[-- Generated by tools/build_robots.py.
+return {["colors"]={["White"]={232,237,240},["Navy"]={50,78,100},["Dark"]={37,44,56},["Cyan"]={93,212,208},["Orange"]={246,184,93},["Glass"]={151,199,214},["Metal"]={143,159,173},["Green"]={116,216,153}},["components"]={["R1Body"]={{["shape"]="Panel",["size"]={3.5,0.5,4.1},["position"]={0,1,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.55,1.25,3.1},["position"]={-0.85,1.7,0.1},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.6,0.2,2.5},["position"]={-0.8,2.45,0.25},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2.3,0.5,0.8},["position"]={0,1,-2.15},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2,0.18,0.4},["position"]={0,0.82,-2.62},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2.3,0.12,0.12},["position"]={0,1.03,-2.65},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.55,0.35,2.2},["position"]={0,1.45,-0.1},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.1,0.3,1.9},["position"]={1.72,1.7,0},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.1,0.3,1.9},["position"]={-1.72,1.7,0},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.2,0.5,0.08},["position"]={0,2.05,-1.49},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.7,0.12,0.7},["position"]={0,2.6,-0.3},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.36,0.18,0.36},["position"]={0,2.7,-0.3},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.08,1.55,1.08},["position"]={0.75,1.68,0.45},["color"]="Glass",["rotation"]={0,0,0},["alpha"]=0.55},{["shape"]="Cylinder",["size"]={0.22,1.4,0.22},["position"]={0.75,1.68,0.45},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Ring",["size"]={1.12,0.07,1.12},["position"]={0.75,0.92,0.45},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Ring",["size"]={1.12,0.07,1.12},["position"]={0.75,2.48,0.45},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.5,0.24,0.12},["position"]={-1.2,1.55,-1.54},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.5,0.14,0.12},["position"]={-1.2,1.45,1.62},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.5,0.24,0.12},["position"]={1.2,1.55,-1.54},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.5,0.14,0.12},["position"]={1.2,1.45,1.62},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.28,3.8,0.28},["position"]={0,0.95,-1.2},["color"]="Metal",["rotation"]={0,0,90},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.28,3.8,0.28},["position"]={0,0.95,0},["color"]="Metal",["rotation"]={0,0,90},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.28,3.8,0.28},["position"]={0,0.95,1.2},["color"]="Metal",["rotation"]={0,0,90},["alpha"]=0},{["shape"]="Panel",["size"]={0.7,0.08,0.14},["position"]={-0.75,2.37,-0.9},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.7,0.08,0.14},["position"]={-0.75,2.37,-0.5},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.7,0.08,0.14},["position"]={-0.75,2.37,-0.1},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.7,0.08,0.14},["position"]={-0.75,2.37,0.3},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.7,0.08,0.14},["position"]={-0.75,2.37,0.7},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.24,0.13,0.24},["position"]={-1.5,2.15,-1.2},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.24,0.13,0.24},["position"]={-1.5,2.15,0},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.24,0.13,0.24},["position"]={-1.5,2.15,1.2},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.24,0.13,0.24},["position"]={1.5,2.15,-1.2},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.24,0.13,0.24},["position"]={1.5,2.15,0},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.24,0.13,0.24},["position"]={1.5,2.15,1.2},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0}},["R1Wheel"]={{["shape"]="Cylinder",["size"]={1.3,0.48,1.3},["position"]={0,0,0},["color"]="Dark",["rotation"]={0,0,90},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.8,0.52,0.8},["position"]={0,0,0},["color"]="Navy",["rotation"]={0,0,90},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.36,0.56,0.36},["position"]={0,0,0},["color"]="Orange",["rotation"]={0,0,90},["alpha"]=0},{["shape"]="Panel",["size"]={0.52,0.09,0.18},["position"]={0,0,0},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.52,0.09,0.18},["position"]={0,0,0},["color"]="Metal",["rotation"]={45,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.52,0.09,0.18},["position"]={0,0,0},["color"]="Metal",["rotation"]={90,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.52,0.09,0.18},["position"]={0,0,0},["color"]="Metal",["rotation"]={135,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.52,0.09,0.18},["position"]={0,0,0},["color"]="Metal",["rotation"]={180,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.52,0.09,0.18},["position"]={0,0,0},["color"]="Metal",["rotation"]={225,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.52,0.09,0.18},["position"]={0,0,0},["color"]="Metal",["rotation"]={270,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.52,0.09,0.18},["position"]={0,0,0},["color"]="Metal",["rotation"]={315,0,0},["alpha"]=0}},["R1Sensor"]={{["shape"]="Cylinder",["size"]={0.56,0.18,0.56},["position"]={0,0,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.85,0.3,0.35},["position"]={0,0.18,0},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.45,0.12,0.06},["position"]={0,0.18,-0.2},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0}},["R1Fan"]={{["shape"]="Cylinder",["size"]={0.6,0.08,0.6},["position"]={0,0,0},["color"]="Navy",["rotation"]={90,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.2,0.12,0.2},["position"]={0,0,0},["color"]="Cyan",["rotation"]={90,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.52,0.08,0.05},["position"]={0,0,0},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.52,0.08,0.05},["position"]={0,0,0},["color"]="Metal",["rotation"]={0,0,60},["alpha"]=0},{["shape"]="Panel",["size"]={0.52,0.08,0.05},["position"]={0,0,0},["color"]="Metal",["rotation"]={0,0,120},["alpha"]=0},{["shape"]="Panel",["size"]={0.52,0.08,0.05},["position"]={0,0,0},["color"]="Metal",["rotation"]={0,0,180},["alpha"]=0},{["shape"]="Panel",["size"]={0.52,0.08,0.05},["position"]={0,0,0},["color"]="Metal",["rotation"]={0,0,240},["alpha"]=0},{["shape"]="Panel",["size"]={0.52,0.08,0.05},["position"]={0,0,0},["color"]="Metal",["rotation"]={0,0,300},["alpha"]=0}},["GarageFoundation"]={{["shape"]="Panel",["size"]={22,0.6,18},["position"]={0,-0.1,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={20.5,0.18,16.5},["position"]={0,0.3,0},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.05,0.025,16},["position"]={-8,0.41,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.05,0.025,16},["position"]={-4,0.41,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.05,0.025,16},["position"]={0,0.41,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.05,0.025,16},["position"]={4,0.41,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.05,0.025,16},["position"]={8,0.41,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.15,0.04,14},["position"]={-8,0.44,0},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.15,0.04,14},["position"]={8,0.44,0},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.0,1.5,1.0},["position"]={-9,-0.7,-7},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Ring",["size"]={1.2,0.09,1.2},["position"]={-9,-0.1,-7},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.0,1.5,1.0},["position"]={-9,-0.7,7},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Ring",["size"]={1.2,0.09,1.2},["position"]={-9,-0.1,7},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.0,1.5,1.0},["position"]={9,-0.7,-7},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Ring",["size"]={1.2,0.09,1.2},["position"]={9,-0.1,-7},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.0,1.5,1.0},["position"]={9,-0.7,7},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Ring",["size"]={1.2,0.09,1.2},["position"]={9,-0.1,7},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0}},["GarageFrame"]={{["shape"]="Cylinder",["size"]={1.0,9,1.0},["position"]={-10.5,4.9,-8.5},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.2,0.4,1.2},["position"]={-10.5,0.8,-8.5},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,3,0.14},["position"]={-10.5,5,-9.1},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.0,9,1.0},["position"]={-10.5,4.9,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.2,0.4,1.2},["position"]={-10.5,0.8,0},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,3,0.14},["position"]={-10.5,5,-0.6},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.0,9,1.0},["position"]={-10.5,4.9,8.5},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.2,0.4,1.2},["position"]={-10.5,0.8,8.5},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,3,0.14},["position"]={-10.5,5,7.9},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.0,9,1.0},["position"]={10.5,4.9,-8.5},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.2,0.4,1.2},["position"]={10.5,0.8,-8.5},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,3,0.14},["position"]={10.5,5,-9.1},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.0,9,1.0},["position"]={10.5,4.9,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.2,0.4,1.2},["position"]={10.5,0.8,0},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,3,0.14},["position"]={10.5,5,-0.6},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={1.0,9,1.0},["position"]={10.5,4.9,8.5},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.2,0.4,1.2},["position"]={10.5,0.8,8.5},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,3,0.14},["position"]={10.5,5,7.9},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={22,1,1.2},["position"]={0,9.4,-8.5},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={9,0.12,0.16},["position"]={0,8.7,-9.2},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0}},["GaragePanels"]={{["shape"]="Panel",["size"]={0.7,7.8,5.3},["position"]={-10.5,4.7,-5.6},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,1.8,4.7},["position"]={-10.92,2,-5.6},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.7,7.8,5.3},["position"]={-10.5,4.7,0},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,1.8,4.7},["position"]={-10.92,2,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.7,7.8,5.3},["position"]={-10.5,4.7,5.6},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,1.8,4.7},["position"]={-10.92,2,5.6},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.7,7.8,5.3},["position"]={10.5,4.7,-5.6},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,1.8,4.7},["position"]={10.92,2,-5.6},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.7,7.8,5.3},["position"]={10.5,4.7,0},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,1.8,4.7},["position"]={10.92,2,0},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.7,7.8,5.3},["position"]={10.5,4.7,5.6},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,1.8,4.7},["position"]={10.92,2,5.6},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={21,8,0.6},["position"]={0,4.8,8.5},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={4.8,7.8,0.7},["position"]={-8,4.7,-8.5},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={4.8,7.8,0.7},["position"]={8,4.7,-8.5},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={3,0.14,0.1},["position"]={-7.7,2,-8.92},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2.7,2.1,0.1},["position"]={-7.7,5.7,-8.94},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={3,0.14,0.1},["position"]={7.7,2,-8.92},["color"]="Orange",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2.7,2.1,0.1},["position"]={7.7,5.7,-8.94},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.1,0.12,3.4},["position"]={-8.3,3,7.9},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.1,0.12,3.4},["position"]={-8.3,3.4,7.9},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.1,0.12,3.4},["position"]={-8.3,3.8,7.9},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.1,0.12,3.4},["position"]={8.3,3,7.9},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.1,0.12,3.4},["position"]={8.3,3.4,7.9},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.1,0.12,3.4},["position"]={8.3,3.8,7.9},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0}},["GarageRoof"]={{["shape"]="Panel",["size"]={5.6,0.7,18},["position"]={-8.25,9.581249999999999,0},["color"]="Navy",["rotation"]={0,0,9.075000000000001},["alpha"]=0},{["shape"]="Panel",["size"]={5.2,0.3,17.6},["position"]={-8.25,10.081249999999999,0},["color"]="White",["rotation"]={0,0,9.075000000000001},["alpha"]=0},{["shape"]="Panel",["size"]={5.6,0.7,18},["position"]={-2.75,10.13125,0},["color"]="Navy",["rotation"]={0,0,3.0250000000000004},["alpha"]=0},{["shape"]="Panel",["size"]={5.2,0.3,17.6},["position"]={-2.75,10.63125,0},["color"]="White",["rotation"]={0,0,3.0250000000000004},["alpha"]=0},{["shape"]="Panel",["size"]={5.6,0.7,18},["position"]={2.75,10.13125,0},["color"]="Navy",["rotation"]={0,0,-3.0250000000000004},["alpha"]=0},{["shape"]="Panel",["size"]={5.2,0.3,17.6},["position"]={2.75,10.63125,0},["color"]="White",["rotation"]={0,0,-3.0250000000000004},["alpha"]=0},{["shape"]="Panel",["size"]={5.6,0.7,18},["position"]={8.25,9.581249999999999,0},["color"]="Navy",["rotation"]={0,0,-9.075000000000001},["alpha"]=0},{["shape"]="Panel",["size"]={5.2,0.3,17.6},["position"]={8.25,10.081249999999999,0},["color"]="White",["rotation"]={0,0,-9.075000000000001},["alpha"]=0},{["shape"]="Panel",["size"]={4,0.7,3},["position"]={5,11,3},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.28,3,0.28},["position"]={-5,12,4},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Ring",["size"]={1.3,0.08,1.3},["position"]={-5,12.7,4},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Cylinder",["size"]={0.4,0.2,0.4},["position"]={-5,13.6,4},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.16,0.16,2.4},["position"]={3.7,11.45,3},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.16,0.16,2.4},["position"]={4.2,11.45,3},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.16,0.16,2.4},["position"]={4.7,11.45,3},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.16,0.16,2.4},["position"]={5.2,11.45,3},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.16,0.16,2.4},["position"]={5.7,11.45,3},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.16,0.16,2.4},["position"]={6.2,11.45,3},["color"]="Dark",["rotation"]={0,0,0},["alpha"]=0}},["GarageDoor"]={{["shape"]="Panel",["size"]={10.7,7.8,0.35},["position"]={0,4.6,-8.7},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={10.1,1,0.25},["position"]={0,1.5,-8.96},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={8,0.06,0.08},["position"]={0,1.1,-9.12},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={10.1,1,0.25},["position"]={0,2.7,-8.96},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={8,0.06,0.08},["position"]={0,2.3000000000000003,-9.12},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={10.1,1,0.25},["position"]={0,3.9,-8.96},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={8,0.06,0.08},["position"]={0,3.5,-9.12},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={10.1,1,0.25},["position"]={0,5.1,-8.96},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={8,0.06,0.08},["position"]={0,4.699999999999999,-9.12},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={10.1,1,0.25},["position"]={0,6.3,-8.96},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={8,0.06,0.08},["position"]={0,5.8999999999999995,-9.12},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={10.1,1,0.25},["position"]={0,7.5,-8.96},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={8,0.06,0.08},["position"]={0,7.1,-9.12},["color"]="Metal",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2.7,0.18,0.1},["position"]={0,4.2,-9.2},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0}},["GarageDock"]={{["shape"]="Panel",["size"]={5,0.12,6},["position"]={0,0.5,3},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={4.5,0.04,0.14},["position"]={0,0.59,5.4},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2,1.5,0.8},["position"]={0,1.3,6.7},["color"]="White",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={1.6,0.08,0.08},["position"]={0,1.7,6.22},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2.5,3.5,1},["position"]={7,2.25,2},["color"]="Navy",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={2.1,1.7,0.18},["position"]={7,3,1.4},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,0.05,5.4},["position"]={-2.2,0.59,3},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0},{["shape"]="Panel",["size"]={0.12,0.05,5.4},["position"]={2.2,0.59,3},["color"]="Cyan",["rotation"]={0,0,0},["alpha"]=0}}}}
+]=])
+install(baseshared,"ModuleScript","RobotState",[=[-- Durable ownership and absolute counters. Activity/battery are session-only.
+local Definitions=require(script.Parent.RobotDefinitions)
+local State={}
+local function integer(n,max)
+	return type(n)=="number" and n==n and n>=0 and n%1==0 and n<=max
+end
+function State.read(source)
+	if source==nil then return {version=1,owned={}} end
+	assert(type(source)=="table" and source.version==1 and type(source.owned)=="table","Invalid saved robots; refusing reset")
+	local state=table.clone(source)
+	state.owned=table.clone(source.owned)
+	local item=source.owned.R1
+	if item then
+		assert(type(item)=="table" and integer(item.level,100) and item.level>=1
+			and integer(item.collected,Definitions.R1.MaxCounter) and integer(item.delivered,Definitions.R1.MaxCounter)
+			and item.collected>=item.delivered and item.collected-item.delivered<=Definitions.R1.Capacity,"Invalid robot cargo/counters")
+		state.owned.R1=table.clone(item)
+	end
+	return state
+end
+function State.collect(source,units)
+	local state=State.read(source)
+	local item=state.owned.R1
+	assert(item and integer(units,Definitions.R1.Capacity),"Invalid robot collection")
+	assert(item.collected-item.delivered+units<=Definitions.R1.Capacity and item.collected<=Definitions.R1.MaxCounter-units,"Robot overflow")
+	item.collected+=units
+	return state
+end
+function State.merge(saved,snapshot)
+	local state=State.read(saved)
+	if not snapshot then return state end
+	local incoming=State.read(snapshot).owned.R1
+	local item=state.owned.R1
+	if item and incoming then item.collected=math.max(item.collected,incoming.collected) end
+	return State.read(state)
+end
+return State
+]=])
+install(baseshared,"ModuleScript","RobotVisualFactory",[=[-- Client/Viewport-only geometry. Server movement replicates one proxy per rover.
+local Replicated=game:GetService("ReplicatedStorage")
+local Recipes=require(script.Parent.RobotRecipes)
+local Config=require(script.Parent.RobotDefinitions).R1
+local Factory={}
+local function component(parent,name)
+	local templates=Replicated:FindFirstChild("DustfallRobotAssets")
+	local source=templates and templates:FindFirstChild(name)
+	local model
+	if source then model=source:Clone();model:PivotTo(CFrame.identity)
+	else
+		model=Instance.new("Model")
+		model.Name=name
+		for _,entry in Recipes.components[name] do
+			local part=Instance.new("Part")
+			part.Name=entry.color
+			part.Size=Vector3.new(table.unpack(entry.size))
+			part.CFrame=CFrame.new(table.unpack(entry.position))*CFrame.fromEulerAnglesXYZ(math.rad(entry.rotation[1]),math.rad(entry.rotation[2]),math.rad(entry.rotation[3]))
+			if entry.shape=="Cylinder" then
+				part.Shape=Enum.PartType.Cylinder
+				part.Size=Vector3.new(entry.size[2],entry.size[1],entry.size[3])
+				part.CFrame*=CFrame.Angles(0,0,math.pi/2)
+			elseif entry.shape=="Ring" then
+				-- Lightweight native ring proxy. Imported GLB preserves open torus geometry.
+				part.Shape=Enum.PartType.Cylinder
+				part.Size=Vector3.new(entry.size[2],entry.size[1],entry.size[3])
+				part.CFrame*=CFrame.Angles(0,0,math.pi/2)
+			end
+			part.Transparency=entry.alpha
+			part.Color=Color3.fromRGB(table.unpack(Recipes.colors[entry.color]))
+			part.Material=if entry.color=="Cyan" then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			part.Parent=model
+		end
+		model:SetAttribute("ProvisionalNativeVisual",true)
+	end
+	model.WorldPivot=CFrame.identity
+	for _,part in model:GetDescendants() do if part:IsA("BasePart") then part.Anchored,part.CanCollide,part.CanTouch,part.CanQuery=true,false,false,false end end
+	model.Parent=parent
+	return model
+end
+function Factory.create(parent)
+	local model=Instance.new("Model")
+	model.Name,model.WorldPivot="LunarSweeperR1Visual",CFrame.identity
+	model.Parent=parent
+	local body=component(model,"R1Body")
+	local sensor=component(model,"R1Sensor")
+	local fan=component(model,"R1Fan")
+	local wheels={}
+	for _,x in {-1.95,1.95} do for _,z in {-1.25,0,1.25} do
+		table.insert(wheels,{model=component(model,"R1Wheel"),offset=CFrame.new(x,.65,z)})
+	end end
+	local fill=Instance.new("Part")
+	fill.Name,fill.Shape="DustFill",Enum.PartType.Cylinder
+	fill.Anchored,fill.CanCollide,fill.CanTouch,fill.CanQuery=true,false,false,false
+	fill.Color,fill.Material=Color3.fromRGB(153,152,154),Enum.Material.SmoothPlastic
+	fill.Parent=model
+	local brand=Instance.new("Part")
+ brand.Name,brand.Size,brand.Transparency="DustfallMark",Vector3.new(1.2,.45,.02),1
+ brand.Anchored,brand.CanCollide,brand.CanTouch,brand.CanQuery=true,false,false,false
+ brand.Parent=model
+ local gui=Instance.new("SurfaceGui")
+ gui.Face,gui.CanvasSize,gui.LightInfluence,gui.Parent=Enum.NormalId.Front,Vector2.new(240,90),0,brand
+ local text=Instance.new("TextLabel")
+ text.Size,text.BackgroundTransparency=UDim2.fromScale(1,1),1
+ text.Text,text.Font,text.TextSize,text.TextColor3="DUSTFALL / R1",Enum.Font.GothamBold,26,Color3.fromRGB(50,78,100)
+ text.Parent=gui
+ local status=Instance.new("Part")
+ status.Name,status.Size="RobotStatus",Vector3.new(.4,.08,.28)
+ status.Anchored,status.CanCollide,status.CanTouch,status.CanQuery=true,false,false,false
+ status.Material,status.Parent=Enum.Material.Neon,model
+ local visual={model=model,body=body,wheels=wheels,sensor=sensor,fan=fan,fill=fill,status=status,brand=brand,spin=0,sensorSpin=0,fanSpin=0}
+	Factory.update(visual,CFrame.identity,0,0,0,"IDLE")
+	return visual
+end
+function Factory.update(visual,pose,dt,speed,ratio,state)
+	visual.spin+=speed*dt/Config.WheelRadius
+	visual.fanSpin+=dt*(if state=="CLEANING" then 35 else 0)
+	visual.fan:PivotTo(pose*CFrame.new(0,1.15,-2.86)*CFrame.Angles(0,0,visual.fanSpin))
+	visual.status.CFrame=pose*CFrame.new(-.7,2.6,.45)
+	visual.status.Color=Color3.fromRGB(93,212,208)
+	visual.status.Transparency=if state=="IDLE" then .7 elseif state=="CHARGING" then .25+.2*math.sin(visual.sensorSpin*3) else .05
+	visual.sensorSpin+=dt*(if state=="IDLE" then 0 else .9)
+	visual.body:PivotTo(pose)
+	visual.brand.CFrame=pose*CFrame.new(-.85,1.85,-1.49)
+	visual.sensor:PivotTo(pose*CFrame.new(0,2.8,-.3)*CFrame.Angles(0,visual.sensorSpin,0))
+	for index,wheel in visual.wheels do
+  local suspension=if speed>.1 then math.sin(visual.spin*.8+index)*.025 else 0
+  wheel.model:PivotTo(pose*wheel.offset*CFrame.new(0,suspension,0)*CFrame.Angles(visual.spin,0,0))
+ end
+	local height=math.max(.02,1.35*math.clamp(ratio,0,1))
+	visual.fill.Size=Vector3.new(height,.88,.88)
+	visual.fill.Transparency=if ratio<=0 then 1 else .1
+	visual.fill.CFrame=pose*CFrame.new(.75,1+height/2,.45)*CFrame.Angles(0,0,math.pi/2)
+end
+return Factory
 ]=])
 install(baseserver,"Script","Base",[=[local Players=game:GetService("Players")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallBase")
@@ -5640,6 +5978,8 @@ local Sell=require(Vacuum.SellService)
 local Shop=require(Vacuum.VacuumShopTerminal)
 local MissionTerminal=require(Vacuum.MissionTerminal)
 local Dust=require(game:GetService("ServerScriptService").DustRuntime.DustService)
+local Garage=require(script.Parent.RobotGarage)
+local Robots=require(script.Parent.RobotService)
 local Tween=game:GetService("TweenService")
 local Service={plots={}}
 local slots={}
@@ -5701,9 +6041,16 @@ end
 
 local function construct(plot,definition,animate)
 	local cf=plot.frame*CFrame.new(definition.Position)
-	local model=Factory.stage(plot.model,definition,cf)
+	local garage
+	local model
+	if definition.Id=="Garage" then
+		garage=Garage.build(plot);cf=garage.frame;model=garage.model
+		Dust.clearFootprint(cf,24,20)
+		Dust.clearFootprint(cf*CFrame.new(0,0,-13),12,10)
+	else model=Factory.stage(plot.model,definition,cf) end
 	if animate then Animation.play(model,plot.frame,definition.Animation) end
 	if plot.cancelled then return end
+	if garage then Robots.register(plot.owner,garage);plot.garage=garage end
 	if definition.Id=="Floor" then foundation(plot,model) end
 	if definition.Id=="Collector" then collector(plot,model,cf) end
 	if definition.Id=="Walls" then
@@ -5812,6 +6159,7 @@ function Service.remove(player)
 	local plot=Service.plots[player]
 	if not plot then return end
 	plot.cancelled=true
+	Robots.remove(player)
 	if plot.model then plot.model:Destroy() end
 	slots[plot.slot],Service.plots[player]=nil,nil
 end
@@ -5847,7 +6195,7 @@ function Service.step(dt)
 		end
 	end
 end
-function Service.start(folder,remote) container,notices=folder,remote end
+function Service.start(folder,remote) container,notices=folder,remote;Robots.start() end
 return Service
 ]=])
 install(baseserver,"ModuleScript","BaseModelFactory",[=[local Shared=game:GetService("ReplicatedStorage").DustfallBase
@@ -5957,7 +6305,7 @@ function Factory.pad(parent,cf,owner,definition)
 	text.Name,text.BackgroundTransparency,text.Size="PriceLabel",1,UDim2.fromScale(1,1)
 	text.Font,text.TextSize=Enum.Font.GothamBold,14
 	text.TextColor3,text.TextStrokeTransparency=Color3.new(1,1,1),.3
-	text.Text="BUILD "..definition.Name.."\n"..(if definition.Price==0 then "FREE" else definition.Price.." COINS")
+	text.Text="BUILD "..definition.Name.."\n"..(if definition.Price==0 then "FREE" else definition.Price.." COINS")..(if (definition.MinLevel or 1)>1 then "\nREQUIRES LEVEL "..definition.MinLevel else "")
 	text.Parent=gui
 	return model,surface
 end
@@ -5998,17 +6346,17 @@ local Animation={}
 function Animation.play(model,frame,mode)
 	local parts={}
 	for _,part in model:GetDescendants() do if part:IsA("BasePart") then table.insert(parts,part) end end
-	table.sort(parts,function(a,b) return a:GetAttribute("AssemblyOrder")<b:GetAttribute("AssemblyOrder") end)
+	table.sort(parts,function(a,b) return (a:GetAttribute("AssemblyOrder") or 0)<(b:GetAttribute("AssemblyOrder") or 0) end)
 	local finishes={}
 	for index,part in parts do
 		local target,alpha,collision,query=part.CFrame,part.Transparency,part.CanCollide,part.CanQuery
 		finishes[part]={target,alpha,collision,query}
-		local offset=if mode=="Lower" then Vector3.new(0,5,0) elseif mode=="Slide" then Vector3.new(0,-3,-2) else Vector3.new(0,-2,0)
+		local offset=if mode=="Garage" and (part:GetAttribute("AssemblyOrder") or 0)>=4 then Vector3.new(0,4,0) elseif mode=="Lower" then Vector3.new(0,5,0) elseif mode=="Slide" then Vector3.new(0,-3,-2) else Vector3.new(0,-2,0)
 		part.CFrame=target+frame:VectorToWorldSpace(offset)
 		part.Transparency=1
 		part.CanCollide,part.CanQuery=false,false
 		-- A bounded stagger keeps even detailed assemblies near two seconds.
-		task.delay((index-1)/math.max(1,#parts)*.9,function()
+		task.delay((index-1)/math.max(1,#parts)*(if mode=="Garage" then 1.8 else .9),function()
 			if not part.Parent then return end
 			Tween:Create(part,TweenInfo.new(.8,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{CFrame=target,Transparency=alpha}):Play()
 		end)
@@ -6017,7 +6365,7 @@ function Animation.play(model,frame,mode)
 		local source=model:FindFirstChildWhichIsA("BasePart",true)
 		if source then local sound=Instance.new("Sound"); sound.SoundId=Config.ConstructionSoundId; sound.Volume=.3; sound.Parent=source; sound:Play(); game:GetService("Debris"):AddItem(sound,6) end
 	end
-	task.wait(Config.ConstructionSeconds)
+	task.wait(if mode=="Garage" then 3 else Config.ConstructionSeconds)
 	if not model.Parent then return end
 	for part,finish in finishes do
 		if part.Parent then part.CFrame,part.Transparency,part.CanCollide,part.CanQuery=finish[1],finish[2],finish[3],finish[4] end
@@ -6044,6 +6392,592 @@ function Controller.step(plot,canPurchase)
 	return Rules.entry(plot.entry,inside,canPurchase)
 end
 return Controller
+]=])
+install(baseserver,"ModuleScript","RobotGarage",[=[local Replicated=game:GetService("ReplicatedStorage")
+local Planet=require(Replicated.DustfallMoon.PlanetConfig)
+local Surface=require(Replicated.DustfallMoon.PlanetSurfaceUtilities)
+local Factory=require(script.Parent.BaseModelFactory)
+local Recipes=require(Replicated.DustfallBase.RobotRecipes)
+local Definitions=require(Replicated.DustfallBase.RobotDefinitions)
+local Placement=require(script.Parent.BasePlacementUtils)
+local Garage={}
+function Garage.build(plot)
+	-- Outer side of each plot, away from the other player's station.
+	local sign=if plot.slot%2==1 then -1 else 1
+	local grounded=Placement.ground(plot.frame,Vector3.new(sign*36,0,0))
+	local up=(grounded.Position-Planet.Center).Unit
+	local cf=Surface.frame(grounded.Position,up,plot.frame.RightVector*sign)
+	local highest=0
+	for _,x in {-11,0,11} do for _,z in {-9,0,9} do
+		local hit=Surface.raycast((cf:PointToWorldSpace(Vector3.new(x,0,z))-Planet.Center).Unit)
+		if hit then highest=math.max(highest,cf:PointToObjectSpace(hit.Position).Y) end
+	end end
+	cf*=CFrame.new(0,highest+.25,0)
+	local model=Instance.new("Model")
+	model.Name,model.WorldPivot="Garage",cf
+	model.Parent=plot.model
+	for order,name in {"GarageFoundation","GarageFrame","GaragePanels","GarageRoof","GarageDoor","GarageDock"} do
+		Factory.component(model,name,cf,order,Recipes)
+	end
+	local floor=Factory.collider(model,Vector3.new(22,.6,18),cf*CFrame.new(0,-.1,0),"GarageFloor")
+	for _,x in {-9,9} do for _,z in {-7,7} do
+		local hit=Surface.raycast((cf:PointToWorldSpace(Vector3.new(x,0,z))-Planet.Center).Unit)
+		if hit then
+			local bottom=cf:PointToObjectSpace(hit.Position).Y
+			local height=math.max(.3,.2-bottom)
+			local leg=Factory.collider(model,Vector3.new(height,1,1),cf*CFrame.new(x,.2-height/2,z)*CFrame.Angles(0,0,math.pi/2),"GaragePiston")
+			leg.Shape,leg.Transparency,leg.Color=Enum.PartType.Cylinder,0,Color3.fromRGB(37,44,56)
+			leg.CanCollide,leg.CanQuery=false,false
+		end
+	end end
+	for _,x in {-10.5,10.5} do Factory.collider(model,Vector3.new(.8,8,18),cf*CFrame.new(x,4.6,0),"GarageWall") end
+	Factory.collider(model,Vector3.new(22,8,.8),cf*CFrame.new(0,4.6,8.5),"GarageBack")
+	for _,x in {-8.2,8.2} do Factory.collider(model,Vector3.new(5.6,8,.8),cf*CFrame.new(x,4.6,-8.5),"GarageJamb") end
+	Factory.collider(model,Vector3.new(22,.7,18),cf*CFrame.new(0,10,0),"GarageCeiling")
+	local rampGround=Placement.ground(cf,Vector3.new(0,0,-15))
+	local bottom=cf:PointToObjectSpace(rampGround.Position).Y+.1
+	local rise=.2-bottom
+	local ramp=Factory.collider(model,Vector3.new(10,.25,math.sqrt(36+rise^2)),cf*CFrame.new(0,(.2+bottom)/2,-12)*CFrame.Angles(-math.atan(rise/6),0,0),"GarageRamp")
+	ramp.Transparency,ramp.Color=0,Color3.fromRGB(50,78,100)
+	local door=model:FindFirstChild("GarageDoor")
+	Factory.collider(door,Vector3.new(10.8,7.8,.45),cf*CFrame.new(0,4.6,-8.7),"DoorCollision")
+	local indicator=Factory.collider(model,Vector3.new(3,.05,.2),cf*CFrame.new(0,.65,5.5),"ChargingIndicator")
+ indicator.Transparency,indicator.Color,indicator.Material=0,Color3.fromRGB(93,212,208),Enum.Material.Neon
+ indicator.CanCollide,indicator.CanQuery=false,false
+	local port=Factory.collider(model,Vector3.new(.45,.45,.3),cf*CFrame.new(0,1.3,6.2),"GarageUnloadingPort")
+	port.Transparency,port.Color=0,Color3.fromRGB(246,184,93)
+	port.CanCollide,port.CanQuery=false,false
+ local anchor=Instance.new("Part")
+	anchor.Name,anchor.CFrame,anchor.Size="RobotControl",cf*CFrame.new(7,3,1),Vector3.one*.2
+	anchor.Anchored,anchor.CanCollide,anchor.CanTouch,anchor.CanQuery=true,false,false,false
+	anchor.Transparency,anchor.Parent=1,model
+	local prompt=Instance.new("ProximityPrompt")
+	prompt.Name,prompt.ActionText,prompt.ObjectText="ManageRobots","MANAGE ROBOTS","DUSTFALL / ROBOT GARAGE"
+	prompt.KeyboardKeyCode,prompt.GamepadKeyCode=Enum.KeyCode.E,Enum.KeyCode.ButtonX
+	prompt.RequiresLineOfSight,prompt.HoldDuration,prompt.MaxActivationDistance=false,0,Definitions.InteractionRange
+	prompt:SetAttribute("OwnerUserId",plot.owner.UserId)
+	prompt.Parent=anchor
+	model:SetAttribute("OwnerUserId",plot.owner.UserId)
+	local signPart=Instance.new("Part")
+	signPart.Name,signPart.CFrame,signPart.Size="GarageSign",cf*CFrame.new(0,9.45,-9.2),Vector3.new(8,.7,.05)
+	signPart.Anchored,signPart.CanCollide,signPart.CanTouch,signPart.CanQuery=true,false,false,false
+	signPart.Transparency,signPart.Parent=1,model
+	local gui=Instance.new("SurfaceGui")
+	gui.Face,gui.CanvasSize,gui.LightInfluence,gui.Parent=Enum.NormalId.Front,Vector2.new(600,80),0,signPart
+	local label=Instance.new("TextLabel")
+	label.Size,label.BackgroundTransparency=UDim2.fromScale(1,1),1
+	label.Text,label.Font,label.TextSize,label.TextColor3="DUSTFALL / ROBOT GARAGE",Enum.Font.GothamBold,30,Color3.fromRGB(93,212,208)
+	label.Parent=gui
+	return {model=model,frame=cf,anchor=anchor,prompt=prompt,door=door,support={floor,ramp}}
+end
+return Garage
+]=])
+install(baseserver,"ModuleScript","RobotMachine",[=[-- Deterministic state machine. All world/accounting operations are server adapters.
+local Config=require(game:GetService("ReplicatedStorage").DustfallBase.RobotDefinitions).R1
+local Machine={}
+function Machine.new(io,frame)
+	return {io=io,frame=frame,state="IDLE",battery=Config.Battery,deployed=false,tokens=0,clock=0,speed=0,retries=0}
+end
+local function state(robot,name)
+	robot.state,robot.clock,robot.tokens=name,0,0
+end
+local function route(robot,goal,nextState)
+	local path=robot.io.plan(robot.frame,goal)
+	if not path then return false end
+	robot.path,robot.pathIndex=path,1
+	state(robot,nextState)
+	return true
+end
+function Machine.recall(robot)
+	robot.deployed=false
+	if robot.state=="UNLOADING" or robot.state=="CHARGING" or robot.state=="IDLE" then return end
+	state(robot,"RETURNING");robot.path=nil
+end
+function Machine.deploy(robot)
+	robot.deployed=true
+	if robot.state=="IDLE" then
+		if robot.io.cargo()>0 then state(robot,"UNLOADING")
+		elseif robot.battery<Config.Battery then state(robot,"CHARGING")
+		else state(robot,"DEPLOYING") end
+	end
+end
+local function travel(robot,dt)
+	local goal=robot.path and robot.path[robot.pathIndex]
+	if not goal then return true end
+	local frame,distance,reached=robot.io.move(robot.frame,goal,dt)
+	robot.frame,robot.speed=frame,distance/dt
+	if distance>0 then
+		robot.battery=math.max(0,robot.battery-distance/Config.Speed*Config.TravelDrain)
+		robot.stall=0
+	elseif not reached then robot.stall=(robot.stall or 0)+dt end
+	if reached then robot.pathIndex+=1 end
+	if (robot.stall or 0)>2 then
+		robot.path=nil;robot.resume="RETURNING";state(robot,"RECOVERING")
+		return false
+	end
+	return robot.path and robot.pathIndex>#robot.path
+end
+function Machine.step(robot,dt)
+	dt=math.clamp(dt,0,Config.MaxElapsed)
+	if dt<=0 then return end
+	robot.clock+=dt;robot.speed=0
+	if not robot.io.ready() then robot.io.publish(robot);return end
+	local cargo=robot.io.cargo()
+	local active=robot.state
+	robot.io.door(active~="IDLE")
+	if active=="IDLE" then
+		if cargo>0 then state(robot,"UNLOADING") end
+	elseif active=="DEPLOYING" then
+		-- Allow the physical door to finish opening before route validation.
+		if robot.clock<.8 then robot.io.publish(robot);return end
+		if not robot.path and not route(robot,robot.io.exit,"DEPLOYING") then
+			robot.resume="RETURNING";state(robot,"RECOVERING")
+		elseif robot.path and travel(robot,dt) then robot.path=nil;state(robot,"SEARCHING") end
+	elseif active=="SEARCHING" then
+		if not robot.deployed or cargo>=Config.Capacity or robot.battery<=robot.io.returnThreshold(robot.frame) then
+			robot.path=nil;state(robot,"RETURNING")
+		elseif robot.clock>=.25 then
+			local goal=robot.io.target(robot.frame)
+			if not goal then robot.clock=-Config.SearchWait
+			elseif route(robot,goal,"TRAVELING") then robot.target=goal
+			else robot.resume="SEARCHING";state(robot,"RECOVERING") end
+		end
+	elseif active=="TRAVELING" then
+		if not robot.deployed or robot.battery<=robot.io.returnThreshold(robot.frame) then robot.path=nil;state(robot,"RETURNING")
+		elseif travel(robot,dt) then robot.path=nil;state(robot,"CLEANING") end
+	elseif active=="CLEANING" then
+		if not robot.deployed or cargo>=Config.Capacity or robot.battery<=robot.io.returnThreshold(robot.frame) then
+			robot.path=nil;state(robot,"RETURNING")
+		else
+			robot.battery=math.max(0,robot.battery-Config.CleanDrain*dt)
+			robot.tokens=math.min(Config.Rate*.25+1,robot.tokens+Config.Rate*dt)
+			if robot.tokens>=1 then
+				local removed=robot.io.clean(robot.frame,math.min(math.floor(robot.tokens),Config.Capacity-cargo))
+				robot.tokens-=removed
+				if removed==0 then state(robot,"SEARCHING") end
+			end
+		end
+	elseif active=="RETURNING" then
+		if not robot.path and not route(robot,robot.io.dock,"RETURNING") then
+			robot.resume="RETURNING";state(robot,"RECOVERING")
+		elseif robot.path and travel(robot,dt) then
+			robot.path=nil
+			state(robot,if cargo>0 then "UNLOADING" else "CHARGING")
+		end
+	elseif active=="UNLOADING" then
+		if (robot.frame.Position-robot.io.dock.Position).Magnitude>.6 then state(robot,"RETURNING");robot.path=nil
+		elseif robot.clock>=Config.UnloadSeconds and not robot.io.delivering() then
+			if cargo==0 then state(robot,"CHARGING") else robot.io.deliver() end
+		end
+	elseif active=="CHARGING" then
+		robot.battery=math.min(Config.Battery,robot.battery+Config.ChargeRate*dt)
+		if robot.battery>=Config.Battery then state(robot,if robot.deployed then "DEPLOYING" else "IDLE") end
+	elseif active=="RECOVERING" then
+		-- No movement, cleaning or battery drain while waiting for safe replanning.
+		if robot.clock>=Config.RecoverySeconds then
+			robot.path=nil;robot.stall=0;robot.retries+=1
+			if robot.retries>=3 and robot.resume=="RETURNING" then state(robot,"STUCK")
+			elseif not robot.deployed or cargo>0 or robot.battery<=robot.io.returnThreshold(robot.frame) then state(robot,"RETURNING")
+			elseif robot.resume=="RETURNING" then state(robot,"RETURNING")
+			elseif robot.retries%3==0 then state(robot,"RETURNING")
+			else state(robot,"SEARCHING") end
+		end
+ elseif active=="STUCK" then
+  -- Stay visibly stuck while blocked. Retry a safe home route at a slow interval;
+  -- no repeated state churn, teleport, resource grants or battery depletion.
+  if robot.clock>=Config.SearchWait then
+   robot.clock=0
+   local path=robot.io.plan(robot.frame,robot.io.dock)
+   if path then robot.path,robot.pathIndex,robot.retries=path,1,0;state(robot,"RETURNING") end
+  end
+ end
+ robot.io.publish(robot)
+end
+return Machine
+]=])
+install(baseserver,"ModuleScript","RobotNavigation",[=[-- A bounded lazy spherical lattice. No global flat-world pathfinding assumption.
+local Replicated=game:GetService("ReplicatedStorage")
+local Planet=require(Replicated.DustfallMoon.PlanetConfig)
+local Surface=require(Replicated.DustfallMoon.PlanetSurfaceUtilities)
+local Config=require(Replicated.DustfallBase.RobotDefinitions).R1
+local Navigation={}
+Navigation.__index=Navigation
+function Navigation.new(garage)
+	return setmetatable({garage=garage,origin=garage.frame,n=math.floor(Config.OperatingRadius/Config.GridStep)},Navigation)
+end
+function Navigation:sample(position)
+	local up=(position-Planet.Center).Unit
+	local params=RaycastParams.new()
+	params.FilterType=Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances={workspace.Terrain,table.unpack(self.garage.support)}
+	params.RespectCanCollide=true
+	local outer=Planet.Radius*(1+Planet.Terrain.HeightLimitFraction)+24
+	local hit=workspace:Raycast(Planet.Center+up*outer,-up*outer,params)
+	if not hit or hit.Normal:Dot(up)<math.cos(math.rad(Config.MaxSlope)) then return nil end
+	return Surface.frame(hit.Position,hit.Normal,self.origin.LookVector)
+end
+function Navigation:obstacles()
+	local result={workspace.Terrain}
+	local bases=workspace:FindFirstChild("DustfallBases")
+	local world=workspace:FindFirstChild("DustfallMoonWorld")
+	if bases then table.insert(result,bases) end
+	if world then table.insert(result,world) end
+	return result
+end
+function Navigation:edge(a,b)
+	local delta=b.Position-a.Position
+	if delta.Magnitude<.05 then return true end
+	local up=Surface.unit(a.UpVector+b.UpVector,a.UpVector)
+	if math.abs(delta.Unit:Dot(up))>math.sin(math.rad(Config.MaxSlope)) then return false end
+	local right=Surface.forward(delta,up):Cross(up).Unit
+	local params=RaycastParams.new()
+	params.FilterType=Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances=self:obstacles()
+	params.RespectCanCollide=true
+	for _,side in {-Config.Clearance,0,Config.Clearance} do
+		for _,height in {.7,2.2} do
+			local origin=a.Position+a.UpVector*height+right*side
+			local target=b.Position+b.UpVector*height+right*side
+			local hit=workspace:Raycast(origin,target-origin,params)
+			if hit and (hit.Position-origin).Magnitude<(target-origin).Magnitude-.25 then return false end
+		end
+	end
+	-- Intermediate samples prevent a clear straight ray from bridging a deep hole.
+	for _,alpha in {.25,.5,.75} do
+		local point=a.Position+delta*alpha
+		local sample=self:sample(point)
+		if not sample or math.abs((sample.Position-point):Dot(up))>1.8 then return false end
+	end
+	return true
+end
+function Navigation:inside(position)
+	local point=self.origin:PointToObjectSpace(position)
+	return Vector2.new(point.X,point.Z).Magnitude<=Config.OperatingRadius+Config.GridStep
+end
+function Navigation:plan(start,goal)
+	if not self:inside(goal.Position) then return nil end
+	if self:edge(start,goal) then return {goal} end
+	local cache={}
+	local function key(x,z) return x..":"..z end
+	local function node(x,z)
+		if x*x+z*z>self.n*self.n then return nil end
+		local id=key(x,z)
+		if cache[id]==nil then
+			cache[id]=self:sample(self.origin:PointToWorldSpace(Vector3.new(x*Config.GridStep,0,z*Config.GridStep))) or false
+		end
+		return cache[id] or nil
+	end
+	local localStart=self.origin:PointToObjectSpace(start.Position)
+	local sx,sz=math.round(localStart.X/Config.GridStep),math.round(localStart.Z/Config.GridStep)
+	local open,closed,cost,parents={},{},{},{}
+	-- A nearby lattice point must actually be reachable from the current rover.
+	for dx=-1,1 do for dz=-1,1 do
+		local x,z=sx+dx,sz+dz
+		local frame=node(x,z)
+		if frame and self:edge(start,frame) then
+			local id=key(x,z)
+			open[id]={x=x,z=z,frame=frame}
+			cost[id]=(frame.Position-start.Position).Magnitude
+		end
+	end end
+	local expanded=0
+	while next(open) and expanded<450 do
+		local best,score
+		for id,item in open do
+			local estimate=cost[id]+(item.frame.Position-goal.Position).Magnitude
+			if not score or estimate<score then best,score=id,estimate end
+		end
+		local current=open[best]
+		open[best],closed[best]=nil,true
+		expanded+=1
+		if (current.frame.Position-goal.Position).Magnitude<=Config.GridStep*1.8 and self:edge(current.frame,goal) then
+			local path={goal,current.frame}
+			local parent=parents[best]
+			while parent do table.insert(path,cache[parent]);parent=parents[parent] end
+			local ordered={}
+			for index=#path,1,-1 do table.insert(ordered,path[index]) end
+			return ordered
+		end
+		for _,offset in {{1,0},{-1,0},{0,1},{0,-1},{1,1},{-1,1},{1,-1},{-1,-1}} do
+			local x,z=current.x+offset[1],current.z+offset[2]
+			local id=key(x,z)
+			if closed[id] then continue end
+			local frame=node(x,z)
+			local proposed=frame and cost[best]+(frame.Position-current.frame.Position).Magnitude
+			if frame and (not cost[id] or proposed<cost[id]) and self:edge(current.frame,frame) then
+				cost[id],parents[id],open[id]=proposed,best,{x=x,z=z,frame=frame}
+			end
+		end
+	end
+	return nil
+end
+function Navigation:move(frame,goal,dt)
+	local delta=goal.Position-frame.Position
+	if delta.Magnitude<.25 then return Surface.frame(goal.Position,goal.UpVector,frame.LookVector),0,true end
+	local distance=math.min(Config.Speed*dt,delta.Magnitude)
+	local direction=Surface.forward(delta,frame.UpVector)
+	local nextFrame=self:sample(frame.Position+direction*distance)
+	if not nextFrame or not self:edge(frame,nextFrame) then return frame,0,false end
+	return Surface.frame(nextFrame.Position,nextFrame.UpVector,direction),distance,(nextFrame.Position-goal.Position).Magnitude<.3
+end
+function Navigation.length(start,path)
+	local distance=0
+	for _,frame in path or {} do distance+=(frame.Position-start.Position).Magnitude;start=frame end
+	return distance
+end
+return Navigation
+]=])
+install(baseserver,"ModuleScript","RobotService",[=[local Players=game:GetService("Players")
+local Replicated=game:GetService("ReplicatedStorage")
+local Shared=Replicated.DustfallBase
+local Definitions=require(Shared.RobotDefinitions)
+local Config=Definitions.R1
+local Grid=require(Replicated.DustfallDust.DustGrid)
+local DustSurface=require(Replicated.DustfallDust.DustSurface)
+local Planet=require(Replicated.DustfallMoon.PlanetConfig)
+local Servers=game:GetService("ServerScriptService")
+local Dust=require(Servers.DustRuntime.DustService)
+local Economy=require(Servers.VacuumRuntime.EconomyService)
+local Progression=require(Servers.VacuumRuntime.ProgressionService)
+local Navigation=require(script.Parent.RobotNavigation)
+local Machine=require(script.Parent.RobotMachine)
+local Tween=game:GetService("TweenService")
+local Service={records={}}
+local result,container,started
+local jobs,last={},{}
+local function owned(player)
+	local state=Economy.robots(player)
+	return state and state.owned.R1
+end
+local function near(player,record)
+	local character=player.Character
+	local root=character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+	return record and record.garage.model.Parent and root and humanoid and humanoid.Health>0
+		and (root.Position-record.garage.anchor.Position).Magnitude<=Definitions.InteractionRange
+end
+local function door(record,open)
+	local entry=record.garage.frame:PointToWorldSpace(Vector3.new(0,3,-9))
+	if not open then for _,player in Players:GetPlayers() do
+		local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and (root.Position-entry).Magnitude<10 then open=true;break end
+	end end
+	if record.doorOpen==open then return end
+	record.doorOpen=open
+	record.doorVersion=(record.doorVersion or 0)+1
+	local version=record.doorVersion
+	for _,item in record.doorParts do
+		item.part.CanCollide,item.part.CanQuery=false,false
+		local hinge=record.garage.frame*CFrame.new(0,4.6,-8.7)
+  local tucked=record.garage.frame*CFrame.new(0,9,-4.2)*CFrame.Angles(math.pi/2,0,0)
+  Tween:Create(item.part,TweenInfo.new(.6),{CFrame=if open then tucked*hinge:Inverse()*item.closed else item.closed}):Play()
+		if not open and item.collision then task.delay(.65,function()
+			if item.part.Parent and record.doorVersion==version and not record.doorOpen then item.part.CanCollide,item.part.CanQuery=true,true end
+		end) end
+	end
+end
+local function target(record,frame)
+	local position=record.nav.origin:PointToObjectSpace(frame.Position)
+	local candidates={}
+	for x=-Config.OperatingRadius,Config.OperatingRadius,4 do for z=-Config.OperatingRadius,Config.OperatingRadius,4 do
+		if x*x+z*z>Config.OperatingRadius^2 then continue end
+		table.insert(candidates,{x=x,z=z,distance=(x-position.X)^2+(z-position.Z)^2})
+	end end
+	table.sort(candidates,function(a,b) return a.distance<b.distance end)
+	local tried=0
+	for _,candidate in candidates do
+		local approximate=record.nav.origin:PointToWorldSpace(Vector3.new(candidate.x,0,candidate.z))
+		local face,x,y=Grid.cell((approximate-Planet.Center).Unit)
+		local key=face..":"..x..":"..y
+		if Dust.state:removed(face,x,y) or (record.avoid[key] or 0)>os.clock() then continue end
+		local _,point=DustSurface.sample(Grid.direction(face,x+.5,y+.5))
+		if not Progression.region(record.owner,point) then continue end
+		record.avoid[key]=os.clock()+30
+		local sampled=record.nav:sample(point)
+		tried+=1
+		if sampled and record.nav:inside(sampled.Position) then return sampled end
+		if tried>=12 then break end
+	end
+	return nil
+end
+local function create(record)
+	if record.robot or not owned(record.owner) then return end
+	local proxy=Instance.new("Model")
+	proxy.Name="Robot_"..record.owner.UserId
+	proxy:SetAttribute("OwnerUserId",record.owner.UserId)
+	proxy:SetAttribute("RobotId","R1")
+	proxy:SetAttribute("BaseName","Base_"..record.owner.UserId)
+	proxy.Parent=container
+	local root=Instance.new("Part")
+	root.Name,root.Size,root.Transparency="RobotAnchor",Vector3.one*.1,1
+	root.Anchored,root.CanCollide,root.CanTouch,root.CanQuery=true,false,false,false
+	root.Parent=proxy
+	record.proxy=proxy
+	local io={dock=record.dock,exit=record.exit}
+	function io.ready() return not record.cancelled and record.owner.Parent==Players and Economy.ready(record.owner) end
+	function io.cargo() local robot=owned(record.owner);return if robot then robot.collected-robot.delivered else 0 end
+	function io.plan(a,b) return record.nav:plan(a,b) end
+	function io.move(a,b,dt) return record.nav:move(a,b,dt) end
+	function io.door(open) door(record,open) end
+	function io.returnThreshold(frame)
+		if not record.returnCheck or os.clock()-record.returnCheck>1 then
+			record.returnCheck=os.clock()
+			local path=record.nav:plan(frame,record.dock)
+			record.returnCost=if path then Config.ReturnReserve+Navigation.length(frame,path)/Config.Speed*Config.TravelDrain*1.5 else Config.Battery
+		end
+		return record.returnCost
+	end
+	function io.target(frame) return target(record,frame) end
+	function io.clean(frame,limit)
+		if not io.ready() or not record.robot or record.robot.state~="CLEANING"
+   or (frame.Position-record.robot.frame.Position).Magnitude>.1 or not record.nav:inside(frame.Position) then return 0 end
+		local robot=owned(record.owner)
+		if not robot or robot.collected>=Config.MaxCounter then return 0 end
+		local nozzle=frame.Position+frame.LookVector*2.55+frame.UpVector*.8
+		local params=RaycastParams.new()
+		params.FilterType=Enum.RaycastFilterType.Include
+		params.FilterDescendantsInstances=record.nav:obstacles()
+		params.RespectCanCollide=true
+		local hit=workspace:Raycast(nozzle,-frame.UpVector*2,params)
+		if not hit or hit.Instance~=workspace.Terrain then return 0 end
+		limit=math.min(limit,Config.Capacity-io.cargo(),Config.MaxCounter-robot.collected)
+		local removed=Dust.cleanAt(hit.Position,Config.Radius,limit,function(point)
+			if not Progression.region(record.owner,point) then return false end
+			local delta=point-nozzle
+			if delta.Magnitude>Config.Radius or delta:Dot(frame.LookVector)<-1 then return false end
+			local obstruction=workspace:Raycast(nozzle,delta,params)
+			return not obstruction or (obstruction.Position-point).Magnitude<.5
+		end)
+		if #removed>0 then Economy.collectRobot(record.owner,#removed) end
+		return #removed
+	end
+	function io.delivering() return record.delivery~=nil end
+	function io.deliver()
+		if record.delivery or not io.ready() or record.robot.state~="UNLOADING" or (record.robot.frame.Position-record.dock.Position).Magnitude>.6 then return end
+		local robot=owned(record.owner)
+		if not robot or robot.collected<=robot.delivered then return end
+		local total,amount=robot.collected,robot.collected-robot.delivered
+		local job={}
+		record.delivery=job
+		task.spawn(function()
+			while not record.cancelled and record.delivery==job and record.owner.Parent==Players do
+				local saved,reason=Economy.robotAction(record.owner,"Deliver",total)
+				if saved then
+					record.delivery=nil
+					result:FireClient(record.owner,"Delivered",amount)
+					return
+				end
+				if reason=="SessionLost" or reason=="Closed" then return end
+				task.wait(2) -- Retry the same absolute delivery, never a new sale amount.
+			end
+		end)
+	end
+	function io.publish(robot)
+		if record.cancelled or not proxy.Parent then return end
+		root.CFrame=robot.frame
+		proxy:SetAttribute("Pose",robot.frame)
+		local activity=if Economy.ready(record.owner) then robot.state else "PAUSED"
+		proxy:SetAttribute("Activity",activity)
+		proxy:SetAttribute("Speed",robot.speed)
+		proxy:SetAttribute("Cargo",io.cargo())
+		proxy:SetAttribute("Battery",robot.battery)
+		record.owner:SetAttribute("RobotActivity",activity)
+		record.owner:SetAttribute("RobotBattery",math.floor(robot.battery*10)/10)
+		record.owner:SetAttribute("RobotDeployed",robot.deployed)
+	end
+	record.robot=Machine.new(io,record.dock)
+	io.publish(record.robot)
+end
+function Service.register(player,garage)
+	Service.remove(player)
+	local record={owner=player,garage=garage,avoid={},doorParts={}}
+	record.nav=Navigation.new(garage)
+	record.dock=record.nav:sample(garage.frame:PointToWorldSpace(Vector3.new(0,0,3)))
+	record.exit=record.nav:sample(garage.frame:PointToWorldSpace(Vector3.new(0,0,-17)))
+	assert(record.dock and record.exit,"Garage requires a safe dock and exit surface")
+	for _,part in garage.door:GetDescendants() do if part:IsA("BasePart") then table.insert(record.doorParts,{part=part,closed=part.CFrame,collision=part.CanCollide}) end end
+	Service.records[player]=record
+	garage.prompt.Triggered:Connect(function(who)
+		local base=Economy.base(player)
+		if who==player and near(player,record) and base and base.purchased.GarageBuilt then result:FireClient(player,"Open") end
+	end)
+	create(record)
+end
+function Service.request(player,action)
+	if action~="Buy" and action~="Deploy" and action~="Recall" then return end
+	if jobs[player] or os.clock()-(last[player] or -math.huge)<Definitions.RequestCooldown then return end
+	last[player]=os.clock()
+	local record=Service.records[player]
+	if not record or record.cancelled or not Economy.ready(player) then result:FireClient(player,"GarageRequired");return end
+	local humanoid=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health<=0 then return end
+	if action=="Buy" then
+		if owned(player) then result:FireClient(player,"Owned");return end
+		if not near(player,record) then result:FireClient(player,"VisitGarage");return end
+		local job={}
+		jobs[player]=job;player:SetAttribute("RobotBusy",true)
+		task.spawn(function()
+			while jobs[player]==job and not record.cancelled and player.Parent==Players do
+				local saved,reason=Economy.robotAction(player,"Buy")
+				if saved then
+					jobs[player]=nil;player:SetAttribute("RobotBusy",false)
+					create(record);result:FireClient(player,"Purchased");return
+				end
+				if reason=="InsufficientCoins" or reason=="LevelRequired" or reason=="GarageRequired" then
+					jobs[player]=nil;player:SetAttribute("RobotBusy",false);result:FireClient(player,reason);return
+				end
+				if reason=="SessionLost" or reason=="Closed" then result:FireClient(player,"SessionLost");return end
+				task.wait(2)
+			end
+		end)
+	elseif owned(player) and record.robot then
+		if action=="Deploy" then Machine.deploy(record.robot) else Machine.recall(record.robot) end
+		record.robot.io.publish(record.robot)
+	end
+end
+function Service.remove(player)
+	local record=Service.records[player]
+	if record then record.cancelled=true;if record.proxy then record.proxy:Destroy() end end
+	Service.records[player],jobs[player],last[player]=nil,nil,nil
+end
+function Service.step(dt)
+	for _,record in Service.records do
+		if not record.cancelled and not record.robot then door(record,false) end
+		if record.robot and not record.cancelled then
+			local ok,message=pcall(Machine.step,record.robot,dt)
+			if not ok then
+				record.robot.state,record.robot.resume="RECOVERING","RETURNING"
+				if not record.errorAt or os.clock()-record.errorAt>10 then warn("Dustfall robot paused: "..tostring(message));record.errorAt=os.clock() end
+			end
+		end
+	end
+end
+function Service.start()
+	if started then return end
+	started=true
+	container=workspace:FindFirstChild("DustfallRobots") or Instance.new("Folder")
+	container.Name,container.Parent="DustfallRobots",workspace
+	-- Optional imported templates are replicated once; visuals are local per client.
+	local assets=game:GetService("ServerStorage"):FindFirstChild("DustfallBaseAssets")
+	local templates=Replicated:FindFirstChild("DustfallRobotAssets") or Instance.new("Folder")
+	templates.Name,templates.Parent="DustfallRobotAssets",Replicated
+	for _,name in {"R1Body","R1Wheel","R1Sensor","R1Fan"} do
+		if assets and assets:FindFirstChild(name) and not templates:FindFirstChild(name) then local template=assets:FindFirstChild(name):Clone();template.Parent=templates end
+	end
+	local request=Instance.new("RemoteEvent")
+	request.Name,request.Parent="RobotRequest",Shared
+	result=Instance.new("RemoteEvent")
+	result.Name,result.Parent="RobotResult",Shared
+	request.OnServerEvent:Connect(function(player,...) if select("#",...)==1 then Service.request(player,...) end end)
+	Players.PlayerRemoving:Connect(Service.remove)
+	local elapsed=0
+	game:GetService("RunService").Heartbeat:Connect(function(dt)
+		elapsed+=dt
+		if elapsed<Config.Tick then return end
+		Service.step(elapsed);elapsed=0
+	end)
+end
+return Service
 ]=])
 install(baseclient,"LocalScript","Base",[=[local Players=game:GetService("Players")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallBase")
@@ -6072,7 +7006,7 @@ local function refresh()
 						part.LocalTransparencyModifier=if state=="Green" then .035+.025*math.sin(os.clock()*3) else 0
 					elseif part:IsA("TextLabel") and part.Name=="PriceLabel" then
 						part.TextColor3=color
-						part.Text=if not mine then "PRIVATE BASE\n"..(base:GetAttribute("OwnerName") or "Visitor") elseif (player:GetAttribute("PlayerLevel") or 1)<definition.MinLevel then "REQUIRES LEVEL "..definition.MinLevel elseif pad:GetAttribute("Busy") then "SAVING CONSTRUCTION…" else "BUILD "..definition.Name.."\n"..(if definition.Price==0 then "FREE" else definition.Price.." COINS")
+						part.Text=if not mine then "PRIVATE BASE\n"..(base:GetAttribute("OwnerName") or "Visitor") elseif (player:GetAttribute("PlayerLevel") or 1)<definition.MinLevel then "BUILD "..definition.Name.."\n"..definition.Price.." COINS\nREQUIRES LEVEL "..definition.MinLevel elseif pad:GetAttribute("Busy") then "SAVING CONSTRUCTION…" else "BUILD "..definition.Name.."\n"..(if definition.Price==0 then "FREE" else definition.Price.." COINS")..(if definition.MinLevel>1 then "\nREQUIRES LEVEL "..definition.MinLevel else "")
 					end
 				end
 			end
@@ -6093,4 +7027,105 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
 	refresh()
 end)
 ]=])
-print("Moon, dust, equipment, Coins, base, storefront, Lunar Contracts and player progression installed. Configure real Marketplace IDs before enabling purchases. BakeMoon is optional.")
+install(baseclient,"LocalScript","RobotEffects",[=[-- All players see local decorative meshes driven by the same server proxy poses.
+local Replicated=game:GetService("ReplicatedStorage")
+local Shared=Replicated:WaitForChild("DustfallBase")
+local Visuals=require(Shared.RobotVisualFactory)
+local Config=require(Shared.RobotDefinitions).R1
+local Run=game:GetService("RunService")
+local folder=workspace:WaitForChild("DustfallRobots")
+local entries={}
+local function garageFor(proxy)
+	local bases=workspace:FindFirstChild("DustfallBases")
+	local name=proxy:GetAttribute("BaseName")
+	local base=bases and name and bases:FindFirstChild(name)
+	return base and base:FindFirstChild("Garage")
+end
+local function add(proxy)
+	if entries[proxy] or proxy:GetAttribute("RobotId")~="R1" then return end
+	local visual=Visuals.create(proxy)
+	local nozzle=Instance.new("Part")
+	nozzle.Name,nozzle.Size,nozzle.Transparency="RobotEffectsAnchor",Vector3.one*.1,1
+	nozzle.Anchored,nozzle.CanCollide,nozzle.CanTouch,nozzle.CanQuery=true,false,false,false
+	nozzle.Parent=visual.model
+	local emitter=Instance.new("ParticleEmitter")
+	emitter.Name,emitter.Texture="Suction","rbxasset://textures/particles/smoke_main.dds"
+	emitter.Rate,emitter.Lifetime,emitter.Speed=8,NumberRange.new(.15,.25),NumberRange.new(1,2)
+	emitter.Size=NumberSequence.new(.12)
+	emitter.Color=ColorSequence.new(Color3.fromRGB(153,152,154))
+	emitter.EmissionDirection,emitter.Enabled,emitter.Parent=Enum.NormalId.Back,false,nozzle
+	local outlet=Instance.new("Part")
+	outlet.Name,outlet.Size,outlet.Transparency="RobotTransfer",Vector3.one*.1,1
+	outlet.Anchored,outlet.CanCollide,outlet.CanTouch,outlet.CanQuery=true,false,false,false
+	outlet.Parent=visual.model
+	local attachment=Instance.new("Attachment");attachment.Parent=outlet
+	local tube=Instance.new("Beam")
+	tube.Name,tube.Width0,tube.Width1,tube.FaceCamera="UnloadingHose",.16,.16,true
+	tube.Color,tube.Transparency=ColorSequence.new(Color3.fromRGB(143,159,173)),NumberSequence.new(.15)
+	tube.CurveSize0,tube.CurveSize1,tube.Attachment0=.6,.6,attachment
+	tube.Enabled,tube.Parent=false,outlet
+	local transfer=emitter:Clone()
+	transfer.Name,transfer.EmissionDirection,transfer.Rate="TransferDust",Enum.NormalId.Front,10
+	transfer.Lifetime,transfer.Parent=NumberRange.new(.4),outlet
+	local sounds={}
+	for name,id in Config.Sound do
+		if id~="" then
+			local sound=Instance.new("Sound")
+			sound.Name,sound.SoundId,sound.Volume,sound.Looped=name,id,.12,true
+			sound.RollOffMaxDistance=45
+			sound.Parent=nozzle
+			sounds[name]=sound
+		end
+	end
+	entries[proxy]={visual=visual,nozzle=nozzle,emitter=emitter,outlet=outlet,tube=tube,transfer=transfer,sounds=sounds,pose=proxy:GetAttribute("Pose")}
+end
+local function remove(proxy)
+	local entry=entries[proxy]
+	if entry then
+		if entry.portAttachment then entry.portAttachment:Destroy() end
+		entry.visual.model:Destroy();entries[proxy]=nil
+	end
+end
+local added=folder.ChildAdded:Connect(add)
+local removed=folder.ChildRemoved:Connect(remove)
+for _,proxy in folder:GetChildren() do add(proxy) end
+local render=Run.RenderStepped:Connect(function(dt)
+	for proxy,entry in entries do
+		local target=proxy:GetAttribute("Pose")
+		if not target or not proxy.Parent then continue end
+		entry.pose=if entry.pose then entry.pose:Lerp(target,1-math.exp(-18*dt)) else target
+		local activity=proxy:GetAttribute("Activity") or "IDLE"
+		local speed=proxy:GetAttribute("Speed") or 0
+		Visuals.update(entry.visual,entry.pose,dt,speed,(proxy:GetAttribute("Cargo") or 0)/Config.Capacity,activity)
+		local garage=garageFor(proxy)
+  local indicator=garage and garage:FindFirstChild("ChargingIndicator")
+  if indicator then indicator.LocalTransparencyModifier=if activity=="CHARGING" then .15+.15*math.sin(os.clock()*2) else 0 end
+		local port=garage and garage:FindFirstChild("GarageUnloadingPort")
+		if port and (not entry.portAttachment or not entry.portAttachment.Parent) then
+			if entry.portAttachment then entry.portAttachment:Destroy() end
+			entry.portAttachment=Instance.new("Attachment")
+			entry.portAttachment.Parent=port
+			entry.tube.Attachment1=entry.portAttachment
+		end
+		entry.tube.Enabled=activity=="UNLOADING" and port~=nil
+		entry.transfer.Enabled=entry.tube.Enabled
+		if port then
+			local origin=entry.pose:PointToWorldSpace(Vector3.new(.75,1.7,.45))
+			entry.outlet.CFrame=CFrame.lookAt(origin,port.Position,entry.pose.UpVector)
+			entry.transfer.Speed=NumberRange.new((port.Position-origin).Magnitude/.4)
+		end
+  entry.nozzle.CFrame=entry.pose*CFrame.new(0,.9,-2.95)
+		entry.emitter.Enabled=activity=="CLEANING"
+		for name,sound in entry.sounds do
+			local active=if name=="MotorId" then speed>.1 elseif name=="SuctionId" then activity=="CLEANING" else activity=="UNLOADING"
+			if active and not sound.IsPlaying then sound:Play() elseif not active and sound.IsPlaying then sound:Stop() end
+		end
+	end
+end)
+
+script.Destroying:Once(function()
+ added:Disconnect();removed:Disconnect();render:Disconnect()
+ for proxy in entries do remove(proxy) end
+end)
+]=])
+print("Moon, dust, equipment, Coins, base, storefront, Lunar Contracts, player progression and the Robot Garage/R1 installed. Configure real Marketplace IDs before enabling purchases. BakeMoon is optional.")

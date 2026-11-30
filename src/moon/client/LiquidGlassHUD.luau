@@ -9,6 +9,7 @@ local StorageFeedback=require(script.Parent.StorageFeedback)
 local EquipmentShop=require(script.Parent.EquipmentShop)
 local MonetizationShop=require(script.Parent.MonetizationShop)
 local MissionUI=require(script.Parent.MissionUIController)
+local RobotUI=require(script.Parent.RobotUIController)
 local ProgressionUI=require(script.Parent.ProgressionUIController)
 local Input=game:GetService("UserInputService")
 local HUD={}
@@ -95,6 +96,7 @@ function HUD:close()
 	self.monetization:clear()
 	self.missions:clear()
 	self.progression:clear()
+	self.robots:clear()
 	self.transition+=1
 	local token=self.transition
 	self.selected=nil
@@ -111,6 +113,7 @@ function HUD:open(name)
 	self.monetization:clear()
 	self.missions:clear()
 	self.progression:clear()
+	self.robots:clear()
 	self.selected=name
 	for key,select in self.selectors do select(key==name) end
 	self.shopSelect(name=="Shop")
@@ -148,8 +151,8 @@ function HUD:open(name)
 			table.insert(rows,(if Players.LocalPlayer:GetAttribute(definition.SaveKey) then "✓ " else "○ ")..definition.Name)
 		end
 		self.baseText=paragraph(table.concat(rows,"\n"))
-		paragraph("The collector and Sell Dust button share your 1 Dust = 1 Coin inventory. Future paid expansions are not enabled.")
-	elseif name=="Robots" then paragraph("Robot management is not available in this build. Robot purchases and upgrades are not connected.")
+		paragraph("The collector and Sell Dust button share your 1 Dust = 1 Coin inventory. Build the Robot Garage for 3,000 Coins at Level 30 after the collector. Other expansions are not enabled.")
+	elseif name=="Robots" then self.robots:render(self.body)
 	elseif name=="Planets" then
 		local config=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetConfig)
 		paragraph(string.format("Current world: Moon\nRadius: %g studs\n\nAdditional planetary operations are not available in this build.",config.Radius))
@@ -297,6 +300,7 @@ function HUD.get()
 	self.monetization=MonetizationShop.new(self)
 	self.missions=MissionUI.new(self)
 	self.progression=ProgressionUI.new(self)
+	self.robots=RobotUI.new(self)
 	for _,name in {"Coins","CoinsReady","SellingDust","EquipmentChanging","Dust","DustCapacity","ZoneCleaningPercent"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end

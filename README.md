@@ -2,6 +2,14 @@
 
 A Roblox Luau game.
 
+The [Robot Garage and Lunar Sweeper R1](docs/CLEANING_ROBOTS.md) add a Level 30
+3,000-Coin garage pad, a permanent 2,000-Coin autonomous rover, surface-aware
+local navigation, real dust/cargo accounting, dock-only 1:1 delivery and charging.
+The Robots menu uses the existing Liquid Glass window. Six actual GLBs and an
+import helper are provided; native visuals remain provisional until mesh import.
+Headless tests pass; actual Studio driving, appearance and performance remain
+unverified.
+
 The [player progression system](docs/PLAYER_PROGRESSION.md) adds permanent
 collection XP, Levels 1–50, up to +40% cleaning speed, region/equipment/mission
 level gates, and a compact Liquid Glass XP display with progression details.

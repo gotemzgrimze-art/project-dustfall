@@ -1,5 +1,9 @@
 # Modular lunar base and Coins integration
 
+The [Robot Garage and R1](CLEANING_ROBOTS.md) now extend this base with a fifth,
+paid construction stage: Level 30, 3,000 Coins, after the Dust Collector. The four
+original tutorial stages remain free.
+
 The active game has one existing 600-stud-radius shared Moon. This revision adds
 four separate owner-specific construction plots on its smooth starter cap. It
 does not create personal planets or change lunar terrain, gravity strength,

@@ -79,7 +79,7 @@ function Controller:details(total)
 	for _,tier in Unlocks.MissionTiers do table.insert(tiers,{tier[1],tier[2]..(if tier[1]>5 then " (FUTURE CONTENT)" else "")}) end
 	upcoming("NEXT MISSION TIER",tiers)
 	local buildings={}
-	for _,id in {"Storage","Solar","Workshop","Garage","Factory"} do table.insert(buildings,{Unlocks.Buildings[id],id.." (FUTURE CONTENT)"}) end
+	for _,id in {"Storage","Solar","Workshop","Garage","Factory"} do table.insert(buildings,{Unlocks.Buildings[id],id..(if id=="Garage" then "" else " (FUTURE CONTENT)")}) end
 	upcoming("NEXT BASE ELIGIBILITY",buildings)
 	table.insert(lines,"\n1 COLLECTED DUST = 1 XP. Selling and Robux purchases grant no XP. Level eligibility does not grant free equipment.")
 	return table.concat(lines,"\n\n")

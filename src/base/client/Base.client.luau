@@ -25,7 +25,7 @@ local function refresh()
 						part.LocalTransparencyModifier=if state=="Green" then .035+.025*math.sin(os.clock()*3) else 0
 					elseif part:IsA("TextLabel") and part.Name=="PriceLabel" then
 						part.TextColor3=color
-						part.Text=if not mine then "PRIVATE BASE\n"..(base:GetAttribute("OwnerName") or "Visitor") elseif (player:GetAttribute("PlayerLevel") or 1)<definition.MinLevel then "REQUIRES LEVEL "..definition.MinLevel elseif pad:GetAttribute("Busy") then "SAVING CONSTRUCTION…" else "BUILD "..definition.Name.."\n"..(if definition.Price==0 then "FREE" else definition.Price.." COINS")
+						part.Text=if not mine then "PRIVATE BASE\n"..(base:GetAttribute("OwnerName") or "Visitor") elseif (player:GetAttribute("PlayerLevel") or 1)<definition.MinLevel then "BUILD "..definition.Name.."\n"..definition.Price.." COINS\nREQUIRES LEVEL "..definition.MinLevel elseif pad:GetAttribute("Busy") then "SAVING CONSTRUCTION…" else "BUILD "..definition.Name.."\n"..(if definition.Price==0 then "FREE" else definition.Price.." COINS")..(if definition.MinLevel>1 then "\nREQUIRES LEVEL "..definition.MinLevel else "")
 					end
 				end
 			end

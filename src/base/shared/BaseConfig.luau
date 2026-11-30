@@ -18,13 +18,13 @@ local Config={
 		{Id="Walls",Name="WALLS",Price=0,Prerequisites={"FloorBuilt"},Model="Walls",SaveKey="WallsBuilt",Position=Vector3.zero,Animation="Slide",Message="WALLS CONSTRUCTED"},
 		{Id="Roof",Name="ROOF",Price=0,Prerequisites={"WallsBuilt"},Model="Roof",SaveKey="RoofBuilt",Position=Vector3.zero,Animation="Lower",Message="ROOF COMPLETE"},
 		{Id="Collector",Name="DUST COLLECTOR",Price=0,Prerequisites={"RoofBuilt"},Model="Collector",SaveKey="DustCollectorBuilt",Position=Vector3.new(8,0,5),Animation="Rise",Message="DUST COLLECTOR ONLINE"},
+		{Id="Garage",Name="ROBOT GARAGE",Price=3000,Prerequisites={"DustCollectorBuilt"},Model="Garage",SaveKey="GarageBuilt",Position=Vector3.zero,Animation="Garage",Message="ROBOT GARAGE ONLINE"},
 	},
 	-- Deliberately not live pads: add models/functions before enabling paid content.
 	FutureBuildings={
 		{Id="Storage",Price=250,Prerequisites={"DustCollectorBuilt"}},
 		{Id="Solar",Price=500,Prerequisites={"DustCollectorBuilt"}},
 		{Id="Workshop",Price=1000,Prerequisites={"DustCollectorBuilt"}},
-		{Id="Garage",Price=3000,Prerequisites={"DustCollectorBuilt"}},
 		{Id="Factory",Price=5000,Prerequisites={"DustCollectorBuilt"}},
 	},
 }

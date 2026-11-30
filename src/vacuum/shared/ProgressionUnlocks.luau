@@ -21,7 +21,7 @@ function Unlocks.milestones(level)
 		if tier[1]==level and level>1 then table.insert(results,string.upper(tier[2]).." MISSION TIER"..(if level>5 then " · FUTURE CONTENT" else " UNLOCKED")) end
 	end
 	for _,id in {"Storage","Solar","Workshop","Garage","Factory"} do
-		if Unlocks.Buildings[id]==level then table.insert(results,string.upper(id).." ELIGIBILITY · FUTURE CONTENT") end
+		if Unlocks.Buildings[id]==level then table.insert(results,if id=="Garage" then "ROBOT GARAGE CONSTRUCTION UNLOCKED" else string.upper(id).." ELIGIBILITY · FUTURE CONTENT") end
 	end
 	return results
 end

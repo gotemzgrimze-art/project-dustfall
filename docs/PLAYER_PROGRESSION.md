@@ -90,8 +90,9 @@ and Elite (35) tiers are configuration milestones for future content. No new
 zone-specific contracts are presented as implemented.
 
 The existing four free starter construction stages stay available at Level 1.
-Future Storage/Solar/Workshop/Garage/Factory definitions have levels
-15/18/25/30/35. These buildings still have **no live models, purchases or pads**.
+The [Robot Garage](CLEANING_ROBOTS.md) is now live at Level 30 for 3,000 Coins.
+Future Storage/Solar/Workshop/Factory definitions have levels 15/18/25/35.
+Those four buildings still have **no live models, purchases or pads**.
 The reusable pad projection supports grey level/prerequisite locks, red
 insufficient-Coins states and green eligible/affordable states. Its label and
 color refresh on level changes. Server validation independently checks level.

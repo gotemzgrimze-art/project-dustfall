@@ -8,6 +8,7 @@ local Equipment=require(game:GetService("ReplicatedStorage").DustfallVacuum.Equi
 local Missions=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionDefinitions)
 local MissionState=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionState)
 local Levels=require(game:GetService("ReplicatedStorage").DustfallVacuum.LevelConfig)
+local RobotState=require(game:GetService("ReplicatedStorage").DustfallBase.RobotState)
 local name=Config.StoreName..(if RunService:IsStudio() then Config.StudioSuffix else "")
 local DataStores=game:GetService("DataStoreService")
 local store
@@ -16,6 +17,7 @@ type Account={session:string,ready:boolean,busy:boolean,expires:number,status:st
  closing:boolean?,coins:number?,sequence:number?,missionDirty:boolean?,xpDirty:boolean?,
  progression:{version:number,totalXP:number,collectionXP:number}?,
  missions:{version:number,active:string?,progress:number,claimed:{[string]:boolean}}?,
+ robots:any,robotDirty:boolean?,
  equipment:{version:number,equipped:string,owned:{[string]:boolean}}?,base:any}
 local accounts: {[any]: Account} = {}
 local shuttingDown=false
@@ -39,6 +41,13 @@ local function publish(player,account)
 	if account.equipment then
 		for id,item in Equipment.ById do if not item.Premium then player:SetAttribute("VacuumOwned_"..id,account.equipment.owned[id]==true) end end
 	end
+	if account.robots then
+		local robot=account.robots.owned.R1
+		player:SetAttribute("RobotOwned_R1",robot~=nil)
+		player:SetAttribute("RobotCargo",if robot then robot.collected-robot.delivered else 0)
+		player:SetAttribute("RobotLifetime",if robot then robot.collected else 0)
+		player:SetAttribute("RobotDelivered",if robot then robot.delivered else 0)
+	end
 	missionAttributes(player,account)
 	if account.progression then
 		local view=Levels.view(account.progression.totalXP)
@@ -54,6 +63,7 @@ local function update(player,account,transform)
 	account.busy=true
 	local snapshot=if account.missions then MissionState.read(account.missions) else nil
 	local xpSnapshot=if account.progression then Levels.read(account.progression) else nil
+	local robotSnapshot=if account.robots then RobotState.read(account.robots) else nil
 	-- UpdateAsync returns an extensible versioned profile; Ledger validates it.
 	local outcome: any = nil
 	local reason: string? = nil
@@ -70,6 +80,11 @@ local function update(player,account,transform)
 				end
 				if xpSnapshot then
 					local merged,message=Ledger.progressionProgress(old,account.session,xpSnapshot)
+					if not merged then reason=message;return nil end
+					old=merged
+				end
+				if robotSnapshot then
+					local merged,message=Ledger.robotProgress(old,account.session,robotSnapshot)
 					if not merged then reason=message;return nil end
 					old=merged
 				end
@@ -92,6 +107,10 @@ local function update(player,account,transform)
 		local savedXP=Levels.read(outcome.progression)
 		account.progression=Levels.merge(savedXP,account.progression)
 		account.xpDirty=account.progression.collectionXP>savedXP.collectionXP
+		local savedRobots=RobotState.read(outcome.robots)
+		account.robots=RobotState.merge(savedRobots,account.robots)
+		local robot,savedRobot=account.robots.owned.R1,savedRobots.owned.R1
+		account.robotDirty=robot~=nil and savedRobot~=nil and robot.collected>savedRobot.collected
 	end
 	return outcome,reason
 end
@@ -131,6 +150,35 @@ end
 function Economy.equipment(player)
 	local account=accounts[player]
 	return if Economy.ready(player) then Ledger.equipment({equipment=account.equipment}) else nil
+end
+
+function Economy.robots(player)
+ local account=accounts[player]
+ -- Read-only cargo remains visible while a saved-profile connection is paused.
+ return if account and account.robots then RobotState.read(account.robots) else nil
+end
+function Economy.collectRobot(player,units)
+ assert(Economy.ready(player),"Robot collection requires a ready session")
+ local account=accounts[player]
+ account.robots=RobotState.collect(account.robots,units)
+ account.robotDirty=true
+ publish(player,account)
+end
+function Economy.robotAction(player,action,total)
+ if not Economy.ready(player) then return nil,"Unavailable" end
+ local account=accounts[player]
+ local result,reason=update(player,account,function(old)
+  if action=="Buy" then return Ledger.robotBuy(old,account.session,player.UserId,os.time()) end
+  if action=="Deliver" then return Ledger.robotDelivery(old,account.session,total,os.time()) end
+  return nil,"InvalidAction"
+ end)
+ if not result then
+  if reason=="SessionLost" then account.ready=false;publish(player,account) end
+  return nil,reason
+ end
+ account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+ publish(player,account)
+ return RobotState.read(account.robots)
 end
 
 function Economy.progression(player)
@@ -281,7 +329,7 @@ task.spawn(function()
 	while not shuttingDown do
 		task.wait(Levels.SaveInterval)
 		for player,account in accounts do
-			if Economy.ready(player) and (account.missionDirty or account.xpDirty) and not account.busy then
+			if Economy.ready(player) and (account.missionDirty or account.xpDirty or account.robotDirty) and not account.busy then
 				task.spawn(function()
 					local result,reason=update(player,account,function(old) return Ledger.renew(old,account.session,os.time()) end)
 					if result then account.expires=result.leaseUntil

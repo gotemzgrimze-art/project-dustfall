@@ -20,7 +20,7 @@ def entry(directory,name):
     parts.append('do local function entry()\n'+(root/f'src/{directory}/{name}.luau').read_text()+'\nend\nentry() end')
 for directory,names in [('vacuum/shared',['LevelConfig','ProgressionUnlocks']),
     ('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
-    ('base/shared',['BaseConfig','BaseRules']),('dust/shared',['DustConfig','DustGrid','DustState','DustPlanner','DustSurface']),
+    ('base/shared',['RobotDefinitions','RobotState','BaseConfig','BaseRules']),('dust/shared',['DustConfig','DustGrid','DustState','DustPlanner','DustSurface']),
     ('vacuum/shared',['EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','VacuumConfig','CollectionBudget','EconomyConfig'])]:
     for name in names:module(directory,name)
 for path in sorted((root/'src/vacuum/shared').glob('MK*Geometry_*.luau')):module('vacuum/shared',path.stem)
@@ -65,7 +65,9 @@ assert(Ledger.build(builder,'TEST',90,definition,101).Coins==206)
 assert(modules.BaseRules.color(definition,migrated.base.purchased,1000,true,true,14)=='Grey')
 assert(modules.BaseRules.color(definition,migrated.base.purchased,249,true,true,15)=='Red')
 assert(modules.BaseRules.color(definition,migrated.base.purchased,250,true,true,15)=='Green')
-for _,item in modules.BaseConfig.Buildings do assert(item.MinLevel==1 and item.Price==0) end
+for _,item in modules.BaseConfig.Buildings do
+ if item.Id=="Garage" then assert(item.MinLevel==30 and item.Price==3000) else assert(item.MinLevel==1 and item.Price==0) end
+end
 local denied=Ledger.claim({Coins=0,missions={version=1,claimed={FirstSweep=true,DustDelivery=true},progress=0}},'LOCK',100,91)
 rejected,why=Ledger.missionAction(denied,'LOCK','Accept','LunarShift',101);assert(not rejected and why=='LevelRequired')
 for _,tier in modules.BaseConfig.FutureBuildings do assert(tier.MinLevel==Unlocks.Buildings[tier.Id]) end

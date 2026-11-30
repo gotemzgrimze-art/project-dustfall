@@ -12,6 +12,8 @@ local Sell=require(Vacuum.SellService)
 local Shop=require(Vacuum.VacuumShopTerminal)
 local MissionTerminal=require(Vacuum.MissionTerminal)
 local Dust=require(game:GetService("ServerScriptService").DustRuntime.DustService)
+local Garage=require(script.Parent.RobotGarage)
+local Robots=require(script.Parent.RobotService)
 local Tween=game:GetService("TweenService")
 local Service={plots={}}
 local slots={}
@@ -73,9 +75,16 @@ end
 
 local function construct(plot,definition,animate)
 	local cf=plot.frame*CFrame.new(definition.Position)
-	local model=Factory.stage(plot.model,definition,cf)
+	local garage
+	local model
+	if definition.Id=="Garage" then
+		garage=Garage.build(plot);cf=garage.frame;model=garage.model
+		Dust.clearFootprint(cf,24,20)
+		Dust.clearFootprint(cf*CFrame.new(0,0,-13),12,10)
+	else model=Factory.stage(plot.model,definition,cf) end
 	if animate then Animation.play(model,plot.frame,definition.Animation) end
 	if plot.cancelled then return end
+	if garage then Robots.register(plot.owner,garage);plot.garage=garage end
 	if definition.Id=="Floor" then foundation(plot,model) end
 	if definition.Id=="Collector" then collector(plot,model,cf) end
 	if definition.Id=="Walls" then
@@ -184,6 +193,7 @@ function Service.remove(player)
 	local plot=Service.plots[player]
 	if not plot then return end
 	plot.cancelled=true
+	Robots.remove(player)
 	if plot.model then plot.model:Destroy() end
 	slots[plot.slot],Service.plots[player]=nil,nil
 end
@@ -219,5 +229,5 @@ function Service.step(dt)
 		end
 	end
 end
-function Service.start(folder,remote) container,notices=folder,remote end
+function Service.start(folder,remote) container,notices=folder,remote;Robots.start() end
 return Service

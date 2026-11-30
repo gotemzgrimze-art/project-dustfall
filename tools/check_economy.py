@@ -21,7 +21,7 @@ game.GetService=function() return {DustfallVacuum=script.Parent,DustfallBase=scr
 local vectorFrame=CFrame.new
 CFrame.new=function(x,y,z) return vectorFrame(if type(x)=="number" then vec(x,y or 0,z or 0) else x) end
 ''']
-for name, folder, directory in [('ProgressionUnlocks','vacuum','shared'),('LevelConfig','vacuum','shared'),('BaseConfig','base','shared'), ('BaseRules','base','shared'),
+for name, folder, directory in [('ProgressionUnlocks','vacuum','shared'),('LevelConfig','vacuum','shared'),('RobotDefinitions','base','shared'),('RobotState','base','shared'),('BaseConfig','base','shared'), ('BaseRules','base','shared'),
                         ('EquipmentDefinitions','vacuum','shared'), ('MonetizationConfig','vacuum','shared'), ('MissionDefinitions','vacuum','shared'), ('MissionState','vacuum','shared'), ('VacuumConfig','vacuum','shared'), ('EconomyConfig','vacuum','shared'),
                         ('CoinLedger','vacuum','server'), ('VacuumInventory','vacuum','server')]:
     source = (root/f'src/{folder}/{directory}/{name}.luau').read_text()
@@ -235,6 +235,7 @@ local rejected,why
 fakeTask.spawn(function() rejected,why=Economy.build(newcomer,"Roof") end); runFor(0)
 assert(rejected==nil and why=="Prerequisite")
 for _,definition in BaseConfig.Buildings do
+ if definition.Id=="Garage" then continue end -- Paid garage is verified in check_robots.
  assert(definition.Price==0 and Rules.available(definition,state.purchased))
  assert(Rules.color(definition,state.purchased,0,true,true)=="Green")
  if definition.Id=="Floor" then

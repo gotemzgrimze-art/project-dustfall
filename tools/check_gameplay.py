@@ -23,6 +23,8 @@ def entry(folder,name):
     parts.append(f'do local function runEntry()\n{source}\nend\nrunEntry()\nend')
 module('vacuum/shared','ProgressionUnlocks')
 module('vacuum/shared','LevelConfig')
+module('base/shared','RobotDefinitions')
+module('base/shared','RobotState')
 for name in ('PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight'):
     module('moon/shared',name)
 for name in ('BaseConfig','BaseRules','BaseRecipes'):
@@ -50,7 +52,8 @@ for name in ('BasePlacementUtils','BaseModelFactory','ConstructionAnimationContr
     module('base/server',name)
 module('vacuum/server','VacuumShopTerminal')
 module('vacuum/server','MissionTerminal')
-module('base/server','BaseConstructionService')
+module('base/shared','RobotRecipes')
+for name in ('RobotGarage','RobotNavigation','RobotMachine','RobotService','BaseConstructionService'):module('base/server',name)
 base_client=(root/'src/base/client/Base.client.luau').read_text()
 parts.append(f'local function startBaseClient()\n{base_client}\nend')
 parts.append(r'''
@@ -196,7 +199,7 @@ for index=1,4 do
  service.buy(plot)
  advance(2.1)
 end
-assert(plot.purchased.DustCollectorBuilt and plot.pad==nil)
+assert(plot.purchased.DustCollectorBuilt and plot.pad~=nil and plot.definition.Id=="Garage")
 local prompt=plot.model:FindFirstChild("SellDust",true)
 assert(prompt and prompt.KeyboardKeyCode==Enum.KeyCode.E and prompt.HoldDuration==0 and prompt.Enabled)
 rootA.CFrame=prompt.Parent.CFrame*CFrame.new(0,0,-3)
@@ -254,7 +257,7 @@ temporary:Destroy()
 local tweenCount=notices.messages and #notices.messages or 0
 service.remove(a); service.add(a); advance(.01)
 plot=service.plots[a]
-assert(plot.model:GetAttribute("DustCollectorBuilt") and plot.pad==nil)
+assert(plot.model:GetAttribute("DustCollectorBuilt") and plot.pad~=nil and plot.definition.Id=="Garage")
 assert(#notices.messages==tweenCount,"Restoring must not replay purchase/assembly notifications")
 
 -- Eligible fixture isolates spherical gameplay from the new region gates.

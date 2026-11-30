@@ -22,6 +22,8 @@ def entry(directory,name):
     parts.append('do local function entry()\n'+(root/f'src/{directory}/{name}.luau').read_text()+'\nend\nentry() end')
 module('vacuum/shared','ProgressionUnlocks')
 module('vacuum/shared','LevelConfig')
+module('base/shared','RobotDefinitions')
+module('base/shared','RobotState')
 for directory,names in [('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
     ('base/shared',['BaseConfig','BaseRules']),('dust/shared',['DustConfig','DustGrid','DustState','DustPlanner','DustSurface']),
     ('vacuum/shared',['EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','VacuumConfig','CollectionBudget','EconomyConfig'])]:
@@ -301,6 +303,7 @@ Theme.preferences=function() return {reducedMotion=false,simple=false,transparen
 modules.EquipmentShop={new=function() return {clear=function() end,render=function() end} end}
 modules.MonetizationShop={new=function() return {clear=function() end,render=function(self) self.renders=(self.renders or 0)+1 end} end}
 modules.StorageFeedback={new=function() return {update=function() end} end}
+modules.RobotUIController={new=function() return {clear=function() end,render=function() end} end}
 modules.ProgressionUIController={new=function() return {clear=function() end,render=function() end} end}
 modules.MissionUIController={new=function() return {clear=function() end,render=function() end} end}
 modules.SellButtonController={start=function() end}
