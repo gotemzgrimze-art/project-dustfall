@@ -17,7 +17,7 @@ local function refresh()
 		for _,pad in base:GetChildren() do
 			local definition=definitions[pad:GetAttribute("BuildingId")]
 			if definition then
-				local state=Rules.color(definition,purchased,player:GetAttribute("Coins") or 0,mine,player:GetAttribute("CoinsReady")==true and not pad:GetAttribute("Busy"))
+				local state=Rules.color(definition,purchased,player:GetAttribute("Coins") or 0,mine,player:GetAttribute("CoinsReady")==true and not pad:GetAttribute("Busy"),player:GetAttribute("PlayerLevel") or 1)
 				local color=Config.Colors[state]
 				for _,part in pad:GetDescendants() do
 					if part:IsA("BasePart") and part.Name:find("Green") then
@@ -25,7 +25,7 @@ local function refresh()
 						part.LocalTransparencyModifier=if state=="Green" then .035+.025*math.sin(os.clock()*3) else 0
 					elseif part:IsA("TextLabel") and part.Name=="PriceLabel" then
 						part.TextColor3=color
-						part.Text=if not mine then "PRIVATE BASE\n"..(base:GetAttribute("OwnerName") or "Visitor") elseif pad:GetAttribute("Busy") then "SAVING CONSTRUCTION…" else "BUILD "..definition.Name.."\n"..(if definition.Price==0 then "FREE" else definition.Price.." COINS")
+						part.Text=if not mine then "PRIVATE BASE\n"..(base:GetAttribute("OwnerName") or "Visitor") elseif (player:GetAttribute("PlayerLevel") or 1)<definition.MinLevel then "REQUIRES LEVEL "..definition.MinLevel elseif pad:GetAttribute("Busy") then "SAVING CONSTRUCTION…" else "BUILD "..definition.Name.."\n"..(if definition.Price==0 then "FREE" else definition.Price.." COINS")
 					end
 				end
 			end
@@ -35,6 +35,7 @@ local function refresh()
 		end
 	end
 end
+player:GetAttributeChangedSignal("PlayerLevel"):Connect(refresh)
 player:GetAttributeChangedSignal("Coins"):Connect(refresh)
 player:GetAttributeChangedSignal("CoinsReady"):Connect(refresh)
 local elapsed=0

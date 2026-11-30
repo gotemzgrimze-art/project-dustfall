@@ -11,6 +11,7 @@ local Model=require(script.Parent.VacuumModel)
 local Equipment=require(script.Parent.EquipmentService)
 local Entitlements=require(script.Parent.PassEntitlementService)
 local Missions=require(script.Parent.MissionService)
+local Progression=require(script.Parent.ProgressionService)
 local Planet=require(Replicated.DustfallMoon.PlanetConfig)
 -- The existing dust service remains the single authoritative resource ledger.
 Replicated:WaitForChild("DustfallDust"):WaitForChild("DustChanges")
@@ -22,6 +23,7 @@ local initialized={}
 local spawnVersions={}
 Sell.start()
 Missions.start()
+Progression.start()
 
 local function stop(state)
 	state.active,state.tokens=false,0
@@ -115,7 +117,7 @@ RunService.PreSimulation:Connect(function(dt)
 		local root=character and character:FindFirstChild("HumanoidRootPart")
 		if not valid(player,state) then stop(state); Model.releasePose(state); continue end
 		Model.pose(character,state.tool,root,state)
-		local active=state.active and os.clock()-state.lastIntent<=Config.HoldTimeout and Inventory.room(player)>0
+		local active=Economy.ready(player) and state.active and os.clock()-state.lastIntent<=Config.HoldTimeout and Inventory.room(player)>0
 		if definition.Premium then
 			Entitlements.refreshIfDue(player)
 			active=active and Entitlements.allowed(player)
@@ -125,7 +127,7 @@ RunService.PreSimulation:Connect(function(dt)
 		local now=os.clock()
 		local activeElapsed=math.min(elapsed,math.max(0,now-(state.rateSince or now)))
 		state.rateSince=now
-		state.tokens=Budget.advance(state.tokens,activeElapsed,definition.Rate,active,.15)
+		state.tokens=Budget.advance(state.tokens,activeElapsed,Progression.rate(player,definition.Rate),active,.15)
 		if state.tokens<1 then continue end
 		local up=(root.Position-Planet.Center).Unit
 		local origin=state.nozzle.WorldPosition
@@ -142,6 +144,8 @@ RunService.PreSimulation:Connect(function(dt)
 		local removed=Dust.cleanAt(hit.Position,definition.Radius,math.min(math.floor(state.tokens),Inventory.room(player)),function(point)
 			local delta=point-origin
 			if delta.Magnitude>definition.Radius or delta:Dot(state.nozzle.WorldCFrame.LookVector)<-0.25 then return false end
+			local allowed,index,required=Progression.region(player,point)
+			if not allowed then Progression.locked(player,index,required);return false end
 			local obstruction=workspace:Raycast(origin,delta,ray)
 			return not obstruction or (obstruction.Position-point).Magnitude<0.5
 		end)
@@ -149,6 +153,7 @@ RunService.PreSimulation:Connect(function(dt)
 			state.tokens-=#removed
 			Inventory.collect(player,#removed)
 			Missions.collected(player,#removed)
+			Progression.collected(player,#removed)
 		end
 	end
 end)

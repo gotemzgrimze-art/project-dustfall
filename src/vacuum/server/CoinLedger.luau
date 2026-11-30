@@ -5,6 +5,7 @@ local Equipment=require(game:GetService("ReplicatedStorage").DustfallVacuum.Equi
 local Monetization=require(game:GetService("ReplicatedStorage").DustfallVacuum.MonetizationConfig)
 local Missions=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionDefinitions)
 local MissionState=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionState)
+local Levels=require(game:GetService("ReplicatedStorage").DustfallVacuum.LevelConfig)
 local Ledger={}
 assert(Config.DUST_TO_COIN_RATE==1,"This economy requires exactly 1 Dust = 1 Coin")
 
@@ -57,6 +58,7 @@ function Ledger.equip(value,session,id,buy,now)
 	local equipment=Ledger.equipment(record)
 	if buy then
 		if not equipment.owned[id] then
+			if Levels.level(Levels.read(record.progression).totalXP)<(definition.MinLevel or 1) then return nil,"LevelRequired" end
 			if record.Coins<definition.Price then return nil,"InsufficientCoins" end
 			record.Coins-=definition.Price
 			equipment.owned[id]=true
@@ -78,6 +80,14 @@ function Ledger.claim(value,session,now,owner)
 	if owner then record.base=Ledger.base(record,owner) end
 	record.equipment=Ledger.equipment(record)
 	record.missions=MissionState.read(record.missions)
+	record.progression=Levels.read(record.progression)
+	return record
+end
+
+function Ledger.progressionProgress(value,session,snapshot)
+	local record=read(value)
+	if record.sessionId~=session then return nil,"SessionLost" end
+	record.progression=Levels.merge(record.progression,snapshot)
 	return record
 end
 
@@ -98,12 +108,14 @@ function Ledger.missionAction(value,session,action,id,now)
 	local nextMission=MissionState.next(state)
 	if not nextMission or nextMission.Id~=id then return nil,"Locked" end
 	if action=="Accept" then
+		if not state.active and Levels.level(Levels.read(record.progression).totalXP)<item.MinLevel then return nil,"LevelRequired" end
 		if state.active and state.active~=id then return nil,"Busy" end
 		state.active=id
 	elseif action=="Claim" then
 		if state.active~=id or state.progress<item.Required then return nil,"Incomplete" end
 		assert(record.Coins<=Config.MaxCoins-item.Reward,"Coins overflow")
 		record.Coins+=item.Reward
+		record.progression=Levels.reward(record.progression,item.XPReward)
 		state.claimed[id],state.active,state.progress=true,nil,0
 	else return nil,"InvalidAction" end
 	record.missions=state
@@ -117,6 +129,7 @@ function Ledger.build(value,session,owner,definition,now)
 	local base=Ledger.base(record,owner)
 	-- Purchase flag is the idempotency key, so unknown-outcome retries never charge twice.
 	if base.purchased[definition.SaveKey]~=true then
+		if Levels.level(Levels.read(record.progression).totalXP)<(definition.MinLevel or 1) then return nil,"LevelRequired" end
 		for _,key in definition.Prerequisites do if base.purchased[key]~=true then return nil,"Prerequisite" end end
 		assert(integer(definition.Price),"Invalid server building price")
 		if record.Coins<definition.Price then return nil,"InsufficientCoins" end

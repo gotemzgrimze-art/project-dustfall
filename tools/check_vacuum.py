@@ -17,7 +17,7 @@ parts=[prefix,'''game.GetService=function() return {DustfallVacuum=script.Parent
 local vectorFrame=CFrame.new
 CFrame.new=function(x,y,z) return vectorFrame(if type(x)=="number" then vec(x,y or 0,z or 0) else x) end
 ''']
-for name,directory in [('EquipmentDefinitions','shared'),('VacuumConfig','shared'),('CollectionBudget','shared'),('VacuumInventory','server')]:
+for name,directory in [('ProgressionUnlocks','shared'),('EquipmentDefinitions','shared'),('VacuumConfig','shared'),('CollectionBudget','shared'),('VacuumInventory','server')]:
     source=(root/f'src/vacuum/{directory}/{name}.luau').read_text()
     parts.append(f'modules["{name}"]=(function()\n{source}\nend)()')
 parts.append(r'''

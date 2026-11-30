@@ -1,5 +1,6 @@
 -- All prices, dependencies, placement and animation timings are server definitions.
-return {
+local Unlocks=require(game:GetService("ReplicatedStorage").DustfallVacuum.ProgressionUnlocks)
+local Config={
 	MaxPlots=4,
 	PlotOffsets={{-40,-35},{40,-35},{-40,35},{40,35}},
 	FloorSize=Vector3.new(30,1,26),
@@ -27,3 +28,8 @@ return {
 		{Id="Factory",Price=5000,Prerequisites={"DustCollectorBuilt"}},
 	},
 }
+
+for _,group in {Config.Buildings,Config.FutureBuildings} do
+	for _,item in group do item.MinLevel=Unlocks.required("Buildings",item.Id) end
+end
+return Config

@@ -10,7 +10,7 @@ Shop.__index=Shop
 function Shop.new(hud)
 	local self=setmetatable({hud=hud,cards={},previews={},generation=0,selected="MK1"},Shop)
 	local player=Players.LocalPlayer
-	for _,name in {"Coins","CoinsReady","Dust","EquippedVacuumId","EquipmentBusy"} do
+	for _,name in {"Coins","CoinsReady","Dust","EquippedVacuumId","EquipmentBusy","PlayerLevel"} do
 		table.insert(hud.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end
 	for id in Definitions.ById do
@@ -29,7 +29,7 @@ function Shop.new(hud)
 				if hud.selected~="Tools" or not hud.menu.Visible then hud:open("Tools") end
 				return
 			end
-			local messages={Purchased="VACUUM PURCHASED · SELECT EQUIP TO USE IT",Equipped="VACUUM EQUIPPED",Owned="ALREADY OWNED",
+			local messages={LevelRequired="LEVEL REQUIREMENT NOT MET",Purchased="VACUUM PURCHASED · SELECT EQUIP TO USE IT",Equipped="VACUUM EQUIPPED",Owned="ALREADY OWNED",
 				SellFirst="SELL DUST BEFORE EQUIPPING THIS VACUUM.",VisitShop="APPROACH YOUR VACUUM SHOP TO BUY EQUIPMENT.",
 				InsufficientCoins="NOT ENOUGH COINS",NotOwned="PURCHASE THIS VACUUM FIRST",Busy="FINISH SELLING BEFORE SWITCHING",
 				Pending="SAVING EQUIPMENT…",Unavailable="COINS UNAVAILABLE · TRY AGAIN",SessionLost="SESSION UNAVAILABLE · PLEASE REJOIN"}
@@ -150,7 +150,7 @@ function Shop:refresh()
 	if self.status then self.status.Text=self.message or "" end
 	for id,record in self.cards do
 		local state=Model.card(record.item,player:GetAttribute("VacuumOwned_"..id)==true,player:GetAttribute("EquippedVacuumId"),
-			player:GetAttribute("Coins") or 0,player:GetAttribute("CoinsReady")==true,player:GetAttribute("EquipmentBusy")==true,player:GetAttribute("Dust") or 0)
+			player:GetAttribute("Coins") or 0,player:GetAttribute("CoinsReady")==true,player:GetAttribute("EquipmentBusy")==true,player:GetAttribute("Dust") or 0,player:GetAttribute("PlayerLevel") or 1)
 		record.state=state
 		record.status.Text=state.status..(if id==self.selected then "  ·  SELECTED" else "")
 		record.button.Text=state.label

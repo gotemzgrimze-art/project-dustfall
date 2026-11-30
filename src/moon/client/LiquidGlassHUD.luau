@@ -9,6 +9,7 @@ local StorageFeedback=require(script.Parent.StorageFeedback)
 local EquipmentShop=require(script.Parent.EquipmentShop)
 local MonetizationShop=require(script.Parent.MonetizationShop)
 local MissionUI=require(script.Parent.MissionUIController)
+local ProgressionUI=require(script.Parent.ProgressionUIController)
 local Input=game:GetService("UserInputService")
 local HUD={}
 HUD.__index=HUD
@@ -77,7 +78,7 @@ end
 
 function HUD:SetLocation(region,grounded)
 	self.loading=nil
-	self.locationTitle.Text="MOON   ·   LEVEL "..tostring(region.Level)
+	self.locationTitle.Text="MOON   ·   ZONE "..tostring(region.Level)
 	self.zoneName.Text=region.Name
 	self.worldStatus=if grounded then "Grounded · Space to jump" else "Airborne · Radial gravity active"
 	self:refresh()
@@ -93,6 +94,7 @@ function HUD:close()
 	self.shop:clear()
 	self.monetization:clear()
 	self.missions:clear()
+	self.progression:clear()
 	self.transition+=1
 	local token=self.transition
 	self.selected=nil
@@ -108,13 +110,14 @@ function HUD:open(name)
 	self.shop:clear()
 	self.monetization:clear()
 	self.missions:clear()
+	self.progression:clear()
 	self.selected=name
 	for key,select in self.selectors do select(key==name) end
 	self.shopSelect(name=="Shop")
 	self.menu.Visible=true
 	self.menuScale.Scale=if Theme.preferences().reducedMotion then 1 else 0.985
 	Glass.animate(self.menuScale,{Scale=1},Theme.Animation.Menu)
-	self.menuTitle.Text=({Missions="Lunar contracts",Shop="Shop",Tools="Equipment",Base="Base construction",Robots="Robot management",Planets="Planets",Settings="Settings"})[name]
+	self.menuTitle.Text=({Progression="Player progression",Missions="Lunar contracts",Shop="Shop",Tools="Equipment",Base="Base construction",Robots="Robot management",Planets="Planets",Settings="Settings"})[name]
 	for _,child in self.body:GetChildren() do child:Destroy() end
 	self.body.AutomaticCanvasSize=Enum.AutomaticSize.Y
 	local list=Instance.new("UIListLayout")
@@ -129,7 +132,9 @@ function HUD:open(name)
 		label.LayoutOrder=#self.body:GetChildren()
 		return label
 	end
-	if name=="Missions" then
+	if name=="Progression" then
+		self.progression:render(self.body)
+	elseif name=="Missions" then
 		self.missions:render(self.body)
 	elseif name=="Shop" then
 		self.monetization:render(self.body)
@@ -291,6 +296,7 @@ function HUD.get()
 	self.shop=EquipmentShop.new(self)
 	self.monetization=MonetizationShop.new(self)
 	self.missions=MissionUI.new(self)
+	self.progression=ProgressionUI.new(self)
 	for _,name in {"Coins","CoinsReady","SellingDust","EquipmentChanging","Dust","DustCapacity","ZoneCleaningPercent"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end

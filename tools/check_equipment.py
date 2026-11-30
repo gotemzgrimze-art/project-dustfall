@@ -19,6 +19,8 @@ def module(directory,name):
     parts.append(f'modules["{name}"]=(function()\n'+(root/f'src/{directory}/{name}.luau').read_text()+'\nend)()')
 def entry(directory,name):
     parts.append('do local function entry()\n'+(root/f'src/{directory}/{name}.luau').read_text()+'\nend\nentry() end')
+module('vacuum/shared','ProgressionUnlocks')
+module('vacuum/shared','LevelConfig')
 for directory,names in [('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
     ('base/shared',['BaseConfig','BaseRules','BaseRecipes']),('dust/shared',['DustConfig','DustGrid','DustState','DustPlanner','DustSurface']),
     ('vacuum/shared',['EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','EquipmentShopModel','VacuumShopRecipe','VacuumConfig','CollectionBudget','EconomyConfig'])]:
@@ -26,12 +28,15 @@ for directory,names in [('moon/shared',['PlanetConfig','PlanetSurfaceUtilities',
 for path in sorted((root/'src/vacuum/shared').glob('MK*Geometry_*.luau')): module('vacuum/shared',path.stem)
 for tier in range(1,6): module('vacuum/shared',f'MK{tier}Geometry')
 for directory,names in [('dust/server',['DustService']),('dust/client',['DustVisualIndex','DustBackend','DustRenderer']),
-    ('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService']),
+    ('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService']),
     ('vacuum/client',['VacuumVisuals']),('base/server',['BasePlacementUtils','BaseModelFactory']),('vacuum/server',['VacuumShopTerminal'])]:
     for name in names: module(directory,name)
 parts.append(r'''
 local a,rootA= newPlayer(1,74)
 local b,rootB= newPlayer(2,6000)
+-- Eligible fixtures isolate the existing equipment purchase/rate tests.
+store.records.player_1.progression={version=1,totalXP=modules.LevelConfig.threshold(10),collectionXP=modules.LevelConfig.threshold(10)}
+store.records.player_2.progression={version=1,totalXP=modules.LevelConfig.threshold(41),collectionXP=modules.LevelConfig.threshold(41)}
 Players.LocalPlayer=a
 move(a,rootA,Vector3.yAxis);move(b,rootB,Vector3.yAxis)
 ''')
@@ -121,7 +126,7 @@ for _,item in Definitions.Ordered do
  end)
  shared.VacuumIntent.OnServerEvent:Fire(b,false)
  local collected=b:GetAttribute("Dust")-dust
- assert(collected>0 and collected<=math.ceil(2*item.Rate),item.Id.." unexpected actual collection "..collected)
+ assert(collected>0 and collected<=math.ceil(2*item.Rate*Economy.progression(b).strength),item.Id.." unexpected actual collection "..collected)
  assert(modules.DustService.state.version-before==collected)
  for _,state in states do assert(state.version==modules.DustService.state.version) end
  local coins=b:GetAttribute("Coins")

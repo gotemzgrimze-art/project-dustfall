@@ -17,7 +17,7 @@ subprocess.run([str(args.luau_dir/'luau-compile'),'--null',*map(str,files)],chec
 tree=ast.parse((root/'tools/check_moon.py').read_text())
 prefix=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='prefix' for t in n.targets))
 parts=[prefix,r'''
-game.GetService=function() return {DustfallBase=script.Parent,DustfallMoon=script.Parent} end
+game.GetService=function() return {DustfallBase=script.Parent,DustfallMoon=script.Parent,DustfallVacuum=script.Parent} end
 local Vector2={new=function(x,y) return vec(x,y,0) end}
 function cf:PointToWorldSpace(p) return self.p+self:VectorToWorldSpace(p) end
 function cf:PointToObjectSpace(p) return self:Inverse():VectorToWorldSpace(p-self.p) end
@@ -26,7 +26,7 @@ cf.__index=function(self,key) return if key=="RightVector" then self.r else inde
 local vectorFrame=CFrame.new
 CFrame.new=function(x,y,z) return vectorFrame(if type(x)=="number" then vec(x,y or 0,z or 0) else x) end
 ''']
-for name,directory in [('PlanetConfig','moon/shared'),('PlanetSurfaceUtilities','moon/shared'),
+for name,directory in [('ProgressionUnlocks','vacuum/shared'),('PlanetConfig','moon/shared'),('PlanetSurfaceUtilities','moon/shared'),
                        ('BaseConfig','base/shared'),('BaseRules','base/shared'),
                        ('BasePlacementUtils','base/server'),('PurchasePadController','base/server')]:
     source=(root/f'src/{directory}/{name}.luau').read_text()

@@ -10,7 +10,7 @@ function Controller.new(hud)
 	local self=setmetatable({hud=hud,cards={},noticeToken=0,celebrated={}},Controller)
 	local player=Players.LocalPlayer
 	local function changed() self:progressFeedback();self:refresh() end
-	for _,name in {"MissionDataReady","MissionCurrent","MissionActive","MissionProgress","MissionBusy","CoinsReady"} do
+	for _,name in {"MissionDataReady","MissionCurrent","MissionActive","MissionProgress","MissionBusy","CoinsReady","PlayerLevel"} do
 		table.insert(hud.connections,player:GetAttributeChangedSignal(name):Connect(changed))
 	end
 	for _,item in Definitions.Ordered do
@@ -31,7 +31,7 @@ function Controller.new(hud)
 			end
 			local messages={Accepted="CONTRACT ACCEPTED",Claimed="REWARD CLAIMED",VisitTerminal="RETURN TO YOUR LUNAR CONTRACTS TERMINAL",
 				Unavailable="PROFILE UNAVAILABLE · TRY AGAIN",SessionLost="SESSION UNAVAILABLE · PLEASE REJOIN",Pending="SAVING CONTRACT…",
-				Locked="CLAIM THE PREVIOUS CONTRACT FIRST",Incomplete="OBJECTIVE NOT COMPLETE",AlreadyClaimed="REWARD ALREADY CLAIMED",AlreadyActive="CONTRACT ALREADY ACTIVE"}
+				LevelRequired="LEVEL REQUIREMENT NOT MET",Locked="CLAIM THE PREVIOUS CONTRACT FIRST",Incomplete="OBJECTIVE NOT COMPLETE",AlreadyClaimed="REWARD ALREADY CLAIMED",AlreadyActive="CONTRACT ALREADY ACTIVE"}
 			self.message=messages[status] or status
 			if status=="Claimed" then hud:notifySale(string.format("+%d COINS · CONTRACT",reward),true) end
 			self:refresh()
@@ -105,7 +105,7 @@ function Controller:render(parent)
 		Glass.text(panel,"Objective",string.format("%s %d DUST",string.upper(item.Kind),item.Required),UDim2.new(1,-28,0,20),UDim2.fromOffset(14,88),13,Theme.Colors.Cyan)
 		local progress=Glass.text(panel,"Progress","",UDim2.new(1,-28,0,20),UDim2.fromOffset(14,115),12,Theme.Colors.Secondary)
 		local bar=Glass.progress(panel,"MissionProgressBar",UDim2.fromOffset(14,142),UDim2.new(1,-28,0,7))
-		Glass.text(panel,"Reward",string.format("REWARD · %d COINS",item.Reward),UDim2.new(1,-28,0,20),UDim2.fromOffset(14,161),13,Theme.Colors.Coins)
+		Glass.text(panel,"Reward",string.format("REWARD · %d COINS + %d XP",item.Reward,item.XPReward),UDim2.new(1,-28,0,20),UDim2.fromOffset(14,161),13,Theme.Colors.Coins)
 		local button=Glass.button(panel,"ContractAction","",UDim2.new(1,-28,0,44),UDim2.fromOffset(14,200),Theme.Colors.Cyan)
 		button.TextSize=12
 		local record={panel=panel,button=button,progress=progress,bar=bar,item=item}
@@ -126,13 +126,14 @@ function Controller:refresh()
 		local ready=player:GetAttribute("MissionDataReady")==true and player:GetAttribute("CoinsReady")==true
 		local busy=player:GetAttribute("MissionBusy")==true
 		local progress=if claimed then record.item.Required elseif active then math.clamp(player:GetAttribute("MissionProgress") or 0,0,record.item.Required) else 0
+		local levelLocked=not active and (player:GetAttribute("PlayerLevel") or 1)<record.item.MinLevel
 		local complete=active and progress>=record.item.Required
 		record.progress.Text=string.format("%d / %d DUST",progress,record.item.Required)
 		record.bar(progress/record.item.Required,false)
-		record.action=if ready and not busy and not claimed and current then (if not active then "Accept" elseif complete then "Claim" else nil) else nil
+		record.action=if ready and not busy and not claimed and current and not levelLocked then (if not active then "Accept" elseif complete then "Claim" else nil) else nil
 		record.button.Active,record.button.Selectable=record.action~=nil and self.request~=nil,record.action~=nil and self.request~=nil
 		record.button.Text=if not ready then "LOADING PROFILE…" elseif claimed then "COMPLETED · REWARD CLAIMED" elseif busy then "SAVING CONTRACT…"
-			elseif not current then "LOCKED" elseif not active then "ACCEPT CONTRACT" elseif complete then "CLAIM REWARD" else "CONTRACT ACTIVE"
+			elseif not current then "LOCKED" elseif levelLocked then "REQUIRES LEVEL "..record.item.MinLevel elseif not active then "ACCEPT CONTRACT" elseif complete then "CLAIM REWARD" else "CONTRACT ACTIVE"
 		record.button.TextTransparency=if record.action then 0 else .4
 	end
 end

@@ -30,6 +30,7 @@ function Service.request(player,action,id)
 	local nextMission=State.next(state)
 	if state.claimed[id] then result:FireClient(player,"AlreadyClaimed",id);return end
 	if not nextMission or nextMission.Id~=id then result:FireClient(player,"Locked",id);return end
+	if action=="Accept" and Economy.progression(player).level<item.MinLevel then result:FireClient(player,"LevelRequired",id);return end
 	if action=="Accept" and state.active then result:FireClient(player,"AlreadyActive",id);return end
 	if action=="Claim" and (state.active~=id or state.progress<item.Required) then result:FireClient(player,"Incomplete",id);return end
 	local job={}
@@ -46,7 +47,7 @@ function Service.request(player,action,id)
 				return
 			end
 			if reason=="SessionLost" or reason=="Closed" then result:FireClient(player,"SessionLost");return end
-			if reason=="Locked" or reason=="Incomplete" or reason=="UnknownMission" or reason=="InvalidAction" then
+			if reason=="Locked" or reason=="Incomplete" or reason=="UnknownMission" or reason=="InvalidAction" or reason=="LevelRequired" then
 				jobs[player]=nil
 				player:SetAttribute("MissionBusy",false)
 				result:FireClient(player,reason,id)

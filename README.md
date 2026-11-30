@@ -2,6 +2,13 @@
 
 A Roblox Luau game.
 
+The [player progression system](docs/PLAYER_PROGRESSION.md) adds permanent
+collection XP, Levels 1–50, up to +40% cleaning speed, region/equipment/mission
+level gates, and a compact Liquid Glass XP display with progression details.
+Existing legitimate equipment and buildings are retained. Future mission tiers
+and paid buildings are labeled as future content. Automated checks pass; native
+Studio gameplay and live saving still require verification.
+
 The [Lunar Contracts feature](docs/LUNAR_MISSIONS.md) adds an outside mission
 terminal (E), four sequential collect/deliver jobs, a compact Liquid Glass menu,
 persisted progress and once-only Coin rewards. Real dust removals and confirmed

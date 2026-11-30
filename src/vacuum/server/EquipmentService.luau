@@ -71,6 +71,7 @@ function Service.request(player,action,id)
 	end
 	local saved=Economy.equipment(player)
 	if buying and saved.owned[id] then reject("Owned"); return end
+	if buying and Economy.progression(player).level<definition.MinLevel then reject("LevelRequired");return end
 	if not buying and not saved.owned[id] then reject("NotOwned"); return end
 	if not buying then
 		local ok,reason=Inventory.beginEquipment(player,definition.Capacity)
@@ -96,7 +97,7 @@ function Service.request(player,action,id)
 				result:FireClient(player,if buying then "Purchased" else "Equipped",id)
 				return
 			end
-			if reason=="InsufficientCoins" or reason=="NotOwned" or reason=="UnknownEquipment" then
+			if reason=="InsufficientCoins" or reason=="NotOwned" or reason=="UnknownEquipment" or reason=="LevelRequired" then
 				if not buying then Inventory.cancelEquipment(player) end
 				jobs[player]=nil
 				player:SetAttribute("EquipmentBusy",false)

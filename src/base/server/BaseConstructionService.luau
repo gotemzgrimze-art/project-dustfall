@@ -110,6 +110,7 @@ end
 function Service.buy(plot)
 	local definition=plot.definition
 	if plot.busy or plot.cancelled or not definition or not Rules.available(definition,plot.purchased) or not Economy.ready(plot.owner) then return end
+	if Economy.progression(plot.owner).level<definition.MinLevel then return end
 	if definition.Price>(plot.owner:GetAttribute("Coins") or 0) then return end
 	plot.busy=true
 	plot.pad:SetAttribute("Busy",true)
@@ -130,7 +131,7 @@ function Service.buy(plot)
 				return
 			end
 			if reason=="SessionLost" or reason=="Closed" then notify(plot,"Base session unavailable · rejoin"); return end
-			if reason=="InsufficientCoins" or reason=="Prerequisite" then
+			if reason=="InsufficientCoins" or reason=="Prerequisite" or reason=="LevelRequired" then
 				plot.busy=false
 				plot.pad:SetAttribute("Busy",false)
 				notify(plot,"Construction unavailable")
@@ -194,7 +195,7 @@ function Service.step(dt)
 	for _,plot in Service.plots do
 		if not plot.model then continue end
 		if plot.pad and not plot.busy then
-			local eligible=Economy.ready(plot.owner)
+			local eligible=Economy.ready(plot.owner) and Economy.progression(plot.owner).level>=plot.definition.MinLevel
 			if Pads.step(plot,eligible) then Service.buy(plot) end
 		end
 		if not updateDoors or not plot.doors then continue end

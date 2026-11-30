@@ -7,11 +7,17 @@ local BaseConfig=require(game:GetService("ReplicatedStorage").DustfallBase.BaseC
 local Equipment=require(game:GetService("ReplicatedStorage").DustfallVacuum.EquipmentDefinitions)
 local Missions=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionDefinitions)
 local MissionState=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionState)
+local Levels=require(game:GetService("ReplicatedStorage").DustfallVacuum.LevelConfig)
 local name=Config.StoreName..(if RunService:IsStudio() then Config.StudioSuffix else "")
 local DataStores=game:GetService("DataStoreService")
 local store
 local Economy={}
-local accounts={}
+type Account={session:string,ready:boolean,busy:boolean,expires:number,status:string,
+ closing:boolean?,coins:number?,sequence:number?,missionDirty:boolean?,xpDirty:boolean?,
+ progression:{version:number,totalXP:number,collectionXP:number}?,
+ missions:{version:number,active:string?,progress:number,claimed:{[string]:boolean}}?,
+ equipment:{version:number,equipped:string,owned:{[string]:boolean}}?,base:any}
+local accounts: {[any]: Account} = {}
 local shuttingDown=false
 
 local function missionAttributes(player,account)
@@ -34,13 +40,23 @@ local function publish(player,account)
 		for id,item in Equipment.ById do if not item.Premium then player:SetAttribute("VacuumOwned_"..id,account.equipment.owned[id]==true) end end
 	end
 	missionAttributes(player,account)
+	if account.progression then
+		local view=Levels.view(account.progression.totalXP)
+		player:SetAttribute("PlayerLevel",view.level)
+		player:SetAttribute("StrengthMultiplier",view.strength)
+		player:SetAttribute("TotalXP",account.progression.totalXP)
+	end
+	player:SetAttribute("ProgressionReady",account.ready and account.expires>os.time() and not account.closing)
 end
 
 local function update(player,account,transform)
 	if account.busy then return nil,"Busy" end
 	account.busy=true
 	local snapshot=if account.missions then MissionState.read(account.missions) else nil
-	local outcome,reason
+	local xpSnapshot=if account.progression then Levels.read(account.progression) else nil
+	-- UpdateAsync returns an extensible versioned profile; Ledger validates it.
+	local outcome: any = nil
+	local reason: string? = nil
 	for attempt=1,3 do
 		local ok,result=pcall(function()
 			-- An unpublished Studio place can reject GetDataStore itself. Keep
@@ -49,6 +65,11 @@ local function update(player,account,transform)
 			return store:UpdateAsync("player_"..player.UserId,function(old)
 				if snapshot then
 					local merged,message=Ledger.missionProgress(old,account.session,snapshot)
+					if not merged then reason=message;return nil end
+					old=merged
+				end
+				if xpSnapshot then
+					local merged,message=Ledger.progressionProgress(old,account.session,xpSnapshot)
 					if not merged then reason=message;return nil end
 					old=merged
 				end
@@ -68,6 +89,9 @@ local function update(player,account,transform)
 		local saved=MissionState.read(outcome.missions)
 		account.missions=MissionState.merge(saved,account.missions)
 		account.missionDirty=account.missions.progress>saved.progress
+		local savedXP=Levels.read(outcome.progression)
+		account.progression=Levels.merge(savedXP,account.progression)
+		account.xpDirty=account.progression.collectionXP>savedXP.collectionXP
 	end
 	return outcome,reason
 end
@@ -107,6 +131,18 @@ end
 function Economy.equipment(player)
 	local account=accounts[player]
 	return if Economy.ready(player) then Ledger.equipment({equipment=account.equipment}) else nil
+end
+
+function Economy.progression(player)
+	local account=accounts[player]
+	return Levels.view(if account and account.progression then account.progression.totalXP else 0)
+end
+function Economy.collectXP(player,units)
+	if not Economy.ready(player) then return end
+	local account=accounts[player]
+	account.progression=Levels.collect(account.progression,units)
+	account.xpDirty=true
+	publish(player,account)
 end
 
 function Economy.missions(player)
@@ -243,9 +279,9 @@ end)
 
 task.spawn(function()
 	while not shuttingDown do
-		task.wait(Missions.SaveInterval)
+		task.wait(Levels.SaveInterval)
 		for player,account in accounts do
-			if Economy.ready(player) and account.missionDirty and not account.busy then
+			if Economy.ready(player) and (account.missionDirty or account.xpDirty) and not account.busy then
 				task.spawn(function()
 					local result,reason=update(player,account,function(old) return Ledger.renew(old,account.session,os.time()) end)
 					if result then account.expires=result.leaseUntil

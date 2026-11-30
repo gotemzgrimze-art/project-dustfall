@@ -20,6 +20,8 @@ def module(directory,name):
     parts.append(f'modules["{name}"]=(function()\n'+(root/f'src/{directory}/{name}.luau').read_text()+'\nend)()')
 def entry(directory,name):
     parts.append('do local function entry()\n'+(root/f'src/{directory}/{name}.luau').read_text()+'\nend\nentry() end')
+module('vacuum/shared','ProgressionUnlocks')
+module('vacuum/shared','LevelConfig')
 for directory,names in [('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
     ('base/shared',['BaseConfig','BaseRules']),('dust/shared',['DustConfig','DustGrid','DustState','DustPlanner','DustSurface']),
     ('vacuum/shared',['EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','VacuumConfig','CollectionBudget','EconomyConfig'])]:
@@ -27,7 +29,7 @@ for directory,names in [('moon/shared',['PlanetConfig','PlanetSurfaceUtilities',
 for pattern in ('MK1Geometry_*.luau','PrismaticGeometry_*.luau'):
     for path in sorted((root/'src/vacuum/shared').glob(pattern)): module('vacuum/shared',path.stem)
 for name in ('MK1Geometry','PrismaticGeometry'):module('vacuum/shared',name)
-for directory,names in [('dust/server',['DustService']),('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','ReceiptService','MissionService']),
+for directory,names in [('dust/server',['DustService']),('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','ReceiptService','MissionService','ProgressionService']),
     ('vacuum/client',['VacuumVisuals']),('moon/client',['MarketplaceCatalog'])]:
     for name in names:module(directory,name)
 parts.append(r'''
@@ -57,9 +59,11 @@ Config.Prismatic.GamePassId=900100
 local small,medium,large=table.unpack(Config.CoinPacks)
 assert(small.Coins==500 and medium.Coins==2500 and large.Coins==6500)
 local function deliver(id,product,playerId)
+ local initialXP=a:GetAttribute("TotalXP")
  local result
  task.spawn(function() result=Market.ProcessReceipt({PurchaseId=id,ProductId=product,PlayerId=playerId or 1,CurrencySpent=17}) end)
  advance(.05)
+ assert(a:GetAttribute("TotalXP")==initialXP,"Coin receipt granted XP")
  return result
 end
 assert(deliver("medium-1",medium.ProductId)==Enum.ProductPurchaseDecision.PurchaseGranted)
@@ -135,6 +139,7 @@ definition.Sound.LoopId="fixture://motor" -- Isolated hook exercise, not an uplo
 -- Recreate effects after configuring fixture audio.
 tool.Parent=a.Backpack;frames(.3);equip(a,tool);frames(.5)
 tool.Activated:Fire()
+assert(a:GetAttribute("TotalXP")==0,"Pass purchase/equip granted XP")
 local before=modules.DustService.state.version
 frames(2,function(i) move(a,rootA,vec(-.1+i*.0015,1,0).Unit) end)
 local collected=a:GetAttribute("Dust")
@@ -296,6 +301,7 @@ Theme.preferences=function() return {reducedMotion=false,simple=false,transparen
 modules.EquipmentShop={new=function() return {clear=function() end,render=function() end} end}
 modules.MonetizationShop={new=function() return {clear=function() end,render=function(self) self.renders=(self.renders or 0)+1 end} end}
 modules.StorageFeedback={new=function() return {update=function() end} end}
+modules.ProgressionUIController={new=function() return {clear=function() end,render=function() end} end}
 modules.MissionUIController={new=function() return {clear=function() end,render=function() end} end}
 modules.SellButtonController={start=function() end}
 local playerGui=Instance.new("PlayerGui");playerGui.Name="PlayerGui";playerGui.Parent=a

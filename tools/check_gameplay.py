@@ -21,6 +21,8 @@ def module(folder,name):
 def entry(folder,name):
     source=(root/f'src/{folder}/{name}.luau').read_text()
     parts.append(f'do local function runEntry()\n{source}\nend\nrunEntry()\nend')
+module('vacuum/shared','ProgressionUnlocks')
+module('vacuum/shared','LevelConfig')
 for name in ('PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight'):
     module('moon/shared',name)
 for name in ('BaseConfig','BaseRules','BaseRecipes'):
@@ -37,7 +39,7 @@ module('dust/server','DustService')
 module('dust/client','DustVisualIndex')
 module('dust/client','DustBackend')
 module('dust/client','DustRenderer')
-for name in ('VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService'):
+for name in ('VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService'):
     module('vacuum/server',name)
 module('vacuum/client','VacuumVisuals')
 module('moon/client','HUDModel')
@@ -113,6 +115,7 @@ assert(serverDust.state.version==before)
 local sound=tool.Handle.VacuumNozzle:FindFirstChildOfClass("Sound")
 assert(sound and not sound.IsPlaying)
 local beforeA,beforeB=a:GetAttribute("Dust"),b:GetAttribute("Dust")
+local xpA,xpB=a:GetAttribute("TotalXP"),b:GetAttribute("TotalXP")
 before=serverDust.state.version
 move(a,rootA,vec(.6,1,0).Unit); move(b,rootB,vec(.6,1,0).Unit)
 tool.Activated:Fire()
@@ -120,6 +123,7 @@ Replicated.DustfallVacuum.VacuumIntent.OnServerEvent:Fire(b,true)
 frames(.3)
 tool.Deactivated:Fire(); Replicated.DustfallVacuum.VacuumIntent.OnServerEvent:Fire(b,false)
 assert(serverDust.state.version-before==(a:GetAttribute("Dust")-beforeA)+(b:GetAttribute("Dust")-beforeB))
+assert(serverDust.state.version-before==(a:GetAttribute("TotalXP")-xpA)+(b:GetAttribute("TotalXP")-xpB),"Shared dust awarded duplicate XP")
 tool.Activated:Fire(); frames(.3)
 obstruction=Instance.new("Part")
 before=serverDust.state.version; frames(.5,function(i) move(a,rootA,vec(.3+i*.002,1,0).Unit) end)
@@ -253,6 +257,8 @@ plot=service.plots[a]
 assert(plot.model:GetAttribute("DustCollectorBuilt") and plot.pad==nil)
 assert(#notices.messages==tweenCount,"Restoring must not replay purchase/assembly notifications")
 
+-- Eligible fixture isolates spherical gameplay from the new region gates.
+modules.EconomyService.collectXP(a,modules.LevelConfig.threshold(35)-a:GetAttribute("TotalXP"))
 -- Continue on a fresh side/underside patch with the same tool/inventory.
 for _,axis in {Vector3.xAxis,-Vector3.yAxis,Vector3.zAxis} do
  move(a,rootA,axis)

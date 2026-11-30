@@ -21,7 +21,7 @@ game.GetService=function() return {DustfallVacuum=script.Parent,DustfallBase=scr
 local vectorFrame=CFrame.new
 CFrame.new=function(x,y,z) return vectorFrame(if type(x)=="number" then vec(x,y or 0,z or 0) else x) end
 ''']
-for name, folder, directory in [('BaseConfig','base','shared'), ('BaseRules','base','shared'),
+for name, folder, directory in [('ProgressionUnlocks','vacuum','shared'),('LevelConfig','vacuum','shared'),('BaseConfig','base','shared'), ('BaseRules','base','shared'),
                         ('EquipmentDefinitions','vacuum','shared'), ('MonetizationConfig','vacuum','shared'), ('MissionDefinitions','vacuum','shared'), ('MissionState','vacuum','shared'), ('VacuumConfig','vacuum','shared'), ('EconomyConfig','vacuum','shared'),
                         ('CoinLedger','vacuum','server'), ('VacuumInventory','vacuum','server')]:
     source = (root/f'src/{folder}/{directory}/{name}.luau').read_text()
@@ -64,6 +64,7 @@ assert(equipment.owned.MK1 and equipment.owned.MK2 and not equipment.owned.Unkno
 local buyer=Ledger.claim({Coins=74,OtherProgress={level=9}},"SHOP",100,7)
 assert(Ledger.equip(buyer,"SHOP","MK2",true,101)==nil)
 buyer.Coins=75
+buyer.progression={version=1,totalXP=235,collectionXP=235} -- Level 3 shop fixture.
 local purchased=Ledger.equip(buyer,"SHOP","MK2",true,101)
 assert(purchased.Coins==0 and purchased.equipment.owned.MK2 and purchased.OtherProgress.level==9 and buyer.Coins==75)
 assert(Ledger.equip(purchased,"SHOP","MK2",true,102).Coins==0)
@@ -285,7 +286,7 @@ local corrupt={version=1,ownerId=3,purchased={FloorBuilt="yes"},levels={},expans
 assert(not pcall(Ledger.base,{base=corrupt},3))
 print("PASS: all four requested selling examples execute through production inventory/selling/persistence; malformed saved construction flags are rejected")
 local shopper=player(200)
-records.player_200={Coins=500,LegacyResearch={level=4}}
+records.player_200={Coins=500,LegacyResearch={level=4},progression={version=1,totalXP=235,collectionXP=235}}
 Inventory.add(shopper); fakeTask.spawn(Economy.open,shopper); runFor(0)
 assert(shopper.attrs.VacuumOwned_MK1 and not shopper.attrs.VacuumOwned_MK2)
 store.dropResponse=3

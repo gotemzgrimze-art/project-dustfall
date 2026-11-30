@@ -11,6 +11,11 @@ currency, DataStore, daily reset, random quest or permanent HUD overlay.
 | Lunar Shift | Collect 100 Dust | 100 |
 | Bulk Shipment | Sell 200 Dust | 150 |
 
+[Player progression](PLAYER_PROGRESSION.md) now adds once-only claim XP rewards
+of 50/75/125/200. First Sweep and Dust Delivery require Level 1; Lunar Shift and
+Bulk Shipment require Level 5 to accept. Existing accepted contracts remain
+claimable. Both sequential prerequisites and level eligibility apply.
+
 ## Install and play
 
 1. Stop Play, run `rojo serve default.project.json`, and sync the current project.
