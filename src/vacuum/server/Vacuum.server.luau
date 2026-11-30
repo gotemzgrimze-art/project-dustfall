@@ -10,6 +10,7 @@ local Sell=require(script.Parent.SellService)
 local Model=require(script.Parent.VacuumModel)
 local Equipment=require(script.Parent.EquipmentService)
 local Entitlements=require(script.Parent.PassEntitlementService)
+local Missions=require(script.Parent.MissionService)
 local Planet=require(Replicated.DustfallMoon.PlanetConfig)
 -- The existing dust service remains the single authoritative resource ledger.
 Replicated:WaitForChild("DustfallDust"):WaitForChild("DustChanges")
@@ -20,6 +21,7 @@ local states={}
 local initialized={}
 local spawnVersions={}
 Sell.start()
+Missions.start()
 
 local function stop(state)
 	state.active,state.tokens=false,0
@@ -146,6 +148,7 @@ RunService.PreSimulation:Connect(function(dt)
 		if #removed>0 then
 			state.tokens-=#removed
 			Inventory.collect(player,#removed)
+			Missions.collected(player,#removed)
 		end
 	end
 end)

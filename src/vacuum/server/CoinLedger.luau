@@ -3,6 +3,8 @@
 local Config=require(game:GetService("ReplicatedStorage").DustfallVacuum.EconomyConfig)
 local Equipment=require(game:GetService("ReplicatedStorage").DustfallVacuum.EquipmentDefinitions)
 local Monetization=require(game:GetService("ReplicatedStorage").DustfallVacuum.MonetizationConfig)
+local Missions=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionDefinitions)
+local MissionState=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionState)
 local Ledger={}
 assert(Config.DUST_TO_COIN_RATE==1,"This economy requires exactly 1 Dust = 1 Coin")
 
@@ -75,6 +77,37 @@ function Ledger.claim(value,session,now,owner)
 	record.sessionId,record.leaseUntil=session,now+Config.LeaseSeconds
 	if owner then record.base=Ledger.base(record,owner) end
 	record.equipment=Ledger.equipment(record)
+	record.missions=MissionState.read(record.missions)
+	return record
+end
+
+function Ledger.missionProgress(value,session,snapshot)
+	local record=read(value)
+	if record.sessionId~=session then return nil,"SessionLost" end
+	record.missions=MissionState.merge(record.missions,snapshot)
+	return record
+end
+
+function Ledger.missionAction(value,session,action,id,now)
+	local record=read(value)
+	if record.sessionId~=session then return nil,"SessionLost" end
+	local item=Missions.ById[id]
+	if not item then return nil,"UnknownMission" end
+	local state=MissionState.read(record.missions)
+	if action=="Claim" and state.claimed[id] then return record end -- Durable retry key.
+	local nextMission=MissionState.next(state)
+	if not nextMission or nextMission.Id~=id then return nil,"Locked" end
+	if action=="Accept" then
+		if state.active and state.active~=id then return nil,"Busy" end
+		state.active=id
+	elseif action=="Claim" then
+		if state.active~=id or state.progress<item.Required then return nil,"Incomplete" end
+		assert(record.Coins<=Config.MaxCoins-item.Reward,"Coins overflow")
+		record.Coins+=item.Reward
+		state.claimed[id],state.active,state.progress=true,nil,0
+	else return nil,"InvalidAction" end
+	record.missions=state
+	record.leaseUntil=now+Config.LeaseSeconds
 	return record
 end
 
@@ -103,7 +136,7 @@ function Ledger.renew(value,session,now)
 	return record
 end
 
-function Ledger.sell(value,session,sequence,dust,now)
+function Ledger.sell(value,session,sequence,dust,now,missionId)
 	local record=read(value)
 	if record.sessionId~=session then return nil,"SessionLost" end
 	assert(integer(sequence) and sequence>0 and integer(dust) and dust>0,"Invalid server sale")
@@ -114,6 +147,10 @@ function Ledger.sell(value,session,sequence,dust,now)
 		assert(record.Coins<=Config.MaxCoins-amount,"Coins overflow")
 		record.Coins+=amount
 		record.saleSequence,record.saleAmount=sequence,dust
+		if missionId~=nil then
+			local state=MissionState.read(record.missions)
+			if state.active==missionId then record.missions=MissionState.advance(state,"Sell",dust,missionId) end
+		end
 	else return nil,"SequenceMismatch" end
 	-- UpdateAsync rechecks ownership atomically, including after an expired lease.
 	-- If a new server claimed first, the callback above rejects the old owner.

@@ -2,6 +2,12 @@
 
 A Roblox Luau game.
 
+The [Lunar Contracts feature](docs/LUNAR_MISSIONS.md) adds an outside mission
+terminal (E), four sequential collect/deliver jobs, a compact Liquid Glass menu,
+persisted progress and once-only Coin rewards. Real dust removals and confirmed
+sales drive progress in the existing profile; no separate economy is created.
+Studio acceptance is still required; automated checks use explicit engine doubles.
+
 The [Robux storefront and Prismatic vacuum](docs/MONETIZATION.md) add one compact
 bag icon, Coins/Premium/Codes/More tabs, durable Developer Product receipt grants
 inside the existing Coins profile, and live pass/trial checks for a new RGB

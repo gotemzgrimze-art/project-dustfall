@@ -8,6 +8,7 @@ local SellButton=require(script.Parent.SellButtonController)
 local StorageFeedback=require(script.Parent.StorageFeedback)
 local EquipmentShop=require(script.Parent.EquipmentShop)
 local MonetizationShop=require(script.Parent.MonetizationShop)
+local MissionUI=require(script.Parent.MissionUIController)
 local Input=game:GetService("UserInputService")
 local HUD={}
 HUD.__index=HUD
@@ -91,6 +92,7 @@ end
 function HUD:close()
 	self.shop:clear()
 	self.monetization:clear()
+	self.missions:clear()
 	self.transition+=1
 	local token=self.transition
 	self.selected=nil
@@ -105,13 +107,14 @@ function HUD:open(name)
 	self.transition+=1
 	self.shop:clear()
 	self.monetization:clear()
+	self.missions:clear()
 	self.selected=name
 	for key,select in self.selectors do select(key==name) end
 	self.shopSelect(name=="Shop")
 	self.menu.Visible=true
 	self.menuScale.Scale=if Theme.preferences().reducedMotion then 1 else 0.985
 	Glass.animate(self.menuScale,{Scale=1},Theme.Animation.Menu)
-	self.menuTitle.Text=({Shop="Shop",Tools="Equipment",Base="Base construction",Robots="Robot management",Planets="Planets",Settings="Settings"})[name]
+	self.menuTitle.Text=({Missions="Lunar contracts",Shop="Shop",Tools="Equipment",Base="Base construction",Robots="Robot management",Planets="Planets",Settings="Settings"})[name]
 	for _,child in self.body:GetChildren() do child:Destroy() end
 	self.body.AutomaticCanvasSize=Enum.AutomaticSize.Y
 	local list=Instance.new("UIListLayout")
@@ -126,7 +129,9 @@ function HUD:open(name)
 		label.LayoutOrder=#self.body:GetChildren()
 		return label
 	end
-	if name=="Shop" then
+	if name=="Missions" then
+		self.missions:render(self.body)
+	elseif name=="Shop" then
 		self.monetization:render(self.body)
 	elseif name=="Tools" then
 		self.shop:render(self.body)
@@ -285,6 +290,7 @@ function HUD.get()
 	self.storageFeedback=StorageFeedback.new(self)
 	self.shop=EquipmentShop.new(self)
 	self.monetization=MonetizationShop.new(self)
+	self.missions=MissionUI.new(self)
 	for _,name in {"Coins","CoinsReady","SellingDust","EquipmentChanging","Dust","DustCapacity","ZoneCleaningPercent"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end

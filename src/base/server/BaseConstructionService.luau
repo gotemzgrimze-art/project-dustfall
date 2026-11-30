@@ -10,6 +10,7 @@ local Vacuum=game:GetService("ServerScriptService").VacuumRuntime
 local Economy=require(Vacuum.EconomyService)
 local Sell=require(Vacuum.SellService)
 local Shop=require(Vacuum.VacuumShopTerminal)
+local MissionTerminal=require(Vacuum.MissionTerminal)
 local Dust=require(game:GetService("ServerScriptService").DustRuntime.DustService)
 local Tween=game:GetService("TweenService")
 local Service={plots={}}
@@ -167,6 +168,9 @@ function Service.add(player)
 		local shopFrame=Placement.ground(plot.frame,Vector3.new(10,0,-25))
 		Dust.clearFootprint(shopFrame,12,10)
 		Shop.create(plot.model,shopFrame,player)
+		local missionFrame=Placement.ground(plot.frame,Vector3.new(-22,0,-2))
+		Dust.clearFootprint(missionFrame,9,8)
+		MissionTerminal.create(plot.model,missionFrame,player)
 		Dust.clearFootprint(plot.padFrame,7,7)
 		if base.purchased.FloorBuilt then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42) end
 		for _,definition in Config.Buildings do

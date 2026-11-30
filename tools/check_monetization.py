@@ -22,12 +22,12 @@ def entry(directory,name):
     parts.append('do local function entry()\n'+(root/f'src/{directory}/{name}.luau').read_text()+'\nend\nentry() end')
 for directory,names in [('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
     ('base/shared',['BaseConfig','BaseRules']),('dust/shared',['DustConfig','DustGrid','DustState','DustPlanner','DustSurface']),
-    ('vacuum/shared',['EquipmentDefinitions','MonetizationConfig','VacuumConfig','CollectionBudget','EconomyConfig'])]:
+    ('vacuum/shared',['EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','VacuumConfig','CollectionBudget','EconomyConfig'])]:
     for name in names: module(directory,name)
 for pattern in ('MK1Geometry_*.luau','PrismaticGeometry_*.luau'):
     for path in sorted((root/'src/vacuum/shared').glob(pattern)): module('vacuum/shared',path.stem)
 for name in ('MK1Geometry','PrismaticGeometry'):module('vacuum/shared',name)
-for directory,names in [('dust/server',['DustService']),('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','ReceiptService']),
+for directory,names in [('dust/server',['DustService']),('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','ReceiptService','MissionService']),
     ('vacuum/client',['VacuumVisuals']),('moon/client',['MarketplaceCatalog'])]:
     for name in names:module(directory,name)
 parts.append(r'''
@@ -296,6 +296,7 @@ Theme.preferences=function() return {reducedMotion=false,simple=false,transparen
 modules.EquipmentShop={new=function() return {clear=function() end,render=function() end} end}
 modules.MonetizationShop={new=function() return {clear=function() end,render=function(self) self.renders=(self.renders or 0)+1 end} end}
 modules.StorageFeedback={new=function() return {update=function() end} end}
+modules.MissionUIController={new=function() return {clear=function() end,render=function() end} end}
 modules.SellButtonController={start=function() end}
 local playerGui=Instance.new("PlayerGui");playerGui.Name="PlayerGui";playerGui.Parent=a
 ''')

@@ -88,7 +88,7 @@ for directory,parent in [("shared","baseshared"),("server","baseserver"),("clien
         elif name.endswith(".client"):
             name,kind=name.removesuffix(".client"),"LocalScript"
         lines.append(f'install({parent},"{kind}","{name}",{quote(path.read_text())})')
-lines.append('print("Moon, dust, equipment, Coins, base and storefront installed. Configure real Marketplace IDs before enabling purchases. BakeMoon is optional.")')
+lines.append('print("Moon, dust, equipment, Coins, base, storefront and Lunar Contracts installed. Configure real Marketplace IDs before enabling purchases. BakeMoon is optional.")')
 output = ROOT / "studio/InstallLargeMoon.luau"
 output.write_text("\n".join(lines) + "\n")
 print(output)

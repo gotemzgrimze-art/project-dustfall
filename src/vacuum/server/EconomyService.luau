@@ -5,12 +5,25 @@ local Config=require(game:GetService("ReplicatedStorage").DustfallVacuum.Economy
 local Ledger=require(script.Parent.CoinLedger)
 local BaseConfig=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
 local Equipment=require(game:GetService("ReplicatedStorage").DustfallVacuum.EquipmentDefinitions)
+local Missions=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionDefinitions)
+local MissionState=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionState)
 local name=Config.StoreName..(if RunService:IsStudio() then Config.StudioSuffix else "")
 local DataStores=game:GetService("DataStoreService")
 local store
 local Economy={}
 local accounts={}
 local shuttingDown=false
+
+local function missionAttributes(player,account)
+	if not account.missions or not player.Parent then return end
+	local state=account.missions
+	local current=MissionState.next(state)
+	player:SetAttribute("MissionActive",state.active)
+	player:SetAttribute("MissionCurrent",current and current.Id)
+	player:SetAttribute("MissionProgress",state.progress)
+	for _,item in Missions.Ordered do player:SetAttribute("MissionClaimed_"..item.Id,state.claimed[item.Id]==true) end
+	player:SetAttribute("MissionDataReady",true)
+end
 
 local function publish(player,account)
 	if accounts[player]~=account or not player.Parent then return end
@@ -20,11 +33,13 @@ local function publish(player,account)
 	if account.equipment then
 		for id,item in Equipment.ById do if not item.Premium then player:SetAttribute("VacuumOwned_"..id,account.equipment.owned[id]==true) end end
 	end
+	missionAttributes(player,account)
 end
 
 local function update(player,account,transform)
 	if account.busy then return nil,"Busy" end
 	account.busy=true
+	local snapshot=if account.missions then MissionState.read(account.missions) else nil
 	local outcome,reason
 	for attempt=1,3 do
 		local ok,result=pcall(function()
@@ -32,6 +47,11 @@ local function update(player,account,transform)
 			-- that failure inside the retry boundary so the vacuum still loads.
 			store=store or DataStores:GetDataStore(name)
 			return store:UpdateAsync("player_"..player.UserId,function(old)
+				if snapshot then
+					local merged,message=Ledger.missionProgress(old,account.session,snapshot)
+					if not merged then reason=message;return nil end
+					old=merged
+				end
 				local value,message=transform(old)
 				reason=message
 				return value
@@ -44,6 +64,11 @@ local function update(player,account,transform)
 	end
 	account.busy=false
 	if accounts[player]~=account then return nil,"Closed" end
+	if outcome then
+		local saved=MissionState.read(outcome.missions)
+		account.missions=MissionState.merge(saved,account.missions)
+		account.missionDirty=account.missions.progress>saved.progress
+	end
 	return outcome,reason
 end
 
@@ -82,6 +107,33 @@ end
 function Economy.equipment(player)
 	local account=accounts[player]
 	return if Economy.ready(player) then Ledger.equipment({equipment=account.equipment}) else nil
+end
+
+function Economy.missions(player)
+	local account=accounts[player]
+	return if Economy.ready(player) then MissionState.read(account.missions) else nil
+end
+function Economy.collectMission(player,units)
+	if not Economy.ready(player) then return end
+	local account=accounts[player]
+	local state=MissionState.advance(account.missions,"Collect",units)
+	if state.progress==account.missions.progress then return end
+	account.missions,account.missionDirty=state,true
+	missionAttributes(player,account)
+end
+function Economy.missionAction(player,action,id)
+	if not Economy.ready(player) then return nil,"Unavailable" end
+	local account=accounts[player]
+	local result,reason=update(player,account,function(old)
+		return Ledger.missionAction(old,account.session,action,id,os.time())
+	end)
+	if not result then
+		if reason=="SessionLost" then account.ready=false;publish(player,account) end
+		return nil,reason
+	end
+	account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+	publish(player,account)
+	return MissionState.read(account.missions)
 end
 
 function Economy.changeEquipment(player,id,buy)
@@ -139,14 +191,14 @@ end
 function Economy.transaction(player,dust)
 	if not Economy.ready(player) then return nil end
 	local account=accounts[player]
-	return {session=account.session,sequence=account.sequence+1,dust=dust}
+	return {session=account.session,sequence=account.sequence+1,dust=dust,missionId=account.missions.active}
 end
 
 function Economy.commit(player,transaction)
 	local account=accounts[player]
 	if not account or account.closing or account.session~=transaction.session then return nil,"Closed" end
 	local result,reason=update(player,account,function(old)
-		return Ledger.sell(old,transaction.session,transaction.sequence,transaction.dust,os.time())
+		return Ledger.sell(old,transaction.session,transaction.sequence,transaction.dust,os.time(),transaction.missionId)
 	end)
 	if result then
 		account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
@@ -182,6 +234,22 @@ task.spawn(function()
 					if result then account.expires=result.leaseUntil; account.status="Ready"
 					elseif reason=="SessionLost" then account.ready=false; account.status="Coins session unavailable"
 					else account.status="Coins connection interrupted" end
+					publish(player,account)
+				end)
+			end
+		end
+	end
+end)
+
+task.spawn(function()
+	while not shuttingDown do
+		task.wait(Missions.SaveInterval)
+		for player,account in accounts do
+			if Economy.ready(player) and account.missionDirty and not account.busy then
+				task.spawn(function()
+					local result,reason=update(player,account,function(old) return Ledger.renew(old,account.session,os.time()) end)
+					if result then account.expires=result.leaseUntil
+					elseif reason=="SessionLost" then account.ready=false end
 					publish(player,account)
 				end)
 			end

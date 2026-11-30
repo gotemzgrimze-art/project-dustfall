@@ -22,7 +22,7 @@ local vectorFrame=CFrame.new
 CFrame.new=function(x,y,z) return vectorFrame(if type(x)=="number" then vec(x,y or 0,z or 0) else x) end
 ''']
 for name, folder, directory in [('BaseConfig','base','shared'), ('BaseRules','base','shared'),
-                        ('EquipmentDefinitions','vacuum','shared'), ('MonetizationConfig','vacuum','shared'), ('VacuumConfig','vacuum','shared'), ('EconomyConfig','vacuum','shared'),
+                        ('EquipmentDefinitions','vacuum','shared'), ('MonetizationConfig','vacuum','shared'), ('MissionDefinitions','vacuum','shared'), ('MissionState','vacuum','shared'), ('VacuumConfig','vacuum','shared'), ('EconomyConfig','vacuum','shared'),
                         ('CoinLedger','vacuum','server'), ('VacuumInventory','vacuum','server')]:
     source = (root/f'src/{folder}/{directory}/{name}.luau').read_text()
     parts.append(f'modules["{name}"]=(function()\n{source}\nend)()')
