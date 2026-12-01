@@ -1,0 +1,240 @@
+PROJECT DUSTFALL — VERIFICATION REPORT
+======================================
+
+Both original requests are visible in this conversation. Their implementations exist in commits cc5abc9 and 9474c51, at the current repository HEAD.
+
+The exploration feature is implemented. Persistence is implemented but has one newly reproduced failure-reporting defect. No source files were changed during this verification.
+
+
+PROMPT 1 — MOON MAP, RADAR & CLEAN SCORE
+========================================
+
+Interactive holographic 3D map
+Status: IMPLEMENTED
+Evidence: src/moon/client/MoonMapController.luau and its ViewportFrame globe.
+
+Globe rotation and zoom
+Status: IMPLEMENTED
+Evidence: src/moon/client/GlobeViewController.luau. Drag, touch, and zoom checks pass.
+
+Five correctly positioned regions
+Status: IMPLEMENTED
+Evidence: The globe samples the actual terrain height and existing spherical region classifier.
+
+Player and base markers
+Status: IMPLEMENTED
+Evidence: src/dust/shared/MapLandmarks.luau uses real positions and does not invent stations.
+
+Compact radar
+Status: IMPLEMENTED
+Evidence: src/moon/client/RadarController.luau. The radar is collapsible and camera-relative.
+
+Waypoints and navigation
+Status: IMPLEMENTED
+Evidence: src/moon/client/WaypointController.luau and src/dust/shared/SurfaceCoordinates.luau use spherical bearings and distances.
+
+Server-authoritative Clean Score
+Status: IMPLEMENTED
+Evidence: src/dust/server/CleaningStatisticsService.luau.
+
+Overall Moon cleanliness
+Status: IMPLEMENTED
+Evidence: Incremental removed quantity is divided by the complete original dust population.
+
+Individual region percentages
+Status: IMPLEMENTED
+Evidence: Actual cell classification and unequal region totals are used. The value is not an unweighted average.
+
+25%, 50%, 75%, and 100% milestones
+Status: IMPLEMENTED
+Evidence: src/dust/shared/CleaningState.luau and src/dust/shared/MapConfig.luau.
+
+Permanent milestone rewards
+Status: IMPLEMENTED
+Evidence: src/vacuum/server/CoinLedger.luau. The reward and claimed flags commit together.
+
+Liquid Glass integration
+Status: IMPLEMENTED
+Evidence: The existing src/moon/client/LiquidGlassHUD.luau, layout, and shared glass components are used.
+
+Clean Score uses real collection. The vacuum removes authoritative cells, credits inventory, and then confirms those same removals. Robots use the corresponding cargo-credit pathway. Tests confirm that selling, repeated collection, invalid requests, temporary cleaning, and construction do not award additional Clean Score.
+
+The map uses actual server summaries, terrain classification, and existing structure positions.
+
+Prompt 1 limitations:
+
+- The game currently has one shared Moon per server. Personal saved cleaning masks restore into that shared surface. Separate player-owned Moon instances are not implemented.
+- Shared cleanliness and personal restoration milestones are deliberately displayed separately.
+- Owned construction clearances count toward restoration, but award no dust or Clean Score.
+- Native globe appearance, mobile input, streaming, and performance remain NOT VERIFIED.
+
+Principal Prompt 1 files:
+
+- src/dust/server/CleaningStatisticsService.luau
+- src/dust/server/Exploration.server.luau
+- src/dust/shared/CleaningState.luau
+- src/dust/shared/CleaningSurfaceIndex.luau
+- src/dust/shared/MapConfig.luau
+- src/dust/shared/MapLandmarks.luau
+- src/dust/shared/SurfaceCoordinates.luau
+- src/moon/client/GlobeViewController.luau
+- src/moon/client/MoonMapController.luau
+- src/moon/client/RadarController.luau
+- src/moon/client/WaypointController.luau
+- src/moon/client/HUDLayout.luau
+- src/moon/client/LiquidGlassHUD.luau
+- src/dust/client/DustLayer.client.luau
+- src/dust/server/DustService.luau
+- src/vacuum/server/Vacuum.server.luau
+- src/base/server/RobotService.luau
+
+
+PROMPT 2 — AUTOSAVE & PERSISTENCE
+=================================
+
+Approximately 60-second autosave
+Status: IMPLEMENTED
+Finding: Configurable dirty tracking exists. Initial saves are staggered across approximately 60–72 seconds.
+
+Saving when players leave
+Status: PARTIALLY IMPLEMENTED
+Finding: Saving works in existing tests, but overlapping-close failure reporting is defective.
+
+Shutdown saving
+Status: PARTIALLY IMPLEMENTED
+Finding: BindToClose flushes profiles concurrently. The same close-result defect applies.
+
+Loading existing progress
+Status: IMPLEMENTED
+Finding: Session-locked loading with validation is present.
+
+Coins persistence
+Status: IMPLEMENTED
+Finding: One existing authoritative balance is used.
+
+XP and level persistence
+Status: IMPLEMENTED
+Finding: Cumulative XP is saved and the level is derived consistently.
+
+Vacuum ownership and selection
+Status: IMPLEMENTED
+Finding: Regular ownership and selection are saved. Premium preference requires a current entitlement check.
+
+Dust storage persistence
+Status: IMPLEMENTED
+Finding: Unsold dust survives simulated leave/rejoin and respawn.
+
+Base construction persistence
+Status: IMPLEMENTED
+Finding: Purchased stages, garage, levels, and expansion data are preserved.
+
+Robot ownership and cargo
+Status: IMPLEMENTED
+Finding: Ownership and collected/delivered counters are saved. No offline earnings are generated.
+
+Mission progress
+Status: IMPLEMENTED
+Finding: Active mission, progress, and claimed rewards are saved.
+
+Clean Score
+Status: IMPLEMENTED
+Finding: Manual and automated totals are saved.
+
+Cleaning milestones
+Status: IMPLEMENTED
+Finding: Permanent claimed flags are saved with rewards.
+
+Permanent cleaned ground
+Status: IMPLEMENTED
+Finding: Saved cell masks reconstruct actual removed cells after a simulated fresh-server rejoin.
+
+DataStore failure handling
+Status: PARTIALLY IMPLEMENTED
+Finding: Budget checks, bounded retries, and failed-load protection exist. Concurrent close can falsely report success.
+
+Concurrent-session protection
+Status: IMPLEMENTED
+Finding: Session tokens, leases, and stale-writer rejection exist.
+
+Duplicate reward protection
+Status: IMPLEMENTED
+Finding: Sales, receipts, missions, milestones, and robot deliveries have authoritative idempotency checks.
+
+Existing-player migration
+Status: IMPLEMENTED
+Finding: Missing fields are initialized without deleting existing progress. Malformed data fails closed.
+
+Permanent dust removal is genuinely saved, not just Coins. The restoration test resets the simulated world, reloads the profile, and verifies that every saved cleaned cell is removed again. Renderer tests also verify that rebuilding visual chunks does not repaint cleaned cells.
+
+The complete-Moon profile fixture measured 454,209 bytes, including 6,144 cleaning masks. Runtime serialization has an additional size guard.
+
+Confirmed persistence defect:
+
+At src/vacuum/server/EconomyService.luau around line 415, a concurrent close treats removal of the in-memory account as successful completion.
+
+With persistent write failures and two overlapping close calls, the additional audit test reproduced:
+
+Primary close result: false
+Concurrent close result: true
+
+The failure is logged correctly, but the second return value incorrectly reports success. Both leave paths can schedule closing, so this requires correction before calling persistence production-ready. This finding does not demonstrate duplicated Coins. It demonstrates unreliable save-result reporting.
+
+Principal Prompt 2 files:
+
+- src/vacuum/server/EconomyService.luau
+- src/vacuum/server/CoinLedger.luau
+- src/vacuum/server/VacuumInventory.luau
+- src/vacuum/server/EquipmentService.luau
+- src/vacuum/server/SellService.luau
+- src/vacuum/shared/EconomyConfig.luau
+- src/dust/shared/CleaningState.luau
+- src/dust/server/CleaningStatisticsService.luau
+- src/dust/client/DustLayer.client.luau
+- tools/check_persistence.py
+
+
+FRESH VERIFICATION RESULTS
+==========================
+
+Rojo build:
+PASS
+
+Built-place inclusion of map, statistics, and persistence modules:
+PASS
+
+Compilation of all 190 active Luau files:
+PASS
+
+Existing automated suites:
+17 out of 17 PASS
+
+Additional concurrent-close failure test:
+FAIL — defect reproduced
+
+Standalone Luau analysis:
+No additional diagnostics beyond missing Roblox engine definitions.
+
+Full Roblox-aware type analysis:
+NOT VERIFIED
+
+Actual Roblox Studio gameplay:
+NOT TESTED — Roblox Studio is unavailable in this environment.
+
+Live DataStore, server shutdown, and Marketplace testing:
+NOT TESTED
+
+The passing suites cover exploration, persistence, Moon mathematics, robots, monetization, equipment, economy, progression, missions, gameplay integration, construction, UI, vacuum, lifecycle, storage feedback, dust, and dust visuals. They use explicit engine and cloud test doubles.
+
+Remaining risks include native UI/input behavior, large-mask loading performance, live service outages, and shutdown deadlines. A hard crash can still lose changes made after the last acknowledged checkpoint.
+
+
+FINAL CONCLUSIONS
+=================
+
+PROMPT 1: COMPLETE — implementation and available automated checks pass; gameplay remains unverified in Roblox Studio.
+
+PROMPT 2: PARTIAL — persistent data, including cleaned ground, exists; the concurrent-close failure-reporting bug needs fixing.
+
+The systems are ready for controlled Roblox Studio playtesting.
+
+The persistence system should not be called production-ready until the overlapping-close bug is fixed and live DataStore/server-shutdown testing has been performed.
