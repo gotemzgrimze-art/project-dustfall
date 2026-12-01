@@ -52,8 +52,7 @@ function Model.create(definition)
 			end
 			configure(part)
 			part.Name=record.name
-			local size=vector(record.size)
-			part.Size=Vector3.new(math.max(.05,size.X),math.max(.05,size.Y),math.max(.05,size.Z))
+			part.Size=vector(record.size)
 			part.CFrame=CFrame.new(vector(record.center))
 			if record.name=="ChamberGlass" then part.Transparency=.65 end
 			if record.name=="DustFill" then part.Transparency=1 end

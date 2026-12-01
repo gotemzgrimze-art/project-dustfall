@@ -53,6 +53,7 @@ for name in ('BasePlacementUtils','BaseModelFactory','ConstructionAnimationContr
 module('vacuum/server','VacuumShopTerminal')
 module('vacuum/server','MissionTerminal')
 module('base/shared','RobotRecipes')
+module('base/server','StudioMeshImport')
 for name in ('RobotGarage','RobotNavigation','RobotMachine','RobotService','BaseConstructionService'):module('base/server',name)
 base_client=(root/'src/base/client/Base.client.luau').read_text()
 parts.append(f'local function startBaseClient()\n{base_client}\nend')
@@ -235,6 +236,17 @@ for _,record in modules.MK1Geometry.parts do
  local part=Instance.new("MeshPart"); part.Name=record.name
  part.Size=vec(table.unpack(record.size)); part.Parent=template
 end
+local previews=Instance.new("Folder")
+previews.Name="ImportedPreviews"; previews.Parent=Replicated.DustfallVacuum
+template:Clone().Parent=previews
+local preview=modules.VacuumVisuals.preview("MK1",workspace)
+assert(preview.folder and preview.folder:IsA("Model") and not preview.fallback and not preview.leases)
+assert(preview.folder.DustFill.Transparency==1)
+modules.VacuumVisuals.update(preview,1,.5,true)
+assert(math.abs(preview.folder.DustFill.Size.Y-template.DustFill.Size.Y*.5)<.001)
+modules.VacuumVisuals.destroy(preview)
+assert(previews.VacuumMK1.DustFill.Size.Y==template.DustFill.Size.Y)
+print("PASS: Viewport preview clones installed visual and animates its fill independently")
 local imported=modules.VacuumModel.create()
 assert(imported:GetAttribute("ImportedVacuumVisual"))
 local sourceHeight=imported.DustFill.Size.Y
@@ -246,6 +258,33 @@ for cycle=1,5 do
 end
 imported:Destroy()
 print("PASS: imported tool chamber remains half-full after repeated visual recreation; its original size comes from mesh metadata")
+
+-- The glTF importer may wrap single primitives under named *_Node models.
+local missionRecipe=modules.MissionTerminalRecipe
+local selectedRoot=Instance.new("Model")
+for name in missionRecipe.bounds do
+ local wrapper=Instance.new("Model"); wrapper.Name=name.."_Node"; wrapper.Parent=selectedRoot
+ local primitive=Instance.new("MeshPart"); primitive.Name="Primitive"; primitive.Parent=wrapper
+end
+services.Selection={Get=function() return {selectedRoot} end}
+services.RunService.IsRunning=function() return false end
+local importer=modules.StudioMeshImport
+local duplicate=selectedRoot:GetChildren()[1]:Clone(); duplicate.Parent=selectedRoot
+assert(not pcall(importer.components,missionRecipe))
+duplicate:Destroy()
+importer.components(missionRecipe)
+local assetFolder=services.ServerStorage.DustfallBaseAssets
+local model=assetFolder.MissionTerminal
+for name,bounds in missionRecipe.bounds do
+ local mesh=model:FindFirstChild(name)
+ assert(mesh and mesh:IsA("MeshPart") and not mesh.CanCollide and not mesh.CanQuery)
+ assert((mesh.CFrame.Position-vec(table.unpack(bounds.center))).Magnitude<1e-6)
+end
+assert(not pcall(importer.components,missionRecipe) and assetFolder.MissionTerminal==model)
+local built=modules.BaseModelFactory.component(workspace,"MissionTerminal",plot.frame,0,missionRecipe)
+assert(not built:GetAttribute("NativeGeometryFallback") and built:FindFirstChildWhichIsA("MeshPart",true))
+built:Destroy()
+print("PASS: nested GLB selection, duplicate rejection, imported placements and live factory lookup on doubles")
 
 local temporary=modules.BaseModelFactory.stage(bases,modules.BaseConfig.Buildings[1],plot.frame)
 task.spawn(modules.ConstructionAnimationController.play,temporary,plot.frame,"Rise")

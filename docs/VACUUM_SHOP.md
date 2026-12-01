@@ -58,7 +58,7 @@ MK2 has an extended nozzle/power pack; MK3 has three cyclone crowns; MK4 has
 dual auxiliary motor housings/rails; MK5 adds an oversized turbine cage, enlarged
 chamber and equipment lamps. All retain animated turbine/trigger/fill components.
 Generated counts are recorded in `assets/vacuum_equipment/manifest.json`.
-Master models are approximately 52–57k triangles and gameplay models 9–10.1k.
+Master models are approximately 56–62k triangles and gameplay models 10.4–11.8k.
 Every gameplay mesh is well below the current [20,000-triangle per-mesh limit](https://create.roblox.com/docs/art/modeling/specifications).
 
 The client can render the real generated geometry using the existing EditableMesh

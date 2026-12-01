@@ -1,19 +1,19 @@
 {
-  "high_triangles": 48544,
-  "game_triangles": 8296,
+  "high_triangles": 51360,
+  "game_triangles": 9632,
   "game_meshes": {
-    "MotorHousing": 3488,
-    "WhiteShell": 1484,
-    "Mechanicals": 1048,
+    "MotorHousing": 4048,
+    "Mechanicals": 1304,
+    "WhiteShell": 1964,
     "ChamberGlass": 512,
     "SafetyTrim": 832,
-    "Turbine": 496,
+    "Turbine": 536,
     "StatusLights": 280,
     "Trigger": 48,
     "DustFill": 96,
     "LogoPlate": 12
   },
-  "high_objects": 82,
+  "high_objects": 84,
   "formats_generated": [
     "GLB",
     "PNG",

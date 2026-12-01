@@ -38,18 +38,19 @@ def build(tier,high):
                 pivot=np.array([0,.63,.12])
                 m.vertices=(m.vertices-pivot)*[motor,1+(tier-1)*.11,1+(tier-1)*.13]+pivot
         shaped.append((name,group,m))
-    segments=96 if high else 32
+    segments=96 if high else 24
     loops,sections=(80,10) if high else (24,5)
     def add(name,group,m): shaped.append((name,group,m))
     # Tier-specific silhouettes, not uniform resizes of the same starter tool.
     if tier==2:
         add('ForwardCycloneCollar','WhiteShell',lib.torus(.41,.06,loops,sections,'y',(0,.68,-.78)))
         add('LongNozzleCoupling','SafetyTrim',lib.torus(.22,.04,loops,sections,'z',(0,-.24,-1.2)))
+        add('PackLatch','Mechanicals',lib.strut((0,-.50,.11),(0,-.53,.47),.12,segments//2))
         add('RearPowerPack','MotorHousing',lib.ring([(-.2,.26),(-.15,.31),(.18,.31),(.22,.24)],segments,'y',(0,-.55,.5)))
     elif tier==3:
         for i in range(3):
-            add(f'CycloneCrown{i}','WhiteShell',lib.torus(.24,.035,loops,sections,'y',((i-1)*.34,1.06,-.12)))
-            add(f'CycloneCore{i}','MotorHousing',lib.tube(.20,.035,.36,segments,'y',((i-1)*.34,1.23,-.12)))
+            add(f'CycloneCrown{i}','WhiteShell',lib.torus(.24,.035,loops,sections,'y',((i-1)*.34,1.45,-.12)))
+            add(f'CycloneCore{i}','MotorHousing',lib.tube(.20,.035,.36,segments,'y',((i-1)*.34,1.28,-.12)))
         add('CyanCollectorCollar','StatusLights',lib.torus(.46,.025,loops,sections,'y',(0,.72,-.84)))
     else:
         # Real twin auxiliary turbines, radial vent fins and structural rails.
@@ -62,6 +63,10 @@ def build(tier,high):
                 add(f'AuxVent{side}_{i}','Mechanicals',lib.box([.025,.14,.08],(x+.16*math.cos(a),.65+.16*math.sin(a),.6),trimesh.transformations.rotation_matrix(a,[0,0,1])))
             add(f'ReinforcementRail{side}','WhiteShell',lib.box([.08,.13,1.25],(side*.56,.24,-.3)))
         if tier==5:
+            # Bridge handle clears the turbine housing and joins its two armored saddles.
+            for z in (-.38,.52):
+                add(f'CarryPost{z}','Mechanicals',lib.strut((0,1.22,z),(0,1.69,z),.09,segments//2))
+            add('CarryGrip','WhiteShell',lib.strut((0,1.69,-.38),(0,1.69,.52),.105,segments//2))
             add('OversizedTurbineCage','Mechanicals',lib.tube(.38,.045,.45,segments,'z',(0,1.24,.28)))
             add('TopTurbineLens','StatusLights',lib.torus(.34,.04,loops,sections,'z',(0,1.24,.52)))
             for side in (-1,1):
@@ -91,9 +96,7 @@ def export(tier,parts,source,directory,label):
         for _,group,m in parts: groups.setdefault(group,[]).append(m)
         entries=[]
         for group,meshes in groups.items():
-            combined=trimesh.util.concatenate(meshes)
-            # Compact modules stay below Studio's Source string limits.
-            chunks=[combined.submesh([np.arange(start,min(start+1800,len(combined.faces)))],append=True) for start in range(0,len(combined.faces),1800)]
+            chunks=list(lib.material_batches(meshes))
             entries.extend((group if len(chunks)==1 else f'{group}_{i+1}',group,m) for i,m in enumerate(chunks))
     for name,group,m in entries:
         rgba=lib.COLORS[group]

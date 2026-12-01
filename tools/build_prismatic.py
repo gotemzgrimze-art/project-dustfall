@@ -11,14 +11,14 @@ import trimesh
 from PIL import Image, ImageDraw, ImageFont
 from trimesh.visual.material import PBRMaterial
 from trimesh.visual.texture import TextureVisuals
-from build_vacuum import ring, tube, torus, grip, box, mesh, rounded_loop
+from build_vacuum import ring, tube, torus, grip, box, mesh, rounded_loop, cap_pleats, material_batches
 from build_equipment import lua, audio
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'assets/prismatic_cyclone_x'
 OUT.mkdir(parents=True,exist_ok=True)
 COLORS={'WhiteShell':[232,237,240,255],'Titanium':[142,155,171,255],'Mechanicals':[28,35,47,255],
-    'SafetyTrim':[246,184,93,255],'ChamberGlass':[170,198,214,83],'Turbine':[155,174,188,255],
+    'SafetyTrim':[246,184,93,255],'ChamberGlass':[169,201,218,83],'Turbine':[155,174,188,255],
     'RGBRing':[131,241,230,255],'RGBStrips':[176,145,255,255],'RGBNozzle':[111,187,255,255],
     'Trigger':[246,184,93,255],'DustFill':[153,152,154,255],'LogoPlate':[232,237,240,255]}
 MOTION={'Turbine':([0,.75,.53],[0,0,1]),'Trigger':([0,.12,-.08],[1,0,0]),'DustFill':([0,-.41,-.86],[0,1,0])}
@@ -57,6 +57,7 @@ def nozzle(segments):
     profiles=[(-1.02,-.25,.50,.32,.08),(-1.38,-.32,.73,.30,.07),(-2.30,-.40,1.34,.32,.08),
               (-2.33,-.40,1.34,.32,.08),(-2.33,-.40,1.20,.20,.045),(-1.38,-.32,.59,.18,.04),(-1.02,-.25,.36,.20,.04)]
     vertices=[];faces=[];stride=segments*4
+    profiles.append(profiles[0])
     for z,y,w,h,r in profiles: vertices.extend([[x,yy+y,z] for x,yy in rounded_loop(w,h,r,segments)])
     for j in range(len(profiles)-1):
         for i in range(stride):
@@ -71,6 +72,9 @@ def build(high):
     def add(name,kind,m):
         m.update_faces(m.nondegenerate_faces());m.remove_unreferenced_vertices()
         if m.is_watertight and m.volume<0:m.invert()
+        m.merge_vertices()
+        m.fix_normals(multibody=True)
+        assert m.is_watertight and m.is_winding_consistent,name
         parts.append((name,kind,m))
     for i in range(6):add(f'PetalArmor{i}','WhiteShell',armor_sector(i*math.pi/3,112 if high else 16))
     add('TitaniumMotorFrame','Titanium',tube(.53,.045,.83,seg,'z',(0,.75,.12)))
@@ -78,6 +82,11 @@ def build(high):
     add('FrontMotorSeal','Titanium',torus(.54,.045,loops,sections,'z',(0,.75,-.32)))
     add('DarkErgonomicGrip','Mechanicals',grip(96 if high else 32,24 if high else 7))
     add('GripCollar','SafetyTrim',torus(.18,.045,loops,sections,'y',(0,.14,.13)))
+    # A split manifold braces the cyclone head under the removable armor.
+    for side in (-1,1):
+        mount=trimesh.creation.cylinder(radius=.10,sections=seg//2,
+            segment=[(side*.34,.73,-.19),(side*.24,.66,-.84)])
+        add(f'CycloneManifold{side}','Titanium',mount)
     add('LargeChamber','ChamberGlass',tube(.47,.022,1.1,seg,'y',(0,.14,-.86)))
     for y,kind in [(-.41,'SafetyTrim'),(.69,'WhiteShell')]:
         add(f'ChamberSeal{y}',kind,torus(.46,.038,loops,sections,'y',(0,y,-.86)))
@@ -92,6 +101,7 @@ def build(high):
         for i in range(pleats):
             a=j*pleats+i;b=j*pleats+(i+1)%pleats
             faces.extend([[a,b,a+pleats],[b,b+pleats,a+pleats]])
+    cap_pleats(vertices,faces,pleats,layers)
     add('PleatedInternalFilter','Titanium',mesh(vertices,faces))
     add('RotorHub','Turbine',ring([(-.03,0),(-.03,.11),(.03,.11),(.03,0)],seg,'z',(0,.75,.53)))
     for i in range(12):
@@ -103,6 +113,8 @@ def build(high):
         for j in range(steps-1):
             a=j*4;b=a+4
             for u,w in [(0,1),(1,3),(3,2),(2,0)]:f.extend([[a+u,b+u,a+w],[a+w,b+u,b+w]])
+        last=len(v)-4
+        f.extend([[0,1,3],[0,3,2],[last,last+3,last+1],[last,last+2,last+3]])
         add(f'SweptRotorBlade{i}','Turbine',mesh(v,f))
     for i in range(30 if high else 18):
         az=i*math.tau/(30 if high else 18)
@@ -125,14 +137,13 @@ def export(parts,high,label):
         groups={};entries=[]
         for _,kind,m in parts:groups.setdefault(kind,[]).append(m)
         for kind,meshes in groups.items():
-            combined=trimesh.util.concatenate(meshes)
-            chunks=[combined.submesh([np.arange(i,min(i+1800,len(combined.faces)))],append=True) for i in range(0,len(combined.faces),1800)]
+            chunks=list(material_batches(meshes))
             entries.extend((kind if len(chunks)==1 else f'{kind}_{i+1}',kind,m) for i,m in enumerate(chunks))
     scene=trimesh.Scene();records=[]
     for name,kind,m in entries:
         uv=np.stack([(m.vertices[:,2]-m.bounds[0,2])/max(m.extents[2],1e-6),(m.vertices[:,1]-m.bounds[0,1])/max(m.extents[1],1e-6)],axis=1) if kind=='LogoPlate' else None
         m.visual=TextureVisuals(uv=uv,material=PBRMaterial(name=kind,baseColorFactor=COLORS[kind],baseColorTexture=label if kind=='LogoPlate' else None,
-            metallicFactor=.4 if kind=='Titanium' else .1,roughnessFactor=.30,alphaMode='BLEND' if kind=='ChamberGlass' else 'OPAQUE',doubleSided=True))
+            metallicFactor=.4 if kind=='Titanium' else .1,roughnessFactor={"ChamberGlass":.19,"Titanium":.34,"Mechanicals":.64}.get(kind,.43),alphaMode='BLEND' if kind=='ChamberGlass' else 'OPAQUE',doubleSided=True))
         scene.add_geometry(m,node_name=name,geom_name=name)
         if not high:
             pivot,axis=MOTION.get(kind,([0,0,0],[0,1,0]))

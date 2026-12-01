@@ -1,7 +1,7 @@
 {
   "Source": {
-    "R1Body__Navy": 2944,
-    "R1Body__White": 320,
+    "R1Body__Navy": 3264,
+    "R1Body__White": 640,
     "R1Body__Dark": 1344,
     "R1Body__Orange": 800,
     "R1Body__Cyan": 3008,
@@ -28,9 +28,10 @@
     "GarageFrame__White": 160,
     "GarageFrame__Cyan": 160,
     "GaragePanels__White": 1440,
-    "GaragePanels__Navy": 1280,
-    "GaragePanels__Orange": 320,
+    "GaragePanels__Navy": 1600,
+    "GaragePanels__Orange": 640,
     "GaragePanels__Dark": 960,
+    "GaragePanels__Metal": 1280,
     "GarageRoof__Navy": 800,
     "GarageRoof__White": 2944,
     "GarageRoof__Metal": 384,
@@ -43,12 +44,12 @@
     "GarageDock__Navy": 320,
     "GarageDock__Cyan": 800,
     "GarageDock__White": 160,
-    "AssembledR1Total": 29664,
-    "AssembledGarageTotal": 29728
+    "AssembledR1Total": 30304,
+    "AssembledGarageTotal": 31648
   },
   "GameReady": {
-    "R1Body__Navy": 576,
-    "R1Body__White": 96,
+    "R1Body__Navy": 672,
+    "R1Body__White": 192,
     "R1Body__Dark": 416,
     "R1Body__Orange": 240,
     "R1Body__Cyan": 608,
@@ -75,9 +76,10 @@
     "GarageFrame__White": 48,
     "GarageFrame__Cyan": 48,
     "GaragePanels__White": 432,
-    "GaragePanels__Navy": 384,
-    "GaragePanels__Orange": 96,
+    "GaragePanels__Navy": 480,
+    "GaragePanels__Orange": 192,
     "GaragePanels__Dark": 288,
+    "GaragePanels__Metal": 384,
     "GarageRoof__Navy": 240,
     "GarageRoof__White": 576,
     "GarageRoof__Metal": 128,
@@ -90,7 +92,7 @@
     "GarageDock__Navy": 96,
     "GarageDock__Cyan": 240,
     "GarageDock__White": 48,
-    "AssembledR1Total": 8720,
-    "AssembledGarageTotal": 7536
+    "AssembledR1Total": 8912,
+    "AssembledGarageTotal": 8112
   }
 }

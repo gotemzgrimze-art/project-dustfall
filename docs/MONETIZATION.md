@@ -120,8 +120,8 @@ is deleted, converted automatically or moved into a second hidden balance.
 
 `assets/prismatic_cyclone_x` contains:
 
-- `Prismatic_Cyclone_X_HighDetail.glb`: 62,824 triangles, editable source pieces.
-- `Prismatic_Cyclone_X_GameReady.glb`: 9,736 triangles across 13 component meshes.
+- `Prismatic_Cyclone_X_HighDetail.glb`: 65,464 triangles, editable source pieces.
+- `Prismatic_Cyclone_X_GameReady.glb`: 10,744 triangles across 14 component meshes.
 - `Label.png`, `Preview.png`: original branding and actual-mesh CPU preview.
 - `Motor_Start.wav`, `Motor_Loop.wav`, `Motor_Stop.wav`: original synthesized audio.
 - `manifest.json`: mesh budgets and generated/unavailable formats.

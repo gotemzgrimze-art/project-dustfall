@@ -10,8 +10,8 @@ Studio acceptance. No imported/published mesh IDs or animation IDs are invented.
 ## What was generated and executed
 
 `tools/build_vacuum.py` was executed using NumPy, trimesh and Pillow. The master
-GLB contains **48,544 nondegenerate triangles in 82 editable mesh objects**.
-The game GLB contains **8,296 triangles in ten material/animation groups**; the
+GLB contains **51,360 nondegenerate triangles in 84 editable mesh objects**.
+The game GLB contains **9,632 triangles in ten material/animation groups**; the
 largest group is 3,488 triangles. Both reload successfully in the mesh validator.
 
 The original design includes spun motor housing, a lofted ergonomic grip and

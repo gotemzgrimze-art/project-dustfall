@@ -17,7 +17,7 @@ OUT=ROOT/'assets/vacuum_mk1'
 OUT.mkdir(parents=True,exist_ok=True)
 COLORS={'WhiteShell':[232,237,240,255],'MotorHousing':[50,78,100,255],
         'Mechanicals':[37,44,56,255],'SafetyTrim':[246,184,93,255],
-        'StatusLights':[93,212,208,255],'ChamberGlass':[170,193,207,78],
+        'StatusLights':[93,212,208,255],'ChamberGlass':[169,201,218,78],
         'Turbine':[135,156,169,255],'Trigger':[246,184,93,255],
         'DustFill':[153,152,154,255],'LogoPlate':[232,237,240,255]}
 MOTION={'Turbine':([0,.46,-.72],[0,1,0]),'Trigger':([0,.12,-.08],[1,0,0]),'DustFill':([0,-.28,-.72],[0,1,0])}
@@ -27,6 +27,11 @@ def mesh(vertices,faces):
 
 def ring(profile,segments,axis='z',center=(0,0,0),ellipticity=1):
     v=[]
+    if profile[0]!=profile[-1] and profile[0][1]>0 and profile[-1][1]>0:
+        # Return along the inner bore so spun sleeves retain their open mouths.
+        first,last=profile[0],profile[-1]
+        bore=min(first[1],last[1])*.86
+        profile=[*profile,(last[0],bore),(first[0],bore),first]
     for position,radius in profile:
         for i in range(segments):
             t=i*2*math.pi/segments
@@ -73,11 +78,17 @@ def rounded_loop(w,h,r,segments):
             points.append((x+r*math.cos(t),y+r*math.sin(t)))
     return points
 
-def nozzle(segments):
+def nozzle(segments, lip=False):
     # A genuinely hollow flared duct, including lip and internal walls.
     profiles=[(-.84,-.19,.38,.30,.07),(-1.14,-.35,.48,.28,.065),(-1.58,-.40,.87,.25,.055),
               (-1.64,-.40,.87,.25,.055),(-1.64,-.40,.77,.15,.035),(-1.14,-.35,.38,.18,.04),(-.84,-.19,.28,.20,.04)]
+    if lip:
+        # A rolled perimeter gasket, with the metal duct visible behind it.
+        profiles=[(-1.574,-.40,.877,.257,.057),(-1.59,-.40,.89,.27,.061),
+                  (-1.644,-.40,.89,.27,.061),(-1.653,-.40,.865,.245,.055),
+                  (-1.653,-.40,.767,.147,.034),(-1.636,-.40,.765,.145,.034)]
     v=[];f=[]
+    profiles.append(profiles[0])
     for z,y,w,h,r in profiles:
         v.extend([[x,yy+y,z] for x,yy in rounded_loop(w,h,r,segments)])
     stride=4*segments
@@ -86,6 +97,28 @@ def nozzle(segments):
             a=j*stride+i;b=j*stride+(i+1)%stride
             f.extend([[a,b,a+stride],[b,b+stride,a+stride]])
     return mesh(v,np.array(f)[:,::-1])
+
+def cap_pleats(vertices,faces,teeth,layers):
+    for layer in (0,layers-1):
+        start=layer*teeth
+        center=len(vertices)
+        vertices.append(np.mean(vertices[start:start+teeth],axis=0))
+        for i in range(teeth):
+            tri=[center,start+i,start+(i+1)%teeth]
+            faces.append(tri if layer else tri[::-1])
+
+def material_batches(meshes):
+    # Keep entire physical pieces together, including their caps and inner walls.
+    batch=[]; count=0
+    for item in meshes:
+        if batch and count+len(item.faces)>1800:
+            yield trimesh.util.concatenate(batch)
+            batch=[]; count=0
+        batch.append(item); count+=len(item.faces)
+    if batch: yield trimesh.util.concatenate(batch)
+
+def strut(start,end,radius,segments):
+    return trimesh.creation.cylinder(radius=radius,sections=segments,segment=[start,end])
 
 def grip(segments,layers):
     v=[];f=[]
@@ -118,10 +151,15 @@ def build(high):
         # Correct closed component winding where possible, without welding
         # separately editable source parts together.
         if m.is_watertight and m.volume<0: m.invert()
+        m.merge_vertices()
+        m.fix_normals(multibody=True)
+        assert m.is_watertight and m.is_winding_consistent,name
         parts.append((name,group,m))
     # Rounded spun motor casing; the rear cage remains physically open.
     profile=[(-.42,.33),(-.39,.41),(-.34,.46),(-.27,.48),(.18,.48),(.25,.465),(.31,.43),(.33,.35)]
     add('SpunMotorHousing','MotorHousing',ring(profile,seg,center=(0,.63,.12)))
+    add('CycloneTransferElbow','MotorHousing',strut((0,.62,-.23),(0,.48,-.71),.16,seg//2))
+    add('CycloneTopCoupler','Mechanicals',tube(.20,.035,.085,seg//2,'y',(0,.54,-.72)))
     add('FrontWhiteShroud','WhiteShell',ring([(-.48,.24),(-.46,.32),(-.43,.38),(-.4,.40),(-.35,.41)],seg,center=(0,.63,.12)))
     add('ErgonomicGrip','Mechanicals',grip(80 if high else 32,22 if high else 7))
     for j in range(5):
@@ -142,6 +180,7 @@ def build(high):
         for i in range(pleats):
             a=j*pleats+i;b=j*pleats+(i+1)%pleats
             f.extend([[a,b,a+pleats],[b,b+pleats,a+pleats]])
+    cap_pleats(v,f,pleats,layers)
     add('PleatedFilter','WhiteShell',mesh(v,f))
     add('FilterCap','Mechanicals',ring([(-.04,0),(-.04,.17),(.04,.17),(.04,0)],seg,'y',(0,.40,-.72)))
     # Rotor is a separate assembly for continuous turbine animation.
@@ -156,9 +195,10 @@ def build(high):
         for j in range(steps-1):
             a=j*4;b=a+4
             for u,w in [(0,1),(1,3),(3,2),(2,0)]: f.extend([[a+u,b+u,a+w],[a+w,b+u,b+w]])
+        f.extend([[0,1,3],[0,3,2],[len(v)-4,len(v)-1,len(v)-3],[len(v)-4,len(v)-2,len(v)-1]])
         add(f'CurvedBlade{i}','Turbine',mesh(v,f))
     add('WideHollowNozzle','MotorHousing',nozzle(24 if high else 6))
-    add('NozzleLip','SafetyTrim',nozzle(12 if high else 4).copy().apply_scale([1.01,1.01,1.01]))
+    add('NozzleLip','SafetyTrim',nozzle(12 if high else 4,lip=True))
     # Rear cage: radial ribs with real gaps rather than painted vent marks.
     bars=36 if high else 18
     for i in range(bars):

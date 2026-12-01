@@ -73,7 +73,15 @@ function Factory.stage(parent,definition,cf)
 		if entry.component=="SlidingDoor" then component:SetAttribute("DoorSide",if entry.position[1]<0 then -1 else 1) end
 	end
 	if definition.Id=="Floor" then
-		Factory.collider(model,Vector3.new(30,.7,26),cf*CFrame.new(0,.05,0),"FloorCollision")
+		local floor=Factory.collider(model,Vector3.new(30,.7,26),cf*CFrame.new(0,.05,0),"FloorCollision")
+		-- Authoring sockets use the station's tangent frame, including on the underside.
+		for _,mount in {{"StationOrigin",Vector3.zero},{"EntranceCenter",Vector3.new(0,.4,-13)},
+			{"PortExpansion",Vector3.new(-15,.4,0)},{"StarboardExpansion",Vector3.new(15,.4,0)}} do
+			local socket=Instance.new("Attachment")
+			socket.Name=mount[1]
+			socket.CFrame=floor.CFrame:Inverse()*cf*CFrame.new(mount[2])
+			socket.Parent=floor
+		end
 	elseif definition.Id=="Walls" then
 		for _,x in {-15,15} do Factory.collider(model,Vector3.new(.9,11,26),cf*CFrame.new(x,6,0)) end
 		Factory.collider(model,Vector3.new(30,11,.9),cf*CFrame.new(0,6,13))

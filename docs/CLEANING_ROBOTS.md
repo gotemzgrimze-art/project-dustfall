@@ -156,9 +156,9 @@ budgets were checked from the files themselves.
 
 | Export | Source triangles | Gameplay triangles |
 |---|---:|---:|
-| Assembled Lunar Sweeper R1 | 29,664 | 8,720 |
-| Assembled Robot Garage | 29,728 | 7,536 |
-| Reusable modules, one copy each | 47,232 | 12,416 |
+| Assembled Lunar Sweeper R1 | 30,304 | 8,912 |
+| Assembled Robot Garage | 31,648 | 8,112 |
+| Reusable modules, one copy each | 49,792 | 13,184 |
 
 Files in `assets/robots`:
 

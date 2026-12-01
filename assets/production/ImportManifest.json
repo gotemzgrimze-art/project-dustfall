@@ -1,0 +1,712 @@
+{
+  "models": {
+    "Dustfall_CartoonMoon": {
+      "source": {
+        "file": "assets/Dustfall_CartoonMoon_HighDetail.glb",
+        "triangles": 146688,
+        "materials": 1,
+        "embedded_images": 1,
+        "size": [
+          220.6448,
+          221.9543,
+          221.3737
+        ]
+      },
+      "gameplay": {
+        "file": "assets/Dustfall_CartoonMoon_GameReady.glb",
+        "triangles": 36480,
+        "nodes": {
+          "Dustfall_CartoonMoon": 36480
+        },
+        "materials": 1,
+        "embedded_images": 1,
+        "size": [
+          220.6403,
+          221.8303,
+          221.2542
+        ]
+      },
+      "template": null,
+      "textures": [
+        "assets/Dustfall_Moon_NeutralTexture.png"
+      ],
+      "integration": "Archived 220-stud art reference. The live Moon uses procedural terrain.",
+      "studio_import": "unverified"
+    },
+    "Dustfall_Base_Modules": {
+      "source": {
+        "file": "assets/base_station/Dustfall_Base_Modules_Source.glb",
+        "triangles": 35844,
+        "materials": 9,
+        "embedded_images": 0,
+        "size": [
+          30.0,
+          12.41,
+          6.6
+        ]
+      },
+      "gameplay": {
+        "file": "assets/base_station/Dustfall_Base_Modules_GameReady.glb",
+        "triangles": 8836,
+        "nodes": {
+          "PurchasePad__White": 192,
+          "PurchasePad__Green": 512,
+          "PurchasePad__Dark": 128,
+          "PurchasePad__Navy": 128,
+          "Collector__Cyan": 432,
+          "Collector__Metal": 128,
+          "Collector__Glass": 128,
+          "Collector__Dark": 512,
+          "Collector__Orange": 432,
+          "Collector__White": 48,
+          "Collector__Navy": 528,
+          "Mechanical__Cyan": 48,
+          "Mechanical__Navy": 48,
+          "Pipe__Navy": 384,
+          "Pipe__Orange": 128,
+          "Pipe__Metal": 256,
+          "ExteriorLight__Cyan": 48,
+          "ExteriorLight__Navy": 48,
+          "Antenna__White": 384,
+          "Antenna__Cyan": 128,
+          "Antenna__Metal": 128,
+          "Antenna__Navy": 176,
+          "RoofVent__Dark": 384,
+          "RoofVent__Metal": 48,
+          "RoofVent__Navy": 48,
+          "RoofGable__White": 132,
+          "RoofBeam__Cyan": 48,
+          "RoofBeam__Navy": 48,
+          "RoofPanel__Metal": 48,
+          "RoofPanel__White": 48,
+          "RoofPanel__Navy": 48,
+          "SlidingDoor__Glass": 48,
+          "SlidingDoor__Cyan": 48,
+          "SlidingDoor__White": 48,
+          "SlidingDoor__Navy": 48,
+          "EntranceJamb__Cyan": 48,
+          "EntranceJamb__Orange": 48,
+          "EntranceJamb__White": 48,
+          "EntranceJamb__Navy": 48,
+          "DoorFrame__Orange": 96,
+          "DoorFrame__Cyan": 48,
+          "DoorFrame__White": 48,
+          "DoorFrame__Navy": 96,
+          "Corner__Orange": 48,
+          "Corner__Navy": 256,
+          "Corner__White": 128,
+          "Window__Cyan": 48,
+          "Window__Glass": 48,
+          "Window__White": 48,
+          "Window__Navy": 192,
+          "WallPanel__Dark": 144,
+          "WallPanel__Orange": 48,
+          "WallPanel__Metal": 48,
+          "WallPanel__White": 48,
+          "WallPanel__Navy": 48,
+          "Column__Cyan": 48,
+          "Column__Metal": 48,
+          "Column__Dark": 48,
+          "Column__Navy": 48,
+          "Support__Metal": 48,
+          "Support__Orange": 384,
+          "Support__Dark": 128,
+          "Support__Navy": 128,
+          "EdgeTrim__Orange": 96,
+          "EdgeTrim__Cyan": 48,
+          "EdgeTrim__Navy": 48,
+          "FloorPlate__Metal": 48,
+          "FloorPlate__Cyan": 48,
+          "FloorPlate__White": 48,
+          "FloorPlate__Navy": 48
+        },
+        "materials": 9,
+        "embedded_images": 0,
+        "size": [
+          30.0,
+          12.41,
+          6.6
+        ]
+      },
+      "template": [
+        "Antenna",
+        "Collector",
+        "Column",
+        "Corner",
+        "DoorFrame",
+        "EdgeTrim",
+        "EntranceJamb",
+        "ExteriorLight",
+        "FloorPlate",
+        "Mechanical",
+        "Pipe",
+        "PurchasePad",
+        "RoofBeam",
+        "RoofGable",
+        "RoofPanel",
+        "RoofVent",
+        "SlidingDoor",
+        "Support",
+        "WallPanel",
+        "Window"
+      ],
+      "textures": [],
+      "integration": "BaseModelFactory stages, sliding door, purchase pad, collector.",
+      "studio_import": "unverified"
+    },
+    "Dustfall_MissionTerminal": {
+      "source": {
+        "file": "assets/mission_terminal/Dustfall_MissionTerminal_Source.glb",
+        "triangles": 12768,
+        "materials": 6,
+        "embedded_images": 0,
+        "size": [
+          6.8,
+          8.5951,
+          5.2
+        ]
+      },
+      "gameplay": {
+        "file": "assets/mission_terminal/Dustfall_MissionTerminal_GameReady.glb",
+        "triangles": 3344,
+        "nodes": {
+          "MissionTerminal__Metal": 512,
+          "MissionTerminal__Orange": 272,
+          "MissionTerminal__Cyan": 512,
+          "MissionTerminal__Dark": 336,
+          "MissionTerminal__White": 832,
+          "MissionTerminal__Navy": 880
+        },
+        "materials": 6,
+        "embedded_images": 0,
+        "size": [
+          6.8,
+          8.5902,
+          5.2
+        ]
+      },
+      "template": [
+        "MissionTerminal"
+      ],
+      "textures": [],
+      "integration": "MissionTerminal and BaseModelFactory. Static shell around runtime sign and prompt.",
+      "studio_import": "unverified"
+    },
+    "Prismatic_Cyclone_X": {
+      "source": {
+        "file": "assets/prismatic_cyclone_x/Prismatic_Cyclone_X_HighDetail.glb",
+        "triangles": 65464,
+        "materials": 12,
+        "embedded_images": 1,
+        "size": [
+          1.421,
+          2.36,
+          3.095
+        ]
+      },
+      "gameplay": {
+        "file": "assets/prismatic_cyclone_x/Prismatic_Cyclone_X_GameReady.glb",
+        "triangles": 10744,
+        "nodes": {
+          "LogoPlate": 12,
+          "DustFill": 192,
+          "Trigger": 48,
+          "RGBNozzle": 36,
+          "RGBStrips": 24,
+          "Turbine": 624,
+          "ChamberGlass": 384,
+          "SafetyTrim": 1536,
+          "Mechanicals": 1432,
+          "RGBRing": 768,
+          "Titanium_2": 960,
+          "Titanium_1": 1472,
+          "WhiteShell_2": 1640,
+          "WhiteShell_1": 1616
+        },
+        "materials": 12,
+        "embedded_images": 1,
+        "size": [
+          1.421,
+          2.36,
+          3.095
+        ]
+      },
+      "template": "VacuumPRISMATIC",
+      "textures": [
+        "assets/prismatic_cyclone_x/Label.png"
+      ],
+      "integration": "Tool, chamber fill, trigger, turbine and viewport. Three RGB channels.",
+      "studio_import": "unverified"
+    },
+    "Dustfall_Garage": {
+      "source": {
+        "file": "assets/robots/Dustfall_Garage_Source.glb",
+        "triangles": 31648,
+        "materials": 6,
+        "embedded_images": 0,
+        "size": [
+          22.54,
+          15.15,
+          18.88
+        ]
+      },
+      "gameplay": {
+        "file": "assets/robots/Dustfall_Garage_GameReady.glb",
+        "triangles": 8112,
+        "nodes": {
+          "GarageDock__White": 48,
+          "GarageDock__Cyan": 240,
+          "GarageDock__Navy": 96,
+          "GarageDoor__Cyan": 48,
+          "GarageDoor__Metal": 288,
+          "GarageDoor__White": 288,
+          "GarageDoor__Navy": 48,
+          "GarageRoof__Dark": 288,
+          "GarageRoof__Cyan": 128,
+          "GarageRoof__Metal": 128,
+          "GarageRoof__White": 576,
+          "GarageRoof__Navy": 240,
+          "GaragePanels__Metal": 384,
+          "GaragePanels__Dark": 288,
+          "GaragePanels__Orange": 192,
+          "GaragePanels__Navy": 480,
+          "GaragePanels__White": 432,
+          "GarageFrame__Cyan": 48,
+          "GarageFrame__White": 48,
+          "GarageFrame__Orange": 288,
+          "GarageFrame__Dark": 288,
+          "GarageFrame__Navy": 768,
+          "GarageFoundation__Orange": 1536,
+          "GarageFoundation__Dark": 512,
+          "GarageFoundation__Cyan": 96,
+          "GarageFoundation__Metal": 48,
+          "GarageFoundation__Navy": 288
+        },
+        "materials": 6,
+        "embedded_images": 0,
+        "size": [
+          22.54,
+          15.15,
+          18.88
+        ]
+      },
+      "template": null,
+      "textures": [],
+      "integration": "Assembled reference. Install RobotModules to drive construction and door.",
+      "studio_import": "unverified"
+    },
+    "Dustfall_R1": {
+      "source": {
+        "file": "assets/robots/Dustfall_R1_Source.glb",
+        "triangles": 30304,
+        "materials": 7,
+        "embedded_images": 0,
+        "size": [
+          4.46,
+          3.13,
+          4.9845
+        ]
+      },
+      "gameplay": {
+        "file": "assets/robots/Dustfall_R1_GameReady.glb",
+        "triangles": 8912,
+        "nodes": {
+          "R1Fan__Metal": 288,
+          "R1Fan__Cyan": 128,
+          "R1Fan__Navy": 128,
+          "R1Sensor__Cyan": 48,
+          "R1Sensor__Dark": 48,
+          "R1Sensor__Navy": 128,
+          "R1Wheel__Metal_1_2": 384,
+          "R1Wheel__Metal_1_1": 384,
+          "R1Wheel__Metal_1_0": 384,
+          "R1Wheel__Metal_0_2": 384,
+          "R1Wheel__Metal_0_1": 384,
+          "R1Wheel__Metal_0_0": 384,
+          "R1Wheel__Orange_1_2": 128,
+          "R1Wheel__Orange_1_1": 128,
+          "R1Wheel__Orange_1_0": 128,
+          "R1Wheel__Orange_0_2": 128,
+          "R1Wheel__Orange_0_1": 128,
+          "R1Wheel__Orange_0_0": 128,
+          "R1Wheel__Navy_1_2": 128,
+          "R1Wheel__Navy_1_1": 128,
+          "R1Wheel__Navy_1_0": 128,
+          "R1Wheel__Navy_0_2": 128,
+          "R1Wheel__Navy_0_1": 128,
+          "R1Wheel__Navy_0_0": 128,
+          "R1Wheel__Dark_1_2": 128,
+          "R1Wheel__Dark_1_1": 128,
+          "R1Wheel__Dark_1_0": 128,
+          "R1Wheel__Dark_0_2": 128,
+          "R1Wheel__Dark_0_1": 128,
+          "R1Wheel__Dark_0_0": 128,
+          "R1Body__Metal": 1280,
+          "R1Body__Glass": 128,
+          "R1Body__Cyan": 608,
+          "R1Body__Orange": 240,
+          "R1Body__Dark": 416,
+          "R1Body__White": 192,
+          "R1Body__Navy": 672
+        },
+        "materials": 7,
+        "embedded_images": 0,
+        "size": [
+          4.46,
+          3.13,
+          4.9845
+        ]
+      },
+      "template": null,
+      "textures": [],
+      "integration": "Assembled reference. Install RobotModules to drive runtime animation.",
+      "studio_import": "unverified"
+    },
+    "Dustfall_RobotModules": {
+      "source": {
+        "file": "assets/robots/Dustfall_RobotModules_Source.glb",
+        "triangles": 49792,
+        "materials": 7,
+        "embedded_images": 0,
+        "size": [
+          22.54,
+          15.15,
+          18.88
+        ]
+      },
+      "gameplay": {
+        "file": "assets/robots/Dustfall_RobotModules_GameReady.glb",
+        "triangles": 13184,
+        "nodes": {
+          "GarageDock__White": 48,
+          "GarageDock__Cyan": 240,
+          "GarageDock__Navy": 96,
+          "GarageDoor__Cyan": 48,
+          "GarageDoor__Metal": 288,
+          "GarageDoor__White": 288,
+          "GarageDoor__Navy": 48,
+          "GarageRoof__Dark": 288,
+          "GarageRoof__Cyan": 128,
+          "GarageRoof__Metal": 128,
+          "GarageRoof__White": 576,
+          "GarageRoof__Navy": 240,
+          "GaragePanels__Metal": 384,
+          "GaragePanels__Dark": 288,
+          "GaragePanels__Orange": 192,
+          "GaragePanels__Navy": 480,
+          "GaragePanels__White": 432,
+          "GarageFrame__Cyan": 48,
+          "GarageFrame__White": 48,
+          "GarageFrame__Orange": 288,
+          "GarageFrame__Dark": 288,
+          "GarageFrame__Navy": 768,
+          "GarageFoundation__Orange": 1536,
+          "GarageFoundation__Dark": 512,
+          "GarageFoundation__Cyan": 96,
+          "GarageFoundation__Metal": 48,
+          "GarageFoundation__Navy": 288,
+          "R1Fan__Metal": 288,
+          "R1Fan__Cyan": 128,
+          "R1Fan__Navy": 128,
+          "R1Sensor__Cyan": 48,
+          "R1Sensor__Dark": 48,
+          "R1Sensor__Navy": 128,
+          "R1Wheel__Metal": 384,
+          "R1Wheel__Orange": 128,
+          "R1Wheel__Navy": 128,
+          "R1Wheel__Dark": 128,
+          "R1Body__Metal": 1280,
+          "R1Body__Glass": 128,
+          "R1Body__Cyan": 608,
+          "R1Body__Orange": 240,
+          "R1Body__Dark": 416,
+          "R1Body__White": 192,
+          "R1Body__Navy": 672
+        },
+        "materials": 7,
+        "embedded_images": 0,
+        "size": [
+          22.54,
+          15.15,
+          18.88
+        ]
+      },
+      "template": [
+        "GarageDock",
+        "GarageDoor",
+        "GarageFoundation",
+        "GarageFrame",
+        "GaragePanels",
+        "GarageRoof",
+        "R1Body",
+        "R1Fan",
+        "R1Sensor",
+        "R1Wheel"
+      ],
+      "textures": [],
+      "integration": "RobotGarage and RobotVisualFactory use components, door, fan, sensor and wheel pivots.",
+      "studio_import": "unverified"
+    },
+    "Dustfall_MK2": {
+      "source": {
+        "file": "assets/vacuum_equipment/MK2/Dustfall_MK2_HighDetail.glb",
+        "triangles": 55904,
+        "materials": 10,
+        "embedded_images": 1,
+        "size": [
+          1.0954,
+          2.0784,
+          2.7505
+        ]
+      },
+      "gameplay": {
+        "file": "assets/vacuum_equipment/MK2/Dustfall_MK2_GameReady.glb",
+        "triangles": 10448,
+        "nodes": {
+          "LogoPlate": 12,
+          "DustFill": 96,
+          "Trigger": 48,
+          "StatusLights": 280,
+          "Turbine": 536,
+          "SafetyTrim": 1072,
+          "ChamberGlass": 512,
+          "WhiteShell_2": 540,
+          "WhiteShell_1": 1664,
+          "Mechanicals": 1352,
+          "MotorHousing_3": 1008,
+          "MotorHousing_2": 1536,
+          "MotorHousing_1": 1792
+        },
+        "materials": 10,
+        "embedded_images": 1,
+        "size": [
+          1.0954,
+          2.0784,
+          2.7505
+        ]
+      },
+      "template": "VacuumMK2",
+      "textures": [
+        "assets/vacuum_equipment/MK2/Label.png"
+      ],
+      "integration": "Tool, chamber fill, trigger, turbine and viewport.",
+      "studio_import": "unverified"
+    },
+    "Dustfall_MK3": {
+      "source": {
+        "file": "assets/vacuum_equipment/MK3/Dustfall_MK3_HighDetail.glb",
+        "triangles": 60064,
+        "materials": 10,
+        "embedded_images": 1,
+        "size": [
+          1.2714,
+          2.3933,
+          2.8707
+        ]
+      },
+      "gameplay": {
+        "file": "assets/vacuum_equipment/MK3/Dustfall_MK3_GameReady.glb",
+        "triangles": 11168,
+        "nodes": {
+          "LogoPlate": 12,
+          "DustFill": 96,
+          "Trigger": 48,
+          "StatusLights": 520,
+          "Turbine": 536,
+          "SafetyTrim": 832,
+          "ChamberGlass": 512,
+          "WhiteShell_2": 1020,
+          "WhiteShell_1": 1664,
+          "Mechanicals": 1304,
+          "MotorHousing_3": 1296,
+          "MotorHousing_2": 1536,
+          "MotorHousing_1": 1792
+        },
+        "materials": 10,
+        "embedded_images": 1,
+        "size": [
+          1.2714,
+          2.3933,
+          2.8707
+        ]
+      },
+      "template": "VacuumMK3",
+      "textures": [
+        "assets/vacuum_equipment/MK3/Label.png"
+      ],
+      "integration": "Tool, chamber fill, trigger, turbine and viewport.",
+      "studio_import": "unverified"
+    },
+    "Dustfall_MK4": {
+      "source": {
+        "file": "assets/vacuum_equipment/MK4/Dustfall_MK4_HighDetail.glb",
+        "triangles": 57080,
+        "materials": 10,
+        "embedded_images": 1,
+        "size": [
+          1.71,
+          2.1851,
+          2.9886
+        ]
+      },
+      "gameplay": {
+        "file": "assets/vacuum_equipment/MK4/Dustfall_MK4_GameReady.glb",
+        "triangles": 10904,
+        "nodes": {
+          "LogoPlate": 12,
+          "DustFill": 96,
+          "Trigger": 48,
+          "StatusLights": 280,
+          "Turbine": 536,
+          "SafetyTrim": 1312,
+          "ChamberGlass": 512,
+          "WhiteShell_2": 324,
+          "WhiteShell_1": 1664,
+          "Mechanicals": 1496,
+          "MotorHousing_3": 1296,
+          "MotorHousing_2": 1536,
+          "MotorHousing_1": 1792
+        },
+        "materials": 10,
+        "embedded_images": 1,
+        "size": [
+          1.71,
+          2.1851,
+          2.9886
+        ]
+      },
+      "template": "VacuumMK4",
+      "textures": [
+        "assets/vacuum_equipment/MK4/Label.png"
+      ],
+      "integration": "Tool, chamber fill, trigger, turbine and viewport.",
+      "studio_import": "unverified"
+    },
+    "Dustfall_MK5": {
+      "source": {
+        "file": "assets/vacuum_equipment/MK5/Dustfall_MK5_HighDetail.glb",
+        "triangles": 61648,
+        "materials": 10,
+        "embedded_images": 1,
+        "size": [
+          1.93,
+          2.705,
+          3.156
+        ]
+      },
+      "gameplay": {
+        "file": "assets/vacuum_equipment/MK5/Dustfall_MK5_GameReady.glb",
+        "triangles": 11744,
+        "nodes": {
+          "LogoPlate": 12,
+          "DustFill": 96,
+          "Trigger": 48,
+          "StatusLights": 544,
+          "Turbine": 536,
+          "SafetyTrim": 1552,
+          "ChamberGlass": 512,
+          "WhiteShell_2": 372,
+          "WhiteShell_1": 1664,
+          "Mechanicals": 1784,
+          "MotorHousing_3": 1296,
+          "MotorHousing_2": 1536,
+          "MotorHousing_1": 1792
+        },
+        "materials": 10,
+        "embedded_images": 1,
+        "size": [
+          1.93,
+          2.705,
+          3.156
+        ]
+      },
+      "template": "VacuumMK5",
+      "textures": [
+        "assets/vacuum_equipment/MK5/Label.png"
+      ],
+      "integration": "Tool, chamber fill, trigger, turbine and viewport.",
+      "studio_import": "unverified"
+    },
+    "Dustfall_VacuumShop": {
+      "source": {
+        "file": "assets/vacuum_equipment/shop/Dustfall_VacuumShop_Source.glb",
+        "triangles": 9824,
+        "materials": 6,
+        "embedded_images": 0,
+        "size": [
+          9.0,
+          7.24,
+          6.0
+        ]
+      },
+      "gameplay": {
+        "file": "assets/vacuum_equipment/shop/Dustfall_VacuumShop_GameReady.glb",
+        "triangles": 2704,
+        "nodes": {
+          "VacuumShop__Orange": 144,
+          "VacuumShop__Metal": 512,
+          "VacuumShop__Cyan": 528,
+          "VacuumShop__Dark": 336,
+          "VacuumShop__White": 240,
+          "VacuumShop__Navy": 944
+        },
+        "materials": 6,
+        "embedded_images": 0,
+        "size": [
+          9.0,
+          7.24,
+          6.0
+        ]
+      },
+      "template": [
+        "VacuumShop"
+      ],
+      "textures": [],
+      "integration": "VacuumShopTerminal and BaseModelFactory. Static shell around runtime sign and prompt.",
+      "studio_import": "unverified"
+    },
+    "Dustfall_MK1": {
+      "source": {
+        "file": "assets/vacuum_mk1/Dustfall_MK1_HighDetail.glb",
+        "triangles": 51360,
+        "materials": 10,
+        "embedded_images": 1,
+        "size": [
+          0.978,
+          2.025,
+          2.298
+        ]
+      },
+      "gameplay": {
+        "file": "assets/vacuum_mk1/Dustfall_MK1_GameReady.glb",
+        "triangles": 9632,
+        "nodes": {
+          "LogoPlate": 12,
+          "DustFill": 96,
+          "Trigger": 48,
+          "StatusLights": 280,
+          "Turbine": 536,
+          "SafetyTrim": 832,
+          "ChamberGlass": 512,
+          "WhiteShell": 1964,
+          "Mechanicals": 1304,
+          "MotorHousing": 4048
+        },
+        "materials": 10,
+        "embedded_images": 1,
+        "size": [
+          0.978,
+          2.025,
+          2.298
+        ]
+      },
+      "template": "VacuumMK1",
+      "textures": [
+        "assets/vacuum_mk1/Dustfall_MK1_Label.png"
+      ],
+      "integration": "Tool, chamber fill, trigger, turbine and viewport.",
+      "studio_import": "unverified"
+    }
+  },
+  "exploded_reference": "assets/base_station/Dustfall_Base_Assembly_Exploded.glb"
+}

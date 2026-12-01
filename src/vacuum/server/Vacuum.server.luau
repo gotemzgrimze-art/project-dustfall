@@ -21,6 +21,18 @@ intent.Name,intent.Parent="VacuumIntent",Shared
 local states={}
 local initialized={}
 local spawnVersions={}
+-- Share the installed visual templates once so ViewportFrames can display the
+-- uploaded meshes on devices without runtime EditableMesh allocation.
+local assets=game:GetService("ServerStorage"):FindFirstChild("DustfallAssets")
+if assets then
+	local previews=Instance.new("Folder")
+	previews.Name="ImportedPreviews"
+	for _,definition in require(Shared.EquipmentDefinitions).ById do
+		local template=assets:FindFirstChild(definition.Model)
+		if template then template:Clone().Parent=previews end
+	end
+	previews.Parent=Shared
+end
 Sell.start()
 Missions.start()
 Progression.start()

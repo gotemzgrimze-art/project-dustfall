@@ -159,8 +159,7 @@ function Visuals.create(tool)
 			assert(part,"Imported MK1 component has not replicated: "..record.name)
 			-- DustFill.Size is already animated locally. Capturing that shrunk
 			-- size on re-equip compounds the scale and eventually empties the model.
-			local original=vector(record.size)
-			local size=Vector3.new(math.max(.05,original.X),math.max(.05,original.Y),math.max(.05,original.Z))
+			local size=vector(record.size)
 			table.insert(records,{part=part,data=record,size=size,joint=tool.Handle:FindFirstChild("VacuumJoint_"..record.name)})
 		end
 		return {records=records,tool=tool,angle=0,imported=true}
@@ -184,7 +183,25 @@ function Visuals.preview(id,parent)
 	handle.CFrame=CFrame.identity
 	handle.Parent=tool
 	tool.Parent=parent
-	local ok,model=pcall(Visuals.create,tool)
+	local previews=Replicated.DustfallVacuum:FindFirstChild("ImportedPreviews")
+	local template=previews and previews:FindFirstChild(definition(tool).Model)
+	local model
+	if template then
+		local records={}
+		local folder=template:Clone()
+		for _,data in geometry(tool).parts do
+			local part=folder:FindFirstChild(data.name)
+			if not part or not part:IsA("MeshPart") then break end
+			table.insert(records,{part=part,data=data,size=part.Size})
+		end
+		if #records==#geometry(tool).parts then
+			model={folder=folder,records=records,tool=tool,angle=0}
+		else
+			folder:Destroy()
+		end
+	end
+	local ok=true
+	if not model then ok,model=pcall(Visuals.create,tool) end
 	if not ok then tool:Destroy(); error(model) end
 	model.preview=true
 	Visuals.update(model,0,0,false)
@@ -237,7 +254,7 @@ function Visuals.update(model,dt,ratio,suction)
 				part.Material=Enum.Material.Neon
 				part.Color=Color3.fromHSV((model.rgbHue+offset)%1,.58,model.rgbValue)
 			elseif data.name=="ChamberGlass" then
-				part.Color=Color3.fromRGB(170,198,214):Lerp(Color3.fromHSV(model.rgbHue,.4,1),.08)
+				part.Color=Color3.fromRGB(169,201,218):Lerp(Color3.fromHSV(model.rgbHue,.4,1),.08)
 			end
 		end
 		if record.joint then record.joint.Transform=transform

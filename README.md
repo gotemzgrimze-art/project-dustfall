@@ -74,8 +74,8 @@ before import. The collector and glass HUD share persistent **Coins**, exactly
 
 The free [Handheld Lunar Vacuum MK1](docs/VACUUM_MK1.md) now connects the real dust
 ledger to a 30-unit inventory, animated chamber and server-validated Tool input.
-Actual GLB assets include a 48,544-triangle master and 8,296-triangle gameplay
-model. Import the game model for production visuals, or enable runtime mesh APIs.
+The [asset handoff](docs/ASSET_HANDOFF.md) lists the source and gameplay GLBs,
+mesh previews, triangle budgets and Studio installation steps. Import the game model for production visuals, or enable runtime mesh APIs.
 Native Tool/IK/gameplay acceptance still requires Roblox Studio.
 
 The active HUD uses [Liquid Glass styling](docs/LIQUID_GLASS_UI.md), with shared

@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT/'assets/base_station'
 OUT.mkdir(parents=True, exist_ok=True)
 COLORS = {'White':[232,237,240], 'Navy':[50,78,100], 'Dark':[37,44,56],
-          'Cyan':[93,212,208], 'Orange':[246,184,93], 'Glass':[151,199,214],
+          'Cyan':[93,212,208], 'Orange':[246,184,93], 'Glass':[169,201,218],
           'Metal':[143,159,173], 'Green':[116,216,153]}
 components = {}
 
@@ -65,7 +65,7 @@ components['Antenna']=[panel((2.2,.5,2.2),(0,.25,0),'Navy'),cylinder(.14,3.5,(0,
     cylinder(.28,.35,(0,3.9,0),'Cyan'),hoop(1.05,.1,(0,2.5,0),'White',(0,0,25)),
     cylinder(.8,.12,(0,2.5,0),'Navy',(0,0,25))]
 components['ExteriorLight']=[panel((.5,1.2,.5),(0,0,0),'Navy'),panel((.3,.8,.12),(0,0,-.32),'Cyan')]
-components['Pipe']=[cylinder(.16,3,(0,1.5,0),'Metal'),cylinder(.16,1.6,(.8,3,0),'Metal',(0,0,90)),
+components['Pipe']=[cylinder(.16,3,(0,1.5,0),'Metal'),cylinder(.16,1.64,(.78,3.03,0),'Metal',(0,0,90)),
     cylinder(.25,.3,(0,.3,0),'Orange'),hoop(.23,.08,(1.5,3,0),'Navy',(0,0,90))]
 components['Mechanical']=[panel((1.6,1.8,.12),(0,0,0),'Navy'),panel((1.2,.08,.04),(0,.5,-.09),'Cyan')]
 components['Collector']=[panel((6,.65,4.2),(0,.35,0),'Navy'),panel((2.9,6.7,3.2),(-1.25,4,0)),
@@ -162,7 +162,7 @@ def build(high):
         result[name]=[(p['color'],p['alpha'],geometry(p,high)) for p in recipe]
     return result
 
-def export(parts,label):
+def component_scene(parts):
     scene=trimesh.Scene(); bounds={}; counts={}
     for component,items in parts.items():
         grouped={}
@@ -171,11 +171,15 @@ def export(parts,label):
             m=trimesh.util.concatenate(meshes)
             name=component+'__'+color
             rgba=COLORS[color]+[round((1-alpha)*255)]
-            m.visual=TextureVisuals(material=PBRMaterial(name=color,baseColorFactor=rgba,roughnessFactor=.6,
-                metallicFactor=.15,alphaMode='BLEND' if alpha else 'OPAQUE'))
+            m.visual=TextureVisuals(material=PBRMaterial(name=color,baseColorFactor=rgba,roughnessFactor={'Glass':.20,'Metal':.36,'Dark':.64}.get(color,.49),
+                metallicFactor=.62 if color=='Metal' else .12,alphaMode='BLEND' if alpha else 'OPAQUE'))
             scene.add_geometry(m,geom_name=name,node_name=name)
             counts[name]=len(m.faces)
             bounds[name]={'center':m.bounds.mean(axis=0).tolist(),'size':m.extents.tolist(),'alpha':alpha,'color':color}
+    return scene,counts,bounds
+
+def export(parts,label):
+    scene,counts,bounds=component_scene(parts)
     scene.export(OUT/f'Dustfall_Base_Modules_{label}.glb',include_normals=True)
     return counts,bounds
 
@@ -183,6 +187,33 @@ def lua(v):
     if isinstance(v,dict): return '{'+','.join('['+json.dumps(k)+']='+lua(x) for k,x in v.items())+'}'
     if isinstance(v,(list,tuple)): return '{'+','.join(lua(x) for x in v)+'}'
     return json.dumps(v,separators=(',',':'))
+
+def render_faces(tris,width,height):
+    # Per-pixel depth avoids painter-order artifacts across large panel faces.
+    coordinates=np.concatenate([t[1] for t in tris]); lo=coordinates.min(axis=0); hi=coordinates.max(axis=0)
+    scale=min((width*.92)/(hi[0]-lo[0]),(height*.88)/(hi[1]-lo[1]))
+    pixels=np.empty((height,width,3),dtype=float); pixels[:]=[15,24,38]
+    depth_buffer=np.full((height,width),-np.inf)
+    for depths,points,c in sorted(tris,key=lambda t:float(t[0].mean())):
+        points=(points-(lo+hi)/2)*scale+[width/2,height*.525]
+        xmin,ymin=np.maximum(np.floor(points.min(axis=0)).astype(int),[0,0])
+        xmax,ymax=np.minimum(np.ceil(points.max(axis=0)).astype(int),[width-1,height-1])
+        if xmax<xmin or ymax<ymin: continue
+        xx,yy=np.meshgrid(np.arange(xmin,xmax+1)+.5,np.arange(ymin,ymax+1)+.5)
+        a,b,d=points
+        denominator=(b[1]-d[1])*(a[0]-d[0])+(d[0]-b[0])*(a[1]-d[1])
+        if abs(denominator)<1e-8: continue
+        u=((b[1]-d[1])*(xx-d[0])+(d[0]-b[0])*(yy-d[1]))/denominator
+        v=((d[1]-a[1])*(xx-d[0])+(a[0]-d[0])*(yy-d[1]))/denominator
+        w=1-u-v
+        z=u*depths[0]+v*depths[1]+w*depths[2]
+        db=depth_buffer[ymin:ymax+1,xmin:xmax+1]
+        visible=(u>=0)&(v>=0)&(w>=0)&(z>db)
+        patch=pixels[ymin:ymax+1,xmin:xmax+1]
+        alpha=c[3]/255
+        patch[visible]=patch[visible]*(1-alpha)+np.array(c[:3])*alpha
+        db[visible]=z[visible]
+    return Image.fromarray(np.clip(pixels,0,255).astype('uint8'))
 
 def preview(parts):
     tris=[]; eye=np.array([.9,.75,-1]); eye/=np.linalg.norm(eye)
@@ -204,31 +235,7 @@ def preview(parts):
                     shade=.55+.45*max(0,float(n@light))
                     rgba=tuple(round(c*shade) for c in COLORS[color])+(round((1-alpha)*255),)
                     tris.append((depth[face],xy[face],rgba))
-    # Per-pixel depth avoids painter-order artifacts across large panel faces.
-    coordinates=np.concatenate([t[1] for t in tris]); lo=coordinates.min(axis=0); hi=coordinates.max(axis=0)
-    scale=min(1300/(hi[0]-lo[0]),850/(hi[1]-lo[1]))
-    pixels=np.empty((1000,1400,3),dtype=float); pixels[:]=[15,24,38]
-    depth_buffer=np.full((1000,1400),-np.inf)
-    for depths,points,c in sorted(tris,key=lambda t:float(t[0].mean())):
-        points=(points-(lo+hi)/2)*scale+[700,525]
-        xmin,ymin=np.maximum(np.floor(points.min(axis=0)).astype(int),[0,0])
-        xmax,ymax=np.minimum(np.ceil(points.max(axis=0)).astype(int),[1399,999])
-        if xmax<xmin or ymax<ymin: continue
-        xx,yy=np.meshgrid(np.arange(xmin,xmax+1)+.5,np.arange(ymin,ymax+1)+.5)
-        a,b,d=points
-        denominator=(b[1]-d[1])*(a[0]-d[0])+(d[0]-b[0])*(a[1]-d[1])
-        if abs(denominator)<1e-8: continue
-        u=((b[1]-d[1])*(xx-d[0])+(d[0]-b[0])*(yy-d[1]))/denominator
-        v=((d[1]-a[1])*(xx-d[0])+(a[0]-d[0])*(yy-d[1]))/denominator
-        w=1-u-v
-        z=u*depths[0]+v*depths[1]+w*depths[2]
-        db=depth_buffer[ymin:ymax+1,xmin:xmax+1]
-        visible=(u>=0)&(v>=0)&(w>=0)&(z>db)
-        patch=pixels[ymin:ymax+1,xmin:xmax+1]
-        alpha=c[3]/255
-        patch[visible]=patch[visible]*(1-alpha)+np.array(c[:3])*alpha
-        db[visible]=z[visible]
-    image=Image.fromarray(np.clip(pixels,0,255).astype('uint8'))
+    image=render_faces(tris,1400,1000)
     draw=ImageDraw.Draw(image)
     draw.text((30,25),'DUSTFALL / MODULAR LUNAR HABITAT - EXPLODED ROOF VIEW',fill=(232,237,240))
     image.save(OUT/'Dustfall_Base_Preview.png')

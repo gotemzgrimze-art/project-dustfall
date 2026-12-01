@@ -1,0 +1,113 @@
+PROJECT DUSTFALL | 3D ASSET INVENTORY
+
+Production families have source masters and exported gameplay meshes. Import status for every model is UNVERIFIED IN STUDIO.
+Animations listed below have Luau controllers. Native motion, appearance and performance require an imported place playtest.
+Use docs/ASSET_HANDOFF.md for the installation sequence and ImportManifest.json for all exact MeshPart names.
+
+Dustfall_CartoonMoon
+  Source    assets/Dustfall_CartoonMoon_HighDetail.glb (146,688 triangles)
+  Gameplay  assets/Dustfall_CartoonMoon_GameReady.glb (36,480 triangles, 1 mesh nodes)
+  Materials embedded in GLB: 1. Embedded images: 1.
+  Texture source: assets/Dustfall_Moon_NeutralTexture.png
+  Integration: Archived 220-stud art reference. The live Moon uses procedural terrain.
+  Next: Keep as a historical scale reference.
+
+Dustfall_Base_Modules
+  Source    assets/base_station/Dustfall_Base_Modules_Source.glb (35,844 triangles)
+  Gameplay  assets/base_station/Dustfall_Base_Modules_GameReady.glb (8,836 triangles, 70 mesh nodes)
+  Materials embedded in GLB: 9. Embedded images: 0.
+  Texture source: authored material factors
+  Integration: BaseModelFactory stages, sliding door, purchase pad, collector.
+  Next: Install the gameplay export in Studio and check scale, materials and moving parts.
+
+Dustfall_MissionTerminal
+  Source    assets/mission_terminal/Dustfall_MissionTerminal_Source.glb (12,768 triangles)
+  Gameplay  assets/mission_terminal/Dustfall_MissionTerminal_GameReady.glb (3,344 triangles, 6 mesh nodes)
+  Materials embedded in GLB: 6. Embedded images: 0.
+  Texture source: authored material factors
+  Integration: MissionTerminal and BaseModelFactory. Static shell around runtime sign and prompt.
+  Next: Install the gameplay export in Studio and check scale, materials and moving parts.
+
+Prismatic_Cyclone_X
+  Source    assets/prismatic_cyclone_x/Prismatic_Cyclone_X_HighDetail.glb (65,464 triangles)
+  Gameplay  assets/prismatic_cyclone_x/Prismatic_Cyclone_X_GameReady.glb (10,744 triangles, 14 mesh nodes)
+  Materials embedded in GLB: 12. Embedded images: 1.
+  Texture source: assets/prismatic_cyclone_x/Label.png
+  Integration: Tool, chamber fill, trigger, turbine and viewport. Three RGB channels.
+  Next: Install the gameplay export in Studio and check scale, materials and moving parts.
+
+Dustfall_Garage
+  Source    assets/robots/Dustfall_Garage_Source.glb (31,648 triangles)
+  Gameplay  assets/robots/Dustfall_Garage_GameReady.glb (8,112 triangles, 27 mesh nodes)
+  Materials embedded in GLB: 6. Embedded images: 0.
+  Texture source: authored material factors
+  Integration: Assembled reference. Install RobotModules to drive construction and door.
+  Next: Inspect assembled geometry; import the RobotModules library for gameplay.
+
+Dustfall_R1
+  Source    assets/robots/Dustfall_R1_Source.glb (30,304 triangles)
+  Gameplay  assets/robots/Dustfall_R1_GameReady.glb (8,912 triangles, 37 mesh nodes)
+  Materials embedded in GLB: 7. Embedded images: 0.
+  Texture source: authored material factors
+  Integration: Assembled reference. Install RobotModules to drive runtime animation.
+  Next: Inspect assembled geometry; import the RobotModules library for gameplay.
+
+Dustfall_RobotModules
+  Source    assets/robots/Dustfall_RobotModules_Source.glb (49,792 triangles)
+  Gameplay  assets/robots/Dustfall_RobotModules_GameReady.glb (13,184 triangles, 44 mesh nodes)
+  Materials embedded in GLB: 7. Embedded images: 0.
+  Texture source: authored material factors
+  Integration: RobotGarage and RobotVisualFactory use components, door, fan, sensor and wheel pivots.
+  Next: Install the gameplay export in Studio and check scale, materials and moving parts.
+
+Dustfall_MK2
+  Source    assets/vacuum_equipment/MK2/Dustfall_MK2_HighDetail.glb (55,904 triangles)
+  Gameplay  assets/vacuum_equipment/MK2/Dustfall_MK2_GameReady.glb (10,448 triangles, 13 mesh nodes)
+  Materials embedded in GLB: 10. Embedded images: 1.
+  Texture source: assets/vacuum_equipment/MK2/Label.png
+  Integration: Tool, chamber fill, trigger, turbine and viewport.
+  Next: Install the gameplay export in Studio and check scale, materials and moving parts.
+
+Dustfall_MK3
+  Source    assets/vacuum_equipment/MK3/Dustfall_MK3_HighDetail.glb (60,064 triangles)
+  Gameplay  assets/vacuum_equipment/MK3/Dustfall_MK3_GameReady.glb (11,168 triangles, 13 mesh nodes)
+  Materials embedded in GLB: 10. Embedded images: 1.
+  Texture source: assets/vacuum_equipment/MK3/Label.png
+  Integration: Tool, chamber fill, trigger, turbine and viewport.
+  Next: Install the gameplay export in Studio and check scale, materials and moving parts.
+
+Dustfall_MK4
+  Source    assets/vacuum_equipment/MK4/Dustfall_MK4_HighDetail.glb (57,080 triangles)
+  Gameplay  assets/vacuum_equipment/MK4/Dustfall_MK4_GameReady.glb (10,904 triangles, 13 mesh nodes)
+  Materials embedded in GLB: 10. Embedded images: 1.
+  Texture source: assets/vacuum_equipment/MK4/Label.png
+  Integration: Tool, chamber fill, trigger, turbine and viewport.
+  Next: Install the gameplay export in Studio and check scale, materials and moving parts.
+
+Dustfall_MK5
+  Source    assets/vacuum_equipment/MK5/Dustfall_MK5_HighDetail.glb (61,648 triangles)
+  Gameplay  assets/vacuum_equipment/MK5/Dustfall_MK5_GameReady.glb (11,744 triangles, 13 mesh nodes)
+  Materials embedded in GLB: 10. Embedded images: 1.
+  Texture source: assets/vacuum_equipment/MK5/Label.png
+  Integration: Tool, chamber fill, trigger, turbine and viewport.
+  Next: Install the gameplay export in Studio and check scale, materials and moving parts.
+
+Dustfall_VacuumShop
+  Source    assets/vacuum_equipment/shop/Dustfall_VacuumShop_Source.glb (9,824 triangles)
+  Gameplay  assets/vacuum_equipment/shop/Dustfall_VacuumShop_GameReady.glb (2,704 triangles, 6 mesh nodes)
+  Materials embedded in GLB: 6. Embedded images: 0.
+  Texture source: authored material factors
+  Integration: VacuumShopTerminal and BaseModelFactory. Static shell around runtime sign and prompt.
+  Next: Install the gameplay export in Studio and check scale, materials and moving parts.
+
+Dustfall_MK1
+  Source    assets/vacuum_mk1/Dustfall_MK1_HighDetail.glb (51,360 triangles)
+  Gameplay  assets/vacuum_mk1/Dustfall_MK1_GameReady.glb (9,632 triangles, 10 mesh nodes)
+  Materials embedded in GLB: 10. Embedded images: 1.
+  Texture source: assets/vacuum_mk1/Dustfall_MK1_Label.png
+  Integration: Tool, chamber fill, trigger, turbine and viewport.
+  Next: Install the gameplay export in Studio and check scale, materials and moving parts.
+
+Additional exploded station reference
+assets/base_station/Dustfall_Base_Assembly_Exploded.glb
+27,192 triangles. Use the Base_Modules library for construction.
