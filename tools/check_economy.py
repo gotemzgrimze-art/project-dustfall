@@ -27,6 +27,20 @@ for name, folder, directory in [('PlanetConfig','moon','shared'),('PlanetSurface
     source = (root/f'src/{folder}/{directory}/{name}.luau').read_text()
     parts.append(f'modules["{name}"]=(function()\n{source}\nend)()')
 parts.append(r'''
+-- JSON double for data-only ASCII fixtures, not native HttpService verification.
+local function jsonEncode(value)
+ local kind=type(value)
+ if kind=="nil" then return "null" end
+ if kind=="string" then return string.format('%q',value) end
+ if kind~="table" then return tostring(value) end
+ local array=#value>0
+ local result={}
+ if array then for i=1,#value do table.insert(result,jsonEncode(value[i])) end
+ else for key,item in value do table.insert(result,jsonEncode(tostring(key))..":"..jsonEncode(item)) end end
+ return (if array then "[" else "{")..table.concat(result,",")..(if array then "]" else "}")
+end
+
+Enum.DataStoreRequestType={StandardRead="Read",StandardWrite="Write"}
 local Ledger,Inventory,Config=modules.CoinLedger,modules.VacuumInventory,modules.EconomyConfig
 assert(Config.DUST_TO_COIN_RATE==1 and modules.VacuumConfig.Capacity==30)
 local record=Ledger.claim(nil,"A",100)
@@ -34,6 +48,7 @@ assert(record.Coins==0 and record.schemaVersion==1)
 local saved={Coins=125,OtherProgress={level=4}}
 record=Ledger.claim(saved,"A",100)
 assert(saved.sessionId==nil and saved.Coins==125 and record.OtherProgress.level==4)
+record=Ledger.inventoryProgress(record,"A",{version=1,collected=24,sold=0})
 local sold=Ledger.sell(record,"A",1,24,101)
 assert(sold.Coins==149 and record.Coins==125)
 assert(Ledger.sell(sold,"A",1,24,102).Coins==149)
@@ -45,6 +60,7 @@ assert(not rejected and why=="SessionBusy")
 local taken=Ledger.claim(sold,"B",1000)
 rejected,why=Ledger.sell(taken,"A",1,24,1001)
 assert(not rejected and why=="SessionLost" and taken.Coins==149)
+taken=Ledger.inventoryProgress(taken,"B",{version=1,collected=25,sold=24})
 assert(Ledger.sell(taken,"B",1,1,1002).Coins==150)
 local released=Ledger.release(sold,"A")
 assert(released.Coins==149 and released.sessionId==nil)
@@ -53,6 +69,7 @@ for _,value in {{Coins=-1},{Coins="125"},{Coins=0/0},{Coins=125,schemaVersion=99
  assert(not pcall(Ledger.claim,value,"A",100))
 end
 local maximum=Ledger.claim({Coins=Config.MaxCoins},"A",100)
+maximum=Ledger.inventoryProgress(maximum,"A",{version=1,collected=1,sold=0})
 assert(not pcall(Ledger.sell,maximum,"A",1,1,101))
 print("PASS: exact 1:1 ledger, pure callback replay, session locks/takeover, stale retry rejection, schema/quantity/overflow protection")
 
@@ -124,7 +141,7 @@ local Instance={new=function(class)
   if key=="Parent" then value[self.Name]=self end
  end})
 end}
-local Players={}
+local Players={PlayerRemoving=signal()}
 local function player(id)
  return {UserId=id,Parent=Players,attrs={},SetAttribute=function(self,k,v) self.attrs[k]=v end}
 end
@@ -151,8 +168,8 @@ local fakeGame={GetService=function(_,name)
  if name=="ReplicatedStorage" then return {DustfallVacuum=shared,DustfallBase=shared,DustfallDust=shared}
  elseif name=="Players" then return Players
  elseif name=="RunService" then return {IsStudio=function() return true end}
- elseif name=="HttpService" then return {GenerateGUID=function() guid+=1; return "session_"..guid end}
- elseif name=="DataStoreService" then return {GetDataStore=function(_,name)
+ elseif name=="HttpService" then return {JSONEncode=function(_,value) return jsonEncode(value) end,GenerateGUID=function() guid+=1; return "session_"..guid end}
+ elseif name=="DataStoreService" then return {GetRequestBudgetForRequestType=function() return 100 end,GetDataStore=function(_,name)
   if getStoreFailures>0 then getStoreFailures-=1; error("Unpublished place / GetDataStore unavailable") end
   assert(name==Config.StoreName..Config.StudioSuffix); return store
  end}
@@ -205,11 +222,11 @@ Inventory.add(b)
 store.failRead=3
 fakeTask.spawn(Economy.open,b); runFor(2)
 assert(not b.attrs.CoinsReady and b.attrs.Coins==nil and records.player_2.Coins==77)
-Inventory.collect(b,5)
 shared.SellDust.OnServerEvent:Fire(b)
-assert(not b.attrs.SellingDust and b.attrs.Dust==5)
+assert(not b.attrs.SellingDust and b.attrs.Dust==0)
 runFor(6)
 assert(b.attrs.CoinsReady and b.attrs.Coins==77)
+Inventory.collect(b,5)
 local newcomer=player(3)
 Inventory.add(newcomer); fakeTask.spawn(Economy.open,newcomer); runFor(0)
 assert(newcomer.attrs.Dust==0 and newcomer.attrs.Coins==0 and newcomer.attrs.CoinsReady)
@@ -227,7 +244,7 @@ assert(rejoined.attrs.Coins==186 and rejoined.attrs.Dust==0 and rejoined.attrs.C
 shared.SellDust.OnServerEvent:Fire(rejoined); runFor(1)
 assert(records.player_1.Coins==186 and rejoined.attrs.Dust==0)
 assert(b.attrs.Dust==5 and b.attrs.Coins==77)
-print("PASS: production failed-load safety, new player zero, player isolation, leave during pending save, durable balance on reconnect and session-only dust reset")
+print("PASS: production failed-load safety, new player zero, player isolation, leave during pending save, durable balance on reconnect and persisted inventory reconciliation")
 local BaseConfig,Rules=modules.BaseConfig,modules.BaseRules
 local state=Economy.base(newcomer)
 assert(state.ownerId==3 and next(state.purchased)==nil)

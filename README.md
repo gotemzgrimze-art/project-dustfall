@@ -2,6 +2,14 @@
 
 A Roblox Luau game.
 
+[Latest delivery report: exploration and persistent progress](docs/EXPLORATION_PERSISTENCE_REPORT.md) — complete file list, actual checks and remaining Studio acceptance.
+
+The [autosave and persistent progress update](docs/PERSISTENCE.md) extends the
+existing profile with staggered 60-second autosaves, saved handheld dust,
+session-safe leave/shutdown flushing, request-budget checks and measured profile
+size limits. Cleaned-cell masks, score, XP, cargo and inventory share one atomic
+record. Native Studio/live shutdown and DataStore acceptance remain unverified.
+
 The [lunar exploration update](docs/LUNAR_EXPLORATION.md) adds a rotatable globe,
 spherical radar and waypoints, permanent Clean Score, exact dust percentages and
 one-time restoration milestones. Saved personal cleaning masks reconstruct into

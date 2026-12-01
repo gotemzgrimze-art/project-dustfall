@@ -4292,8 +4292,18 @@ install(vacuumshared,"ModuleScript","EconomyConfig",[=[return {
 	DUST_TO_COIN_RATE=1,
 	StoreName="DustfallPlayerData_v1",
 	StudioSuffix="_Studio",
-	LeaseSeconds=120,
-	RefreshSeconds=30,
+	LeaseSeconds=180,
+	RefreshSeconds=60,
+	AutosaveSeconds=60,
+	StaggerSeconds=12,
+	SaveRetrySeconds=5,
+	MaxSaveAttempts=3,
+	RetryBaseSeconds=0.5,
+	RetryMaxSeconds=4,
+	OperationTimeout=12,
+	CloseTimeout=24,
+	MaxProfileBytes=3500000,
+	MaxStoredDust=1200,
 	RetrySeconds=5,
 	RequestCooldown=0.75,
 	MaxCoins=9000000000000000,
@@ -4347,7 +4357,7 @@ end
 return Shop
 ]=])
 install(vacuumshared,"ModuleScript","LevelConfig",[=[-- The level is always derived from cumulative XP; it is never saved separately.
-local Levels={MaxLevel=50,BaseXP=100,StepXP=35,MaxXP=1000000000000,SaveInterval=3,StrengthPerLevel=.01,MaxStrengthBonus=.40}
+local Levels={MaxLevel=50,BaseXP=100,StepXP=35,MaxXP=1000000000000,StrengthPerLevel=.01,MaxStrengthBonus=.40}
 function Levels.required(level) return Levels.BaseXP+Levels.StepXP*(level-1) end
 function Levels.threshold(level)
 	local steps=level-1
@@ -4597,7 +4607,7 @@ local ordered={
 	{Id="LunarShift",Title="Lunar Shift",Description="Put in a longer cleaning shift on the Moon.",Kind="Collect",Required=100,Reward=100,XPReward=125},
 	{Id="BulkShipment",Title="Bulk Shipment",Description="Supply a bulk shipment of collected lunar material.",Kind="Sell",Required=200,Reward=150,XPReward=200},
 }
-local definitions={Ordered=ordered,ById={},Range=12,SaveInterval=3,RequestCooldown=.5,
+local definitions={Ordered=ordered,ById={},Range=12,RequestCooldown=.5,
 	CompletionSoundId=""} -- Insert only an uploaded sound this experience can use.
 for index,item in ordered do item.Index=index;item.MinLevel=Unlocks.required("Missions",item.Id);definitions.ById[item.Id]=item end
 return definitions
@@ -4794,6 +4804,26 @@ local function read(value)
 	return record
 end
 
+-- Lifetime collection/sale counters make checkpoint retries monotonic. A sale
+-- advances `sold` in the SAME atomic record as Coins and mission delivery.
+function Ledger.inventory(value)
+ local source=value.inventory
+ if source==nil then return {version=1,collected=0,sold=0} end
+ assert(type(source)=="table" and source.version==1 and integer(source.collected) and integer(source.sold)
+  and source.sold<=source.collected and source.collected-source.sold<=Config.MaxStoredDust,"Invalid saved dust inventory; refusing reset")
+ return table.clone(source)
+end
+function Ledger.inventoryProgress(value,session,snapshot)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ local inventory=Ledger.inventory(record)
+ local incoming=Ledger.inventory({inventory=snapshot})
+ inventory.collected=math.max(inventory.collected,incoming.collected)
+ inventory.sold=math.max(inventory.sold,incoming.sold)
+ record.inventory=Ledger.inventory({inventory=inventory})
+ return record
+end
+
 function Ledger.base(value,owner)
 	local source=value.base
 	if source==nil then return {version=1,ownerId=owner,purchased={},levels={},expansions={}} end
@@ -4812,7 +4842,8 @@ function Ledger.equipment(value)
 	local owned={[Equipment.Starter]=true}
 	for id,definition in Equipment.ById do if not definition.Premium and source and source.owned[id]==true then owned[id]=true end end
 	local equipped=if source and owned[source.equipped] then source.equipped else Equipment.Starter
-	return {version=1,owned=owned,equipped=equipped}
+	local preferred=if source and Equipment.ById[source.preferred] then source.preferred else equipped
+	return {version=1,owned=owned,equipped=equipped,preferred=preferred}
 end
 
 function Ledger.equip(value,session,id,buy,now)
@@ -4832,10 +4863,23 @@ function Ledger.equip(value,session,id,buy,now)
 	else
 		if not equipment.owned[id] then return nil,"NotOwned" end
 		equipment.equipped=id
+		equipment.preferred=id
 	end
 	record.equipment=equipment
 	record.leaseUntil=now+Config.LeaseSeconds
 	return record
+end
+
+-- Preference is not entitlement. Only the server, after a live pass check,
+-- calls this; the next join must verify Roblox again before applying benefits.
+function Ledger.preferPremium(value,session,id,now)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ if not Equipment.ById[id] or not Equipment.ById[id].Premium then return nil,"InvalidEquipment" end
+ record.equipment=Ledger.equipment(record)
+ record.equipment.preferred=id
+ record.leaseUntil=now+Config.LeaseSeconds
+ return record
 end
 
 function Ledger.claim(value,session,now,owner)
@@ -4844,6 +4888,7 @@ function Ledger.claim(value,session,now,owner)
 	if record.sessionId~=session then record.saleSequence,record.saleAmount=0,0 end
 	record.sessionId,record.leaseUntil=session,now+Config.LeaseSeconds
 	if owner then record.base=Ledger.base(record,owner) end
+	record.inventory=Ledger.inventory(record)
 	record.equipment=Ledger.equipment(record)
 	record.missions=MissionState.read(record.missions)
 	record.progression=Levels.read(record.progression)
@@ -4982,7 +5027,11 @@ function Ledger.sell(value,session,sequence,dust,now,missionId)
 	if sequence==record.saleSequence then
 		assert(record.saleAmount==dust,"Sale retry amount changed")
 	elseif sequence==record.saleSequence+1 then
-		local amount=dust*Config.DUST_TO_COIN_RATE
+		local inventory=Ledger.inventory(record)
+   assert(inventory.collected-inventory.sold==dust,"Sale inventory mismatch")
+   inventory.sold+=dust
+   record.inventory=inventory
+  local amount=dust*Config.DUST_TO_COIN_RATE
 		assert(record.Coins<=Config.MaxCoins-amount,"Coins overflow")
 		record.Coins+=amount
 		record.saleSequence,record.saleAmount=sequence,dust
@@ -5000,7 +5049,9 @@ end
 function Ledger.release(value,session)
 	if value==nil then return nil end
 	local record=read(value)
+	if record.sessionId==nil and record.lastReleasedSession==session then return record end
 	if record.sessionId~=session then return nil,"SessionLost" end
+	record.lastReleasedSession=session
 	record.sessionId,record.leaseUntil=nil,nil
 	return record
 end
@@ -5036,6 +5087,7 @@ local RunService=game:GetService("RunService")
 local HttpService=game:GetService("HttpService")
 local Config=require(game:GetService("ReplicatedStorage").DustfallVacuum.EconomyConfig)
 local Ledger=require(script.Parent.CoinLedger)
+local Inventory=require(script.Parent.VacuumInventory)
 local BaseConfig=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
 local Equipment=require(game:GetService("ReplicatedStorage").DustfallVacuum.EquipmentDefinitions)
 local Missions=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionDefinitions)
@@ -5049,7 +5101,7 @@ local DataStores=game:GetService("DataStoreService")
 local store
 local Economy={}
 type Account={session:string,ready:boolean,busy:boolean,expires:number,status:string,
- closing:boolean?,coins:number?,sequence:number?,missionDirty:boolean?,xpDirty:boolean?,
+ closing:boolean?,closeRunning:boolean?,closeDeadline:number?,finalInventory:any,inventoryReady:boolean?,savedInventoryRevision:number?,nextSave:number?,nextRefresh:number?,lastBytes:number?,coins:number?,sequence:number?,missionDirty:boolean?,xpDirty:boolean?,
  progression:{version:number,totalXP:number,collectionXP:number}?,
  missions:{version:number,active:string?,progress:number,claimed:{[string]:boolean}}?,
  robots:any,robotDirty:boolean?,cleaning:any,cleaningDirty:boolean?,
@@ -5098,23 +5150,47 @@ local function publish(player,account)
 	player:SetAttribute("ProgressionReady",account.ready and account.expires>os.time() and not account.closing)
 end
 
+local function budgetAvailable()
+ -- UpdateAsync consumes BOTH standard read and write budgets.
+ return DataStores:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.StandardRead)>=1
+  and DataStores:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.StandardWrite)>=1
+end
 local function update(player,account,transform)
 	if account.busy then return nil,"Busy" end
 	account.busy=true
-	local snapshot=if account.missions then MissionState.read(account.missions) else nil
+ local deadline=math.min(os.clock()+Config.OperationTimeout,account.closeDeadline or math.huge)
+ local inventorySnapshot,inventoryRevision
+ if account.inventoryReady then
+  inventorySnapshot,inventoryRevision=Inventory.snapshot(player)
+  inventorySnapshot=inventorySnapshot or account.finalInventory
+ end
+ local snapshot=if account.missions then MissionState.read(account.missions) else nil
 	local xpSnapshot=if account.progression then Levels.read(account.progression) else nil
 	local robotSnapshot=if account.robots then RobotState.read(account.robots) else nil
 	local cleanSnapshot=if account.cleaning then Cleaning.read(account.cleaning,nil,nil,true) else nil
 	-- UpdateAsync returns an extensible versioned profile; Ledger validates it.
 	local outcome: any = nil
 	local reason: string? = nil
-	for attempt=1,3 do
+	for attempt=1,Config.MaxSaveAttempts do
+  if os.clock()>=deadline then reason="Timeout";break end
 		local ok,result=pcall(function()
 			-- An unpublished Studio place can reject GetDataStore itself. Keep
 			-- that failure inside the retry boundary so the vacuum still loads.
-			store=store or DataStores:GetDataStore(name)
+			while not budgetAvailable() do
+    if os.clock()>=deadline then error("DataStore budget wait timed out") end
+    task.wait(.25)
+   end
+   store=store or DataStores:GetDataStore(name)
 			return store:UpdateAsync("player_"..player.UserId,function(old)
-				if snapshot then
+    -- A release may have committed even when its response was lost. Do not
+    -- merge snapshots back into an already released profile.
+    if account.closing and old and old.sessionId==nil and old.lastReleasedSession==account.session then return old end
+    if inventorySnapshot then
+     local merged,message=Ledger.inventoryProgress(old,account.session,inventorySnapshot)
+     if not merged then reason=message;return nil end
+     old=merged
+    end
+    if snapshot then
 					local merged,message=Ledger.missionProgress(old,account.session,snapshot)
 					if not merged then reason=message;return nil end
 					old=merged
@@ -5136,18 +5212,35 @@ local function update(player,account,transform)
 				end
 				local value,message=transform(old)
 				reason=message
-				return value
+    if value then
+     local bytes=#HttpService:JSONEncode(value)
+     assert(bytes<=Config.MaxProfileBytes,"Profile exceeds safe byte limit; refusing truncated save")
+     account.lastBytes=bytes
+    end
+    return value
 			end)
 		end)
 		if ok then outcome=result; if not outcome then reason=reason or "Unavailable" end; break end
 		reason="Unavailable"
 		warn("Dustfall Coins request failed for "..player.UserId..": "..tostring(result))
-		if attempt<3 then task.wait(attempt*0.5) end
+		if attempt<Config.MaxSaveAttempts then
+   local delay=math.min(Config.RetryMaxSeconds,Config.RetryBaseSeconds*2^(attempt-1))
+   if os.clock()+delay>=deadline then break end
+   task.wait(delay)
+  end
 	end
 	account.busy=false
 	if accounts[player]~=account then return nil,"Closed" end
 	if outcome then
-		local saved=MissionState.read(outcome.missions)
+  if inventorySnapshot then account.savedInventoryRevision=inventoryRevision end
+  account.nextSave=os.clock()+Config.AutosaveSeconds
+  account.nextRefresh=os.clock()+Config.RefreshSeconds
+  if player.Parent then
+   player:SetAttribute("LastSavedAt",os.time())
+   player:SetAttribute("ProfileBytes",account.lastBytes)
+   player:SetAttribute("SaveStatus","Saved")
+  end
+  local saved=MissionState.read(outcome.missions)
 		account.missions=MissionState.merge(saved,account.missions)
 		account.missionDirty=account.missions.progress>saved.progress
 		local savedXP=Levels.read(outcome.progression)
@@ -5162,7 +5255,8 @@ local function update(player,account,transform)
 		account.cleaningDirty=account.cleaning.manual>savedClean.manual or account.cleaning.automated>savedClean.automated
 			or Cleaning.surface(account.cleaning).units>Cleaning.surface(savedClean).units
 	end
-	return outcome,reason
+ if not outcome and player.Parent then player:SetAttribute("SaveStatus",reason or "Failed") end
+ return outcome,reason
 end
 
 function Economy.ready(player)
@@ -5182,8 +5276,14 @@ function Economy.open(player)
 			account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
 			account.base=Ledger.base(result,player.UserId)
 			account.equipment=Ledger.equipment(result)
-			account.ready,account.status=true,"Ready"
-			publish(player,account)
+			Inventory.restore(player,Ledger.inventory(result))
+   account.inventoryReady=true
+   account.savedInventoryRevision=select(2,Inventory.snapshot(player))
+   local stagger=(player.UserId%997)/997*Config.StaggerSeconds
+   account.nextSave=os.clock()+Config.AutosaveSeconds+stagger
+   account.nextRefresh=os.clock()+Config.RefreshSeconds+stagger
+   account.ready,account.status=true,"Ready"
+   publish(player,account)
 			return
 		end
 		account.status=if reason=="SessionBusy" then "Waiting for previous session" else "Coins unavailable; retrying"
@@ -5310,6 +5410,17 @@ function Economy.changeEquipment(player,id,buy)
 	return Ledger.equipment(result)
 end
 
+function Economy.rememberPremium(player,id)
+ if not Economy.ready(player) then return nil,"Unavailable" end
+ local account=accounts[player]
+ local result,reason=update(player,account,function(old) return Ledger.preferPremium(old,account.session,id,os.time()) end)
+ if not result then return nil,reason end
+ account.equipment=Ledger.equipment(result)
+ account.expires=result.leaseUntil
+ publish(player,account)
+ return true
+end
+
 function Economy.build(player,id)
 	local account=accounts[player]
 	if not account or account.closing then return nil,"Closed" end
@@ -5370,55 +5481,84 @@ function Economy.commit(player,transaction)
 	return nil,reason
 end
 
+-- Called synchronously before Inventory.remove, so a scheduled close cannot
+-- race teardown. Gameplay is gated immediately; in-flight transactions reconcile
+-- their absolute counters in the final atomic profile update.
+function Economy.freeze(player)
+ local account=accounts[player]
+ if not account or account.closing then return end
+ account.finalInventory=Inventory.snapshot(player)
+ account.closing,account.ready=true,false
+ account.closeDeadline=os.clock()+Config.CloseTimeout
+ publish(player,account)
+end
 function Economy.close(player)
-	local account=accounts[player]
-	if not account or account.closing then return end
-	account.closing=true
-	account.ready=false
-	publish(player,account)
-	local deadline=os.clock()+20
-	while account.busy and os.clock()<deadline do task.wait(0.1) end
-	if not account.busy then update(player,account,function(old) return Ledger.release(old,account.session) end) end
-	if accounts[player]==account then accounts[player]=nil end
+ local account=accounts[player]
+ if not account then return true end
+ Economy.freeze(player)
+ if account.closeRunning then
+  while accounts[player]==account and os.clock()<account.closeDeadline do task.wait(.1) end
+  return accounts[player]~=account
+ end
+ account.closeRunning=true
+ while account.busy and os.clock()<account.closeDeadline do task.wait(.1) end
+ local result,reason
+ if not account.busy and os.clock()<account.closeDeadline then
+  result,reason=update(player,account,function(old) return Ledger.release(old,account.session) end)
+ end
+ if not result then
+  warn("Dustfall final save NOT confirmed for "..player.UserId..": "..tostring(reason or "Deadline"))
+ end
+ -- A failed final write retains the durable lease until expiry. Never overwrite
+ -- a newer server or invent a successful release to unblock a reconnect.
+ if accounts[player]==account then accounts[player]=nil end
+ return result~=nil
 end
 
+local function dirty(player,account)
+ local _,revision=Inventory.snapshot(player)
+ return account.missionDirty or account.xpDirty or account.robotDirty or account.cleaningDirty
+  or (account.inventoryReady and revision~=account.savedInventoryRevision)
+end
+function Economy.save(player)
+ local account=accounts[player]
+ if not account or not account.ready or account.closing then return false,"Unavailable" end
+ if account.busy then return false,"Busy" end
+ local result,reason=update(player,account,function(old) return Ledger.renew(old,account.session,os.time()) end)
+ if result then
+  account.expires=result.leaseUntil;account.status="Ready"
+ elseif reason=="SessionLost" then
+  account.ready=false;account.status="Profile session lost"
+ else account.status="Save unavailable; retrying" end
+ publish(player,account)
+ return result~=nil,reason
+end
+
+-- One scheduler, deterministic per-player staggering, one request in flight.
+-- Clean profiles need only a lease heartbeat; it is not a gameplay autosave.
 task.spawn(function()
-	while not shuttingDown do
-		task.wait(Config.RefreshSeconds)
-		for player,account in accounts do
-			if account.ready and not account.closing and not account.busy then
-				task.spawn(function()
-					local result,reason=update(player,account,function(old) return Ledger.renew(old,account.session,os.time()) end)
-					if result then account.expires=result.leaseUntil; account.status="Ready"
-					elseif reason=="SessionLost" then account.ready=false; account.status="Coins session unavailable"
-					else account.status="Coins connection interrupted" end
-					publish(player,account)
-				end)
-			end
-		end
-	end
+ while not shuttingDown do
+  task.wait(1)
+  for player,account in accounts do
+   if not account.ready or account.closing or account.busy then continue end
+   local due=if dirty(player,account) then account.nextSave else account.nextRefresh
+   if os.clock()<(due or math.huge) then continue end
+   account.nextSave=os.clock()+Config.SaveRetrySeconds
+   account.nextRefresh=account.nextSave
+   task.spawn(Economy.save,player)
+  end
+ end
 end)
 
-task.spawn(function()
-	while not shuttingDown do
-		task.wait(Levels.SaveInterval)
-		for player,account in accounts do
-			if Economy.ready(player) and (account.missionDirty or account.xpDirty or account.robotDirty or account.cleaningDirty) and not account.busy then
-				task.spawn(function()
-					local result,reason=update(player,account,function(old) return Ledger.renew(old,account.session,os.time()) end)
-					if result then account.expires=result.leaseUntil
-					elseif reason=="SessionLost" then account.ready=false end
-					publish(player,account)
-				end)
-			end
-		end
-	end
+Players.PlayerRemoving:Connect(function(player)
+ Economy.freeze(player)
+ task.spawn(Economy.close,player)
 end)
 
 game:BindToClose(function()
 	shuttingDown=true
 	for player in accounts do task.spawn(Economy.close,player) end
-	local deadline=os.clock()+25
+	local deadline=os.clock()+Config.CloseTimeout+1
 	while next(accounts) and os.clock()<deadline do task.wait(0.1) end
 end)
 
@@ -5448,9 +5588,13 @@ function Service.restore(player)
 	local saved=Economy.equipment(player)
 	if not saved or player.Parent~=Players then return end
 	local definition=Definitions.ById[saved.equipped]
-	if not Inventory.beginEquipment(player,definition.Capacity) then return end
-	selected[player]=definition.Id
-	Inventory.finishEquipment(player,definition.Capacity)
+ local preferred=Definitions.ById[saved.preferred]
+ if preferred and preferred.Premium and Entitlements.check(player) then definition=preferred end
+ if player.Parent~=Players or not Economy.ready(player) then return end
+ -- A revoked/expired premium preference may leave saved dust over capacity.
+ -- Preserve it in the single inventory and block collection until sold.
+ if not Inventory.revokeCapacity(player,definition.Capacity) then return end
+ selected[player]=definition.Id
 	player:SetAttribute("EquippedVacuumId",definition.Id)
 	apply(player,definition,false)
 end
@@ -5479,6 +5623,13 @@ function Service.request(player,action,id)
 		player:SetAttribute("EquipmentBusy",true)
 		task.spawn(function()
 			local active=Entitlements.check(player) -- Fresh check; no client or saved unlock.
+   if active then
+    local remembered=Economy.rememberPremium(player,id)
+    if not remembered then
+     if jobs[player]==job then jobs[player]=nil;player:SetAttribute("EquipmentBusy",false);Inventory.cancelEquipment(player);reject("Unavailable") end
+     return
+    end
+   end
 			if jobs[player]~=job or player.Parent~=Players then return end
 			jobs[player]=nil
 			player:SetAttribute("EquipmentBusy",false)
@@ -5896,6 +6047,7 @@ local request,result
 function Sell.remove(player)
 	if jobs[player] then jobs[player].cancelled=true end
 	jobs[player],lastRequest[player]=nil,nil
+	Economy.freeze(player) -- Capture inventory before Vacuum removes its live record.
 	task.spawn(Economy.close,player)
 end
 
@@ -6119,13 +6271,28 @@ local records={}
 local locked={}
 local capacities={}
 local changing={}
+local totals={}
+local revision={}
+local function changed(player) revision[player]=(revision[player] or 0)+1 end
+function Inventory.snapshot(player)
+ local state=totals[player]
+ return state and table.clone(state),revision[player] or 0
+end
+function Inventory.restore(player,source)
+ if records[player]==nil then return end
+ assert(type(source)=="table" and source.version==1 and source.collected>=source.sold,"Invalid saved inventory")
+ totals[player]=table.clone(source)
+ records[player]=source.collected-source.sold
+ revision[player]=0
+ player:SetAttribute("Dust",records[player])
+end
 
 local function sync(player)
 	player:SetAttribute("Dust",records[player])
 	player:SetAttribute("DustCapacity",capacities[player] or Config.Capacity)
 end
 function Inventory.add(player)
-	if records[player]==nil then records[player]=0 end
+	if records[player]==nil then records[player]=0;totals[player]={version=1,collected=0,sold=0};revision[player]=0 end
 	sync(player)
 end
 function Inventory.room(player)
@@ -6135,6 +6302,7 @@ end
 function Inventory.collect(player,units)
 	assert(units>=0 and units%1==0 and units<=Inventory.room(player),"Invalid server dust transaction")
 	records[player]+=units
+	totals[player].collected+=units;changed(player)
 	sync(player)
 end
 function Inventory.beginSale(player)
@@ -6147,6 +6315,7 @@ function Inventory.finishSale(player,quantity)
 	if records[player]==nil then return false end
 	assert(locked[player] and records[player]==quantity,"Inventory changed during a sale")
 	records[player]=0
+	totals[player].sold+=quantity;changed(player)
 	locked[player]=nil
 	player:SetAttribute("SellingDust",false)
 	sync(player)
@@ -6185,7 +6354,7 @@ function Inventory.cancelEquipment(player)
 	changing[player]=nil
 	player:SetAttribute("EquipmentChanging",false)
 end
-function Inventory.remove(player) records[player]=nil; locked[player]=nil; capacities[player]=nil; changing[player]=nil end
+function Inventory.remove(player) records[player]=nil; locked[player]=nil; capacities[player]=nil; changing[player]=nil;totals[player]=nil;revision[player]=nil end
 return Inventory
 ]=])
 install(vacuumserver,"ModuleScript","VacuumModel",[=[local Shared=game:GetService("ReplicatedStorage").DustfallVacuum

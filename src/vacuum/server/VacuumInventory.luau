@@ -4,13 +4,28 @@ local records={}
 local locked={}
 local capacities={}
 local changing={}
+local totals={}
+local revision={}
+local function changed(player) revision[player]=(revision[player] or 0)+1 end
+function Inventory.snapshot(player)
+ local state=totals[player]
+ return state and table.clone(state),revision[player] or 0
+end
+function Inventory.restore(player,source)
+ if records[player]==nil then return end
+ assert(type(source)=="table" and source.version==1 and source.collected>=source.sold,"Invalid saved inventory")
+ totals[player]=table.clone(source)
+ records[player]=source.collected-source.sold
+ revision[player]=0
+ player:SetAttribute("Dust",records[player])
+end
 
 local function sync(player)
 	player:SetAttribute("Dust",records[player])
 	player:SetAttribute("DustCapacity",capacities[player] or Config.Capacity)
 end
 function Inventory.add(player)
-	if records[player]==nil then records[player]=0 end
+	if records[player]==nil then records[player]=0;totals[player]={version=1,collected=0,sold=0};revision[player]=0 end
 	sync(player)
 end
 function Inventory.room(player)
@@ -20,6 +35,7 @@ end
 function Inventory.collect(player,units)
 	assert(units>=0 and units%1==0 and units<=Inventory.room(player),"Invalid server dust transaction")
 	records[player]+=units
+	totals[player].collected+=units;changed(player)
 	sync(player)
 end
 function Inventory.beginSale(player)
@@ -32,6 +48,7 @@ function Inventory.finishSale(player,quantity)
 	if records[player]==nil then return false end
 	assert(locked[player] and records[player]==quantity,"Inventory changed during a sale")
 	records[player]=0
+	totals[player].sold+=quantity;changed(player)
 	locked[player]=nil
 	player:SetAttribute("SellingDust",false)
 	sync(player)
@@ -70,5 +87,5 @@ function Inventory.cancelEquipment(player)
 	changing[player]=nil
 	player:SetAttribute("EquipmentChanging",false)
 end
-function Inventory.remove(player) records[player]=nil; locked[player]=nil; capacities[player]=nil; changing[player]=nil end
+function Inventory.remove(player) records[player]=nil; locked[player]=nil; capacities[player]=nil; changing[player]=nil;totals[player]=nil;revision[player]=nil end
 return Inventory

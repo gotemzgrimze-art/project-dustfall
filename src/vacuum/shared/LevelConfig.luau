@@ -1,5 +1,5 @@
 -- The level is always derived from cumulative XP; it is never saved separately.
-local Levels={MaxLevel=50,BaseXP=100,StepXP=35,MaxXP=1000000000000,SaveInterval=3,StrengthPerLevel=.01,MaxStrengthBonus=.40}
+local Levels={MaxLevel=50,BaseXP=100,StepXP=35,MaxXP=1000000000000,StrengthPerLevel=.01,MaxStrengthBonus=.40}
 function Levels.required(level) return Levels.BaseXP+Levels.StepXP*(level-1) end
 function Levels.threshold(level)
 	local steps=level-1

@@ -1,5 +1,8 @@
 # Robot Garage and Lunar Sweeper R1
 
+> Persistence update: [current saving behavior](PERSISTENCE.md) supersedes any older session-only dust or three-second autosave descriptions below. Handheld dust and personal cleaned-cell masks now persist; routine saves are staggered around 60 seconds.
+
+
 The fifth station upgrade is now a live Robot Garage. It reuses the existing
 owner-only circular pads, durable construction purchases, radial base placement,
 Coins profile and assembly animations. One permanent R1 can autonomously collect

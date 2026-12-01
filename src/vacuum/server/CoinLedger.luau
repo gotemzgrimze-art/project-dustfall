@@ -31,6 +31,26 @@ local function read(value)
 	return record
 end
 
+-- Lifetime collection/sale counters make checkpoint retries monotonic. A sale
+-- advances `sold` in the SAME atomic record as Coins and mission delivery.
+function Ledger.inventory(value)
+ local source=value.inventory
+ if source==nil then return {version=1,collected=0,sold=0} end
+ assert(type(source)=="table" and source.version==1 and integer(source.collected) and integer(source.sold)
+  and source.sold<=source.collected and source.collected-source.sold<=Config.MaxStoredDust,"Invalid saved dust inventory; refusing reset")
+ return table.clone(source)
+end
+function Ledger.inventoryProgress(value,session,snapshot)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ local inventory=Ledger.inventory(record)
+ local incoming=Ledger.inventory({inventory=snapshot})
+ inventory.collected=math.max(inventory.collected,incoming.collected)
+ inventory.sold=math.max(inventory.sold,incoming.sold)
+ record.inventory=Ledger.inventory({inventory=inventory})
+ return record
+end
+
 function Ledger.base(value,owner)
 	local source=value.base
 	if source==nil then return {version=1,ownerId=owner,purchased={},levels={},expansions={}} end
@@ -49,7 +69,8 @@ function Ledger.equipment(value)
 	local owned={[Equipment.Starter]=true}
 	for id,definition in Equipment.ById do if not definition.Premium and source and source.owned[id]==true then owned[id]=true end end
 	local equipped=if source and owned[source.equipped] then source.equipped else Equipment.Starter
-	return {version=1,owned=owned,equipped=equipped}
+	local preferred=if source and Equipment.ById[source.preferred] then source.preferred else equipped
+	return {version=1,owned=owned,equipped=equipped,preferred=preferred}
 end
 
 function Ledger.equip(value,session,id,buy,now)
@@ -69,10 +90,23 @@ function Ledger.equip(value,session,id,buy,now)
 	else
 		if not equipment.owned[id] then return nil,"NotOwned" end
 		equipment.equipped=id
+		equipment.preferred=id
 	end
 	record.equipment=equipment
 	record.leaseUntil=now+Config.LeaseSeconds
 	return record
+end
+
+-- Preference is not entitlement. Only the server, after a live pass check,
+-- calls this; the next join must verify Roblox again before applying benefits.
+function Ledger.preferPremium(value,session,id,now)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ if not Equipment.ById[id] or not Equipment.ById[id].Premium then return nil,"InvalidEquipment" end
+ record.equipment=Ledger.equipment(record)
+ record.equipment.preferred=id
+ record.leaseUntil=now+Config.LeaseSeconds
+ return record
 end
 
 function Ledger.claim(value,session,now,owner)
@@ -81,6 +115,7 @@ function Ledger.claim(value,session,now,owner)
 	if record.sessionId~=session then record.saleSequence,record.saleAmount=0,0 end
 	record.sessionId,record.leaseUntil=session,now+Config.LeaseSeconds
 	if owner then record.base=Ledger.base(record,owner) end
+	record.inventory=Ledger.inventory(record)
 	record.equipment=Ledger.equipment(record)
 	record.missions=MissionState.read(record.missions)
 	record.progression=Levels.read(record.progression)
@@ -219,7 +254,11 @@ function Ledger.sell(value,session,sequence,dust,now,missionId)
 	if sequence==record.saleSequence then
 		assert(record.saleAmount==dust,"Sale retry amount changed")
 	elseif sequence==record.saleSequence+1 then
-		local amount=dust*Config.DUST_TO_COIN_RATE
+		local inventory=Ledger.inventory(record)
+   assert(inventory.collected-inventory.sold==dust,"Sale inventory mismatch")
+   inventory.sold+=dust
+   record.inventory=inventory
+  local amount=dust*Config.DUST_TO_COIN_RATE
 		assert(record.Coins<=Config.MaxCoins-amount,"Coins overflow")
 		record.Coins+=amount
 		record.saleSequence,record.saleAmount=sequence,dust
@@ -237,7 +276,9 @@ end
 function Ledger.release(value,session)
 	if value==nil then return nil end
 	local record=read(value)
+	if record.sessionId==nil and record.lastReleasedSession==session then return record end
 	if record.sessionId~=session then return nil,"SessionLost" end
+	record.lastReleasedSession=session
 	record.sessionId,record.leaseUntil=nil,nil
 	return record
 end

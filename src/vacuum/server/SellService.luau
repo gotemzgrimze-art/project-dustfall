@@ -11,6 +11,7 @@ local request,result
 function Sell.remove(player)
 	if jobs[player] then jobs[player].cancelled=true end
 	jobs[player],lastRequest[player]=nil,nil
+	Economy.freeze(player) -- Capture inventory before Vacuum removes its live record.
 	task.spawn(Economy.close,player)
 end
 

@@ -22,9 +22,13 @@ function Service.restore(player)
 	local saved=Economy.equipment(player)
 	if not saved or player.Parent~=Players then return end
 	local definition=Definitions.ById[saved.equipped]
-	if not Inventory.beginEquipment(player,definition.Capacity) then return end
-	selected[player]=definition.Id
-	Inventory.finishEquipment(player,definition.Capacity)
+ local preferred=Definitions.ById[saved.preferred]
+ if preferred and preferred.Premium and Entitlements.check(player) then definition=preferred end
+ if player.Parent~=Players or not Economy.ready(player) then return end
+ -- A revoked/expired premium preference may leave saved dust over capacity.
+ -- Preserve it in the single inventory and block collection until sold.
+ if not Inventory.revokeCapacity(player,definition.Capacity) then return end
+ selected[player]=definition.Id
 	player:SetAttribute("EquippedVacuumId",definition.Id)
 	apply(player,definition,false)
 end
@@ -53,6 +57,13 @@ function Service.request(player,action,id)
 		player:SetAttribute("EquipmentBusy",true)
 		task.spawn(function()
 			local active=Entitlements.check(player) -- Fresh check; no client or saved unlock.
+   if active then
+    local remembered=Economy.rememberPremium(player,id)
+    if not remembered then
+     if jobs[player]==job then jobs[player]=nil;player:SetAttribute("EquipmentBusy",false);Inventory.cancelEquipment(player);reject("Unavailable") end
+     return
+    end
+   end
 			if jobs[player]~=job or player.Parent~=Players then return end
 			jobs[player]=nil
 			player:SetAttribute("EquipmentBusy",false)

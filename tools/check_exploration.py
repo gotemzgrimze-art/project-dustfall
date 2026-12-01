@@ -23,7 +23,7 @@ for folder,names in [('vacuum/shared',['LevelConfig','ProgressionUnlocks']),('mo
     for name in names:module(folder,name)
 for path in sorted((root/'src/vacuum/shared').glob('MK1Geometry_*.luau')):module('vacuum/shared',path.stem)
 module('vacuum/shared','MK1Geometry')
-for folder,names in [('dust/server',['DustService']),('vacuum/server',['CoinLedger','EconomyService','VacuumInventory','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService']),('dust/server',['CleaningStatisticsService'])]:
+for folder,names in [('dust/server',['DustService']),('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService']),('dust/server',['CleaningStatisticsService'])]:
     for name in names:module(folder,name)
 parts.append(r'''
 local State,Index,Ledger=modules.CleaningState,modules.CleaningSurfaceIndex,modules.CoinLedger
@@ -144,7 +144,7 @@ local cells=Dust.cleanAt(other,3,2,nil,{player=a,kind='Manual'})
 Inventory.collect(a,#cells);Dust.confirm(a,cells,'Manual')
 advance(.3);store.UpdateAsync=update
 assert(saved and a:GetAttribute('CleanScore')==score+#cells)
-advance(3.3)
+task.spawn(Economy.save,a);advance(.1)
 assert(store.records.player_1.cleaning.manual+store.records.player_1.cleaning.automated==score+#cells)
 local savedMasks=Economy.cleaning(a)
 local snapshot=store.records.player_1

@@ -110,7 +110,7 @@ assert(a:GetAttribute("MissionProgress")==progress and a:GetAttribute("Dust")==d
 harvest(20)
 assert(a:GetAttribute("MissionProgress")==20 and a:GetAttribute("Coins")==10)
 harvest(2);assert(a:GetAttribute("MissionProgress")==20)
-advance(3.2);assert(store.records.player_1.missions.progress==20)
+task.spawn(Economy.save,a);advance(.1);assert(store.records.player_1.missions.progress==20)
 
 -- Lose all three responses after a durable claim. One reward, including retries.
 local update=store.UpdateAsync
@@ -154,7 +154,8 @@ Players.PlayerAdded:Fire(a);advance(.05)
 assert(a:GetAttribute("Coins")==previousCoins and a:GetAttribute("MissionProgress")==10 and a:GetAttribute("MissionActive")=="LunarShift")
 assert(a:GetAttribute("MissionClaimed_FirstSweep") and a:GetAttribute("MissionClaimed_DustDelivery"))
 base.add(a);advance(.02);plot=base.plots[a];control=plot.model:FindFirstChild("MissionControl",true)
-assert(a:GetAttribute("Dust")==0)
+assert(a:GetAttribute("Dust")==10)
+sell() -- Restored handheld cargo survives reconnect, without new collection progress.
 for i=1,3 do harvest(30);sell() end
 assert(a:GetAttribute("MissionProgress")==100)
 local before=a:GetAttribute("Coins")
@@ -177,8 +178,10 @@ record=Ledger.missionAction(record,session,"Accept","FirstSweep",101)
 record=Ledger.missionProgress(record,session,{active="FirstSweep",progress=20})
 record=Ledger.missionAction(record,session,"Claim","FirstSweep",102)
 record=Ledger.missionAction(record,session,"Accept","DustDelivery",103)
+record=Ledger.inventoryProgress(record,session,{version=1,collected=30,sold=0})
 record=Ledger.sell(record,session,1,30,104,nil)
 assert(record.missions.progress==0)
+record=Ledger.inventoryProgress(record,session,{version=1,collected=60,sold=30})
 record=Ledger.sell(record,session,2,30,105,"DustDelivery")
 record=Ledger.sell(record,session,2,30,106,"DustDelivery")
 assert(record.missions.progress==30 and record.Coins==85)
@@ -198,7 +201,7 @@ task.spawn(function() Economy.changeEquipment(concurrent,"MK1",true) end)
 advance(.05);Missions.collected(concurrent,7);advance(.3)
 store.UpdateAsync=update
 assert(Economy.missions(concurrent).progress==12 and store.records.player_3.missions.progress==5)
-advance(3.3)
+task.spawn(Economy.save,concurrent);advance(.1)
 assert(store.records.player_3.missions.progress==12 and concurrent:GetAttribute("Coins")==100)
 print("PASS: collection during an in-flight equipment save remains in memory and is durably merged by the next batch without adding progress twice")
 ''')

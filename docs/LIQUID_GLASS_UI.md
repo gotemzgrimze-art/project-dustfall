@@ -1,5 +1,8 @@
 # Liquid Glass HUD
 
+> Persistence update: [current saving behavior](PERSISTENCE.md) supersedes any older session-only dust or three-second autosave descriptions below. Handheld dust and personal cleaned-cell masks now persist; routine saves are staggered around 60 seconds.
+
+
 The active Moon and dust HUDs share one styled ScreenGui named MoonExplorationHUD.
 This is simulated frosted glass using translucent layered Frames, rounded corners,
 thin reflective strokes, gradients, shallow shadow underlays and short tweens.

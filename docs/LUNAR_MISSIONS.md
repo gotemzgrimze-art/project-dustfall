@@ -1,5 +1,8 @@
 # Lunar missions and contracts
 
+> Persistence update: [current saving behavior](PERSISTENCE.md) supersedes any older session-only dust or three-second autosave descriptions below. Handheld dust and personal cleaned-cell masks now persist; routine saves are staggered around 60 seconds.
+
+
 Four sequential contracts are integrated into the existing server dust ledger,
 inventory, selling pipeline and `DustfallPlayerData_v1` profile. There is no new
 currency, DataStore, daily reset, random quest or permanent HUD overlay.

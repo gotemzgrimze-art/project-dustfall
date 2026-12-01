@@ -1,3 +1,15 @@
+-- JSON double for data-only ASCII fixtures, not native HttpService verification.
+local function jsonEncode(value)
+ local kind=type(value)
+ if kind=="nil" then return "null" end
+ if kind=="string" then return string.format('%q',value) end
+ if kind~="table" then return tostring(value) end
+ local array=#value>0
+ local result={}
+ if array then for i=1,#value do table.insert(result,jsonEncode(value[i])) end
+ else for key,item in value do table.insert(result,jsonEncode(tostring(key))..":"..jsonEncode(item)) end end
+ return (if array then "[" else "{")..table.concat(result,",")..(if array then "]" else "}")
+end
 -- Test doubles only. Not a substitute for Roblox rendering, input or physics.
 local clockTime,queue=0,{}
 local task={}
@@ -61,7 +73,7 @@ end
 local Vector2={new=function(x,y) return vec(x,y,0) end,zero=vec(0,0,0)}
 local UDim2={new=function(...) return {...} end,fromOffset=function(...) return {...} end,fromScale=function(...) return {...} end}
 local function enum() return setmetatable({},{__index=function(self,key) rawset(self,key,key); return key end}) end
-for _,name in {"PartType","Font","NormalId","EasingStyle","EasingDirection","IKControlType","KeyCode","RaycastFilterType","SensorUpdateType","ActuatorRelativeTo","ProductPurchaseDecision","InfoType","AutomaticSize","SortOrder","TextTruncate","ScreenInsets","ZIndexBehavior","TextXAlignment"} do Enum[name]=enum() end
+for _,name in {"PartType","Font","NormalId","EasingStyle","EasingDirection","IKControlType","KeyCode","RaycastFilterType","SensorUpdateType","ActuatorRelativeTo","ProductPurchaseDecision","InfoType","AutomaticSize","SortOrder","TextTruncate","ScreenInsets","ZIndexBehavior","TextXAlignment","DataStoreRequestType"} do Enum[name]=enum() end
 local PhysicalProperties={new=function() return {} end}
 local TweenInfo={new=function(seconds) return {Time=seconds} end}
 local ColorSequence={new=function(...) return {...} end}
@@ -233,9 +245,9 @@ function store:UpdateAsync(key,transform)
 	if nextValue then self.records[key]=nextValue; self.writes+=1 end
 	return nextValue
 end
-services.DataStoreService={GetDataStore=function() return store end}
+services.DataStoreService={GetDataStore=function() return store end,GetRequestBudgetForRequestType=function() return 100 end}
 local guid=0
-services.HttpService={GenerateGUID=function() guid+=1; return "test_"..guid end}
+services.HttpService={JSONEncode=function(_,value) return jsonEncode(value) end,GenerateGUID=function() guid+=1; return "test_"..guid end}
 local meshObjects={}
 local AssetService={}
 function AssetService:CreateEditableMesh()

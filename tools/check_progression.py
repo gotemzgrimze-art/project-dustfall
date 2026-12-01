@@ -106,6 +106,7 @@ assert(quest.progression.totalXP==initial+450 and quest.Coins==310)
 local merged=Ledger.progressionProgress(quest,'QUEST',Levels.collect(nil,Levels.threshold(5)+20))
 assert(merged.progression.totalXP==initial+470)
 assert(Ledger.progressionProgress(merged,'QUEST',Levels.collect(nil,Levels.threshold(5)+20)).progression.totalXP==initial+470)
+merged=Ledger.inventoryProgress(merged,'QUEST',{version=1,collected=30,sold=0})
 local sale=Ledger.sell(merged,'QUEST',1,30,104)
 assert(sale.Coins==340 and sale.progression.totalXP==merged.progression.totalXP)
 assert(Ledger.progressionProgress(sale,'OTHER',Levels.collect(nil,100))==nil)
@@ -222,7 +223,7 @@ task.spawn(function() Economy.changeEquipment(a,'MK1',true) end);advance(.05)
 Service.collected(a,7);advance(.3)
 assert(a:GetAttribute('TotalXP')==baseXP+7 and store.records.player_1.progression.totalXP==baseXP)
 store.UpdateAsync=update
-advance(3.3);assert(store.records.player_1.progression.totalXP==baseXP+7)
+task.spawn(Economy.save,a);advance(.1);assert(store.records.player_1.progression.totalXP==baseXP+7)
 -- Claim while cleaning: snapshot merge preserves collection plus once-only XP.
 local missionAnchor=Instance.new('Part');missionAnchor.CFrame=rootA.CFrame;missionAnchor.Parent=workspace
 modules.MissionService.register(a,missionAnchor)

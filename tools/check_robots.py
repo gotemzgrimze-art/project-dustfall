@@ -21,7 +21,7 @@ for directory,names in [('vacuum/shared',['LevelConfig','ProgressionUnlocks','Eq
  ('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
  ('base/shared',['RobotDefinitions','RobotState','RobotRecipes','RobotVisualFactory','BaseConfig','BaseRules','BaseRecipes']),
  ('dust/shared',['DustConfig','DustGrid','MapConfig','CleaningSurfaceIndex','CleaningState','SurfaceCoordinates','MapLandmarks','DustState','DustPlanner','DustSurface']),
- ('vacuum/server',['CoinLedger','EconomyService','VacuumInventory','SellService','ProgressionService']),
+ ('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','ProgressionService']),
  ('dust/server',['DustService']),('base/server',['BasePlacementUtils','BaseModelFactory','ConstructionAnimationController','PurchasePadController','RobotGarage','RobotNavigation','RobotMachine','RobotService'])]:
     for name in names:module(directory,name)
 # Existing terminals are independently exercised in their own integration suites.
@@ -208,7 +208,7 @@ task.spawn(function() changed=Economy.changeEquipment(a,'MK1',true) end);advance
 Economy.collectRobot(a,7);advance(.3)
 assert(changed and a:GetAttribute('RobotCargo')==12 and store.records.player_1.robots.owned.R1.collected==collected+5)
 store.UpdateAsync=update
-advance(3.3)
+task.spawn(Economy.save,a);advance(.1)
 assert(store.records.player_1.robots.owned.R1.collected==collected+12)
 Base.remove(a);task.spawn(Economy.close,a);advance(.1);a.Parent=nil
 local saved=store.records.player_1

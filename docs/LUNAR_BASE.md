@@ -1,5 +1,8 @@
 # Modular lunar base and Coins integration
 
+> Persistence update: [current saving behavior](PERSISTENCE.md) supersedes any older session-only dust or three-second autosave descriptions below. Handheld dust and personal cleaned-cell masks now persist; routine saves are staggered around 60 seconds.
+
+
 The [Robot Garage and R1](CLEANING_ROBOTS.md) now extend this base with a fifth,
 paid construction stage: Level 30, 3,000 Coins, after the Dust Collector. The four
 original tutorial stages remain free.
