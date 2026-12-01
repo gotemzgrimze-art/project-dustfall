@@ -29,7 +29,7 @@ for name in ('PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','Cr
     module('moon/shared',name)
 for name in ('BaseConfig','BaseRules','BaseRecipes'):
     module('base/shared',name)
-for name in ('DustConfig','DustGrid','DustState','DustPlanner','DustSurface'):
+for name in ('DustConfig','DustGrid','MapConfig','CleaningSurfaceIndex','CleaningState','DustState','DustPlanner','DustSurface'):
     module('dust/shared',name)
 for name in ('EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','MissionTerminalRecipe','EquipmentShopModel','VacuumShopRecipe','VacuumConfig','CollectionBudget','EconomyConfig'):
     module('vacuum/shared',name)

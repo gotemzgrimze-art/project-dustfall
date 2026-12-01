@@ -2,6 +2,12 @@
 
 A Roblox Luau game.
 
+The [lunar exploration update](docs/LUNAR_EXPLORATION.md) adds a rotatable globe,
+spherical radar and waypoints, permanent Clean Score, exact dust percentages and
+one-time restoration milestones. Saved personal cleaning masks reconstruct into
+the current shared Moon. Headless checks pass; native Studio acceptance remains
+unverified.
+
 The [Robot Garage and Lunar Sweeper R1](docs/CLEANING_ROBOTS.md) add a Level 30
 3,000-Coin garage pad, a permanent 2,000-Coin autonomous rover, surface-aware
 local navigation, real dust/cargo accounting, dock-only 1:1 delivery and charging.

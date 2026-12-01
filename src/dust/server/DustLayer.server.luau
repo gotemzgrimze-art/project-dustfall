@@ -10,7 +10,7 @@ local world=workspace:WaitForChild("DustfallMoonWorld")
 while not world:GetAttribute("Ready") do world:GetAttributeChangedSignal("Ready"):Wait() end
 local events=Instance.new("RemoteEvent")
 events.Name,events.Parent="DustChanges",Shared
-Service.subscribe(function(version,cells,silent) events:FireAllClients(version,cells,silent) end)
+Service.subscribe(function(version,cells,silent,restoring) if not restoring then events:FireAllClients(version,cells,silent) end end)
 local intent=Instance.new("RemoteEvent")
 intent.Name,intent.Parent="DebugClean",Shared
 local snapshot=Instance.new("RemoteFunction")

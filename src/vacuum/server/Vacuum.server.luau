@@ -148,12 +148,13 @@ RunService.PreSimulation:Connect(function(dt)
 			if not allowed then Progression.locked(player,index,required);return false end
 			local obstruction=workspace:Raycast(origin,delta,ray)
 			return not obstruction or (obstruction.Position-point).Magnitude<0.5
-		end)
+		end,{player=player,kind="Manual"})
 		if #removed>0 then
 			state.tokens-=#removed
 			Inventory.collect(player,#removed)
 			Missions.collected(player,#removed)
 			Progression.collected(player,#removed)
+			Dust.confirm(player,removed,"Manual")
 		end
 	end
 end)

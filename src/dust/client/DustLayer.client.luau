@@ -14,6 +14,7 @@ local snapshot=Shared:WaitForChild("DustSnapshot")
 local intent=Shared:WaitForChild("DebugClean")
 local pending={}
 local renderer
+local latestRestored,drain
 local resync=false
 local lastSnapshot=-math.huge
 
@@ -46,6 +47,20 @@ local function changes(version,cells,silent)
 	end
 end
 events.OnClientEvent:Connect(changes)
+-- Compact restored masks replace the logical snapshot; never erase newer deltas.
+task.spawn(function()
+ local restored=Shared:WaitForChild("DustRestored")
+ restored.OnClientEvent:Connect(function(snapshotData)
+  if not renderer then
+   if not latestRestored or snapshotData.version>latestRestored.version then latestRestored=snapshotData end
+  elseif snapshotData.version>=renderer.state.version then
+   renderer.state=State.fromSnapshot(snapshotData)
+   for face=1,6 do renderer.dirty[face]=true end
+   resync=false
+   if drain then drain() end
+  end
+ end)
+end)
 local function getSnapshot()
 	lastSnapshot=os.clock()
 	local ok,data=pcall(function() return snapshot:InvokeServer() end)
@@ -55,8 +70,10 @@ local function getSnapshot()
 end
 local data=getSnapshot()
 while not data do task.wait(5.1); data=getSnapshot() end
+if latestRestored and latestRestored.version>data.version then data=latestRestored end
 renderer=Renderer.new(State.fromSnapshot(data))
-local function drain()
+resync=false
+drain=function()
 	local queued=pending
 	pending={}
 	for _,event in queued do changes(event[1],event[2],event[3]) end

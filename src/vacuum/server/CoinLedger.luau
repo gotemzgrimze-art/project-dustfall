@@ -8,6 +8,7 @@ local MissionState=require(game:GetService("ReplicatedStorage").DustfallVacuum.M
 local Levels=require(game:GetService("ReplicatedStorage").DustfallVacuum.LevelConfig)
 local RobotState=require(game:GetService("ReplicatedStorage").DustfallBase.RobotState)
 local Robots=require(game:GetService("ReplicatedStorage").DustfallBase.RobotDefinitions)
+local Cleaning=require(game:GetService("ReplicatedStorage").DustfallDust.CleaningState)
 local Ledger={}
 assert(Config.DUST_TO_COIN_RATE==1,"This economy requires exactly 1 Dust = 1 Coin")
 
@@ -84,7 +85,28 @@ function Ledger.claim(value,session,now,owner)
 	record.missions=MissionState.read(record.missions)
 	record.progression=Levels.read(record.progression)
 	record.robots=RobotState.read(record.robots)
+	local robot=record.robots.owned.R1
+	record.cleaning=Cleaning.read(record.cleaning,record.progression.collectionXP,if robot then robot.collected else 0)
 	return record
+end
+
+function Ledger.cleaningProgress(value,session,snapshot)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ record.cleaning=Cleaning.merge(record.cleaning,snapshot)
+ return record
+end
+function Ledger.cleaningMilestones(value,session,now)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ local state,awards=Cleaning.milestones(record.cleaning)
+ local amount=0
+ for _,award in awards do amount+=award.Coins end
+ assert(record.Coins<=Config.MaxCoins-amount,"Milestone Coins overflow")
+ record.Coins+=amount
+ record.cleaning=state
+ record.leaseUntil=now+Config.LeaseSeconds
+ return record
 end
 
 function Ledger.robotProgress(value,session,snapshot)

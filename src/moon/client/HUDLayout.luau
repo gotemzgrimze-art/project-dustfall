@@ -14,7 +14,7 @@ function Layout.calculate(width,height,touch)
 	local storageWidth=math.min(244,width-margin*2)
 	local storageX=width-margin-storageWidth
 	local storageY=height-margin-84
-	local sellY=if touch then math.max(height-232,if width<600 then navY+58 else margin+86) else storageY-58
+	local sellY=if touch then math.max(height-232,if width<600 then navY+58 else margin+122) else storageY-58
 	local popupHeight=math.max(48,math.min(282,height-navY-64))
 	if margin+150>storageX then popupHeight=math.max(48,math.min(popupHeight,storageY-navY-52-margin)) end
 	return {
@@ -23,6 +23,9 @@ function Layout.calculate(width,height,touch)
 		progress={progressX,progressY,progressWidth,74},
 		nav={margin,navY,124,if collapsed then 46 else 282},
 		shop={margin+132,navY,48,48},
+		map={margin+188,navY,48,48},
+		score={width-margin-coinsWidth,margin+80,coinsWidth,34},
+		radar=if not touch and width>=900 and height>=650 then {margin,height-margin-150,150,150} else nil,
 		navPopup={margin,navY+52,150,popupHeight},
 		storage={storageX,storageY,storageWidth,84},
 		sell={storageX,sellY,storageWidth,48},

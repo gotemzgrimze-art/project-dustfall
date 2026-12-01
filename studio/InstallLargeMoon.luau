@@ -1119,6 +1119,189 @@ end
 
 return Glass
 ]=])
+install(client,"ModuleScript","GlobeViewController",[=[local Input=game:GetService("UserInputService")
+local Replicated=game:GetService("ReplicatedStorage")
+local Config=require(Replicated.DustfallDust.MapConfig)
+local DustConfig=require(Replicated.DustfallDust.DustConfig)
+local Grid=require(Replicated.DustfallDust.DustGrid)
+local Coordinates=require(Replicated.DustfallDust.SurfaceCoordinates)
+local Planet=require(Replicated.DustfallMoon.PlanetConfig)
+local Height=require(Replicated.DustfallMoon.PlanetHeight)
+local Regions=require(Replicated.DustfallMoon.PlanetRegionGenerator)
+local Unlocks=require(Replicated.DustfallVacuum.ProgressionUnlocks)
+local Glass=require(script.Parent.GlassComponents)
+local Theme=require(script.Parent.LiquidGlassTheme)
+local Globe={}
+Globe.__index=Globe
+local function decorate(part,region)
+	part.Name="HologramRegion"..region
+	part.Anchored,part.CanCollide,part.CanTouch,part.CanQuery=true,false,false,false
+	part.CastShadow=false
+	part.Material=Enum.Material.Neon
+end
+local function quads(resolution)
+	local result={}
+	local size=DustConfig.CellsPerFace/resolution
+	for face=1,6 do for y=0,resolution-1 do for x=0,resolution-1 do
+		local points={}
+		for _,offset in {{0,0},{1,0},{1,1},{0,1}} do
+			local direction=Grid.direction(face,(x+offset[1])*size,(y+offset[2])*size)
+			table.insert(points,direction*(Height.sample(direction)/Planet.Radius*Config.MapRadius))
+		end
+		table.insert(result,{points=points,region=Regions.sample(Grid.direction(face,(x+.5)*size,(y+.5)*size))})
+	end end end
+	return result
+end
+local function wedge(a,b,c,parent,region)
+	local ab,ac,bc=b-a,c-a,c-b
+	if ab:Dot(ab)>ac:Dot(ac) and ab:Dot(ab)>bc:Dot(bc) then a,c=c,a
+	elseif ac:Dot(ac)>bc:Dot(bc) then a,b=b,a end
+	ab,ac,bc=b-a,c-a,c-b
+	local right=ac:Cross(ab).Unit
+	local back=bc.Unit
+	local up=back:Cross(right).Unit
+	local parts={}
+	for _,data in {{(a+b)/2,right,back,math.abs(ab:Dot(back))},{(a+c)/2,-right,-back,math.abs(ac:Dot(back))}} do
+		local part=Instance.new("WedgePart")
+		decorate(part,region)
+		part.Size=Vector3.new(.015,math.max(.001,math.abs(ab:Dot(up))),math.max(.001,data[4]))
+		part.CFrame=CFrame.fromMatrix(data[1],data[2],up,data[3])
+		part.Parent=parent
+		table.insert(parts,part)
+	end
+	return parts
+end
+function Globe.new(parent,onPick,onMarker)
+	local self=setmetatable({yaw=.25,pitch=.15,distance=34,connections={},parts={},meshes={},markers={},onPick=onPick,onMarker=onMarker},Globe)
+	local view=Instance.new("ViewportFrame")
+	view.Name,view.Size,view.BackgroundTransparency="HolographicMoon",UDim2.fromScale(1,1),1
+	view.Ambient,view.LightColor=Color3.fromRGB(185,205,222),Color3.fromRGB(232,247,255)
+	view.LightDirection=Vector3.new(-1,-1,-1)
+	view.Active,view.Parent=true,parent
+	self.view=view
+	self.world=Instance.new("WorldModel");self.world.Parent=view
+	self.camera=Instance.new("Camera");self.camera.FieldOfView=35;self.camera.Parent=view
+	view.CurrentCamera=self.camera
+	self.overlay=Instance.new("Frame");self.overlay.Size,self.overlay.BackgroundTransparency=UDim2.fromScale(1,1),1;self.overlay.Parent=parent
+	table.insert(self.connections,view.InputBegan:Connect(function(input)
+		if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then self.drag=input;self.last=input.Position;self.moved=0 end
+	end))
+	table.insert(self.connections,Input.InputChanged:Connect(function(input)
+		if self.dead then return end
+		if self.drag and (input==self.drag or input.UserInputType==Enum.UserInputType.MouseMovement) then
+			local delta=input.Position-self.last
+			self.last=input.Position;self.moved+=delta.Magnitude
+			self.yaw-=delta.X*.008;self.pitch=math.clamp(self.pitch+delta.Y*.008,-1.45,1.45)
+			self:cameraUpdate()
+		elseif input.UserInputType==Enum.UserInputType.MouseWheel then
+			local p=input.Position;local origin,size=view.AbsolutePosition,view.AbsoluteSize
+			if p.X>=origin.X and p.X<=origin.X+size.X and p.Y>=origin.Y and p.Y<=origin.Y+size.Y then self:zoom(-p.Z*2) end
+		end
+	end))
+	table.insert(self.connections,Input.InputEnded:Connect(function(input)
+		if self.drag and (input==self.drag or input.UserInputType==Enum.UserInputType.MouseButton1) then
+			if self.moved<6 then
+				local p=Vector2.new(input.Position.X,input.Position.Y)-view.AbsolutePosition
+				local direction=Coordinates.pick(self.camera.CFrame,p.X,p.Y,view.AbsoluteSize.X,view.AbsoluteSize.Y,35,Config.MapRadius)
+				if direction then self.onPick(Regions.sample(direction),direction) end
+			end
+			self.drag=nil
+		end
+	end))
+	self:cameraUpdate()
+	task.spawn(function() self:build() end)
+	return self
+end
+function Globe:cameraUpdate()
+	local rotation=CFrame.Angles(0,self.yaw,0)*CFrame.Angles(self.pitch,0,0)
+	self.camera.CFrame=CFrame.lookAt(rotation:PointToWorldSpace(Vector3.new(0,0,self.distance)),Vector3.zero,rotation.UpVector)
+	self:updateMarkers()
+end
+function Globe:zoom(delta) self.distance=math.clamp(self.distance+delta,23,60);self:cameraUpdate() end
+function Globe:build()
+	if self.dead then return end
+	local ok=pcall(function()
+		local geometry=quads(Config.GlobeResolution)
+		for region=1,5 do
+			local mesh=game:GetService("AssetService"):CreateEditableMesh()
+			assert(mesh,"Map mesh budget unavailable")
+			table.insert(self.meshes,mesh)
+			for _,quad in geometry do if quad.region==region then
+				local ids={}
+				for _,point in quad.points do table.insert(ids,mesh:AddVertex(point)) end
+				mesh:AddTriangle(ids[1],ids[2],ids[3]);mesh:AddTriangle(ids[1],ids[3],ids[4])
+			end end
+			local part=game:GetService("AssetService"):CreateMeshPartAsync(Content.fromObject(mesh))
+			if self.dead then part:Destroy();error("Closed") end
+			decorate(part,region)
+			part.CFrame,part.Size=CFrame.new(mesh:GetCenter()),mesh:GetSize()
+			part.Parent=self.world
+			self.parts[region]={part}
+		end
+	end)
+	if not ok then
+		for _,parts in self.parts do for _,part in parts do part:Destroy() end end
+		for _,mesh in self.meshes do mesh:Destroy() end
+		self.parts,self.meshes={},{}
+		if self.dead then return end
+		for index,quad in quads(Config.FallbackResolution) do
+			local p=quad.points
+			local pieces=wedge(p[1],p[2],p[3],self.world,quad.region)
+			for _,part in wedge(p[1],p[3],p[4],self.world,quad.region) do table.insert(pieces,part) end
+			self.parts[quad.region]=self.parts[quad.region] or {}
+			for _,part in pieces do table.insert(self.parts[quad.region],part) end
+			if index%24==0 then task.wait();if self.dead then return end end
+		end
+	end
+	self:colors(self.snapshot,self.level or 1)
+end
+function Globe:colors(snapshot,level)
+	self.snapshot,self.level=snapshot,level
+	for region,parts in self.parts do
+		local ratio=if snapshot then snapshot.Regions[region]/snapshot.Totals[region] else 0
+		local color=Regions.Definitions[region].Color:Lerp(Color3.fromRGB(153,152,154),.35*(1-ratio)):Lerp(Theme.Colors.Cyan,ratio*.7)
+		local locked=level<Unlocks.Regions[region]
+		if locked then color=color:Lerp(Theme.Colors.Deep,.55) end
+		for _,part in parts do part.Color,part.Transparency=color,if locked then .35 else .18 end
+	end
+end
+function Globe:setMarkers(markers)
+	self.markerData=markers
+	for id,button in self.markers do
+		local found=false;for _,marker in markers do if marker.Id==id then found=true end end
+		if not found then button:Destroy();self.markers[id]=nil end
+	end
+	for _,marker in markers do if not self.markers[marker.Id] then
+		local button=Glass.button(self.overlay,marker.Id,marker.Symbol or "•",UDim2.fromOffset(28,28),UDim2.new(),Theme.Colors.Cyan)
+		button.TextSize=12
+		button.Activated:Connect(function()
+			for _,current in self.markerData do if current.Id==marker.Id then self.onMarker(current);return end end
+		end)
+		self.markers[marker.Id]=button
+	end end
+	self:updateMarkers()
+end
+function Globe:updateMarkers()
+	if not self.markerData then return end
+	local size=self.view.AbsoluteSize
+	for _,marker in self.markerData do
+		local button=self.markers[marker.Id]
+		local point=Coordinates.map(marker.Position,Config.MapRadius)
+		local front=point:Dot(self.camera.CFrame.Position-point)>0
+		local screen=Coordinates.project(self.camera.CFrame,point,size.X,size.Y,35)
+		button.Visible=front and screen~=nil and screen.X>=0 and screen.X<=size.X and screen.Y>=0 and screen.Y<=size.Y
+		if screen then button.Position=UDim2.fromOffset(screen.X-14,screen.Y-14) end
+	end
+end
+function Globe:destroy()
+	self.dead=true
+	for _,connection in self.connections do connection:Disconnect() end
+	self.overlay:Destroy();self.view:Destroy()
+	for _,mesh in self.meshes do mesh:Destroy() end
+	self.meshes={}
+end
+return Globe
+]=])
 install(client,"ModuleScript","HUDLayout",[=[local Layout={}
 
 -- Pixel geometry is relative to a CoreUISafeInsets root, never raw screen size.
@@ -1135,7 +1318,7 @@ function Layout.calculate(width,height,touch)
 	local storageWidth=math.min(244,width-margin*2)
 	local storageX=width-margin-storageWidth
 	local storageY=height-margin-84
-	local sellY=if touch then math.max(height-232,if width<600 then navY+58 else margin+86) else storageY-58
+	local sellY=if touch then math.max(height-232,if width<600 then navY+58 else margin+122) else storageY-58
 	local popupHeight=math.max(48,math.min(282,height-navY-64))
 	if margin+150>storageX then popupHeight=math.max(48,math.min(popupHeight,storageY-navY-52-margin)) end
 	return {
@@ -1144,6 +1327,9 @@ function Layout.calculate(width,height,touch)
 		progress={progressX,progressY,progressWidth,74},
 		nav={margin,navY,124,if collapsed then 46 else 282},
 		shop={margin+132,navY,48,48},
+		map={margin+188,navY,48,48},
+		score={width-margin-coinsWidth,margin+80,coinsWidth,34},
+		radar=if not touch and width>=900 and height>=650 then {margin,height-margin-150,150,150} else nil,
 		navPopup={margin,navY+52,150,popupHeight},
 		storage={storageX,storageY,storageWidth,84},
 		sell={storageX,sellY,storageWidth,48},
@@ -1197,6 +1383,7 @@ local MonetizationShop=require(script.Parent.MonetizationShop)
 local MissionUI=require(script.Parent.MissionUIController)
 local RobotUI=require(script.Parent.RobotUIController)
 local ProgressionUI=require(script.Parent.ProgressionUIController)
+local MoonMap=require(script.Parent.MoonMapController)
 local Input=game:GetService("UserInputService")
 local HUD={}
 HUD.__index=HUD
@@ -1231,7 +1418,7 @@ function HUD:refresh()
 	self.progressTitle.Text=if self.loading~=nil then "PREPARING MOON" else values.progressTitle
 	self.progressValue.Text=if self.loading~=nil then string.format("%d%%",self.loading) else values.progressText
 	self.zoneBar(if self.loading~=nil then self.loading/100 else values.progress,false)
-	self.status.Text=if self.baseNotice and os.clock()<self.baseNotice.untilTime then self.baseNotice.text else self.worldStatus or "WASD · Space to jump · Right-drag to look"
+	self.status.Text=if self.baseNotice and os.clock()<self.baseNotice.untilTime then self.baseNotice.text else (self.map and self.map:guidance()) or self.worldStatus or "WASD · Space to jump · Right-drag to look"
 	if self.selected=="Base" and self.baseText then
 		local config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
 		local rows={}
@@ -1283,6 +1470,7 @@ function HUD:close()
 	self.missions:clear()
 	self.progression:clear()
 	self.robots:clear()
+	self.map:clear()
 	self.transition+=1
 	local token=self.transition
 	self.selected=nil
@@ -1300,13 +1488,14 @@ function HUD:open(name)
 	self.missions:clear()
 	self.progression:clear()
 	self.robots:clear()
+	self.map:clear()
 	self.selected=name
 	for key,select in self.selectors do select(key==name) end
 	self.shopSelect(name=="Shop")
 	self.menu.Visible=true
 	self.menuScale.Scale=if Theme.preferences().reducedMotion then 1 else 0.985
 	Glass.animate(self.menuScale,{Scale=1},Theme.Animation.Menu)
-	self.menuTitle.Text=({Progression="Player progression",Missions="Lunar contracts",Shop="Shop",Tools="Equipment",Base="Base construction",Robots="Robot management",Planets="Planets",Settings="Settings"})[name]
+	self.menuTitle.Text=({Map="Lunar hologram",Progression="Player progression",Missions="Lunar contracts",Shop="Shop",Tools="Equipment",Base="Base construction",Robots="Robot management",Planets="Planets",Settings="Settings"})[name]
 	for _,child in self.body:GetChildren() do child:Destroy() end
 	self.body.AutomaticCanvasSize=Enum.AutomaticSize.Y
 	local list=Instance.new("UIListLayout")
@@ -1321,7 +1510,9 @@ function HUD:open(name)
 		label.LayoutOrder=#self.body:GetChildren()
 		return label
 	end
-	if name=="Progression" then
+	if name=="Map" then
+		self.map:render(self.body)
+	elseif name=="Progression" then
 		self.progression:render(self.body)
 	elseif name=="Missions" then
 		self.missions:render(self.body)
@@ -1382,6 +1573,9 @@ function HUD:resize()
 	rectangle(self.sell,layout.sell)
 	rectangle(self.navToggle,layout.nav)
 	rectangle(self.shopIcon,layout.shop)
+	rectangle(self.mapIcon,layout.map)
+	rectangle(self.cleanScore,layout.score)
+	if self.map then self.map.radar:resize() end
 	self.navToggle.Visible=layout.collapsed
 	rectangle(self.nav,if layout.collapsed then layout.navPopup else layout.nav)
 	self.nav.Visible=not layout.collapsed or self.navExpanded
@@ -1417,6 +1611,11 @@ function HUD.get()
 	self.coins=Glass.panel(root,"Coins",size,position)
 	Glass.text(self.coins,"Title","COINS",UDim2.new(1,-32,0,18),UDim2.fromOffset(16,7),12,Theme.Colors.Secondary)
 	self.coinValue=Glass.text(self.coins,"Balance","—",UDim2.new(1,-32,0,26),UDim2.fromOffset(16,27),23,Theme.Colors.Coins)
+	self.cleanScore=Glass.panel(root,"CleanScore",UDim2.fromOffset(160,34),position)
+	local scoreTitle=Glass.text(self.cleanScore,"Title","CLEAN SCORE",UDim2.new(1,-16,0,12),UDim2.fromOffset(8,2),9,Theme.Colors.Secondary)
+	scoreTitle.TextXAlignment=Enum.TextXAlignment.Center
+	self.cleanScoreValue=Glass.text(self.cleanScore,"CleanScoreValue","—",UDim2.new(1,-16,0,17),UDim2.fromOffset(8,14),12,Theme.Colors.Cyan)
+	self.cleanScoreValue.TextXAlignment=Enum.TextXAlignment.Center
 	self.saleNotice=Glass.text(self.coins,"SaleNotice","",UDim2.new(1,-24,0,16),UDim2.fromOffset(12,54),11,Theme.Colors.Coins)
 	self.progress=Glass.panel(root,"ZoneProgress",size,position)
 	self.progressTitle=Glass.text(self.progress,"Title","ZONE CLEANING",UDim2.new(0.7,-16,0,18),UDim2.fromOffset(14,10),11,Theme.Colors.Secondary)
@@ -1455,6 +1654,9 @@ function HUD.get()
 	self.navToggle.Activated:Connect(function() self.navExpanded=not self.navExpanded; self:resize() end)
 	self.shopIcon,self.shopSelect=Glass.button(root,"Shop","",UDim2.fromOffset(48,48),position)
 	self.shopIcon.Activated:Connect(function() self:open("Shop");self.navExpanded=false;self:resize() end)
+	self.mapIcon=Glass.button(root,"MoonMap","◎",UDim2.fromOffset(48,48),position)
+	self.mapIcon.TextSize=24
+	self.mapIcon.Activated:Connect(function() self:open("Map");self.navExpanded=false;self:resize() end)
 	-- Native vector-like bag silhouette, no external icon asset or extra HUD entry.
 	for _,shape in {{"Bag",16,19,16,18,4},{"Handle",20,12,8,10,4}} do
 		local outline=Instance.new("Frame")
@@ -1487,6 +1689,8 @@ function HUD.get()
 	self.missions=MissionUI.new(self)
 	self.progression=ProgressionUI.new(self)
 	self.robots=RobotUI.new(self)
+	self.map=MoonMap.new(self)
+	self.map:refresh()
 	for _,name in {"Coins","CoinsReady","SellingDust","EquipmentChanging","Dust","DustCapacity","ZoneCleaningPercent"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end
@@ -2013,6 +2217,256 @@ if RunService:IsStudio() and Config.StudioDiagnostics then
 	hud:checkpoints(remote)
 end
 ]=])
+install(client,"ModuleScript","MoonMapController",[=[local Players=game:GetService("Players")
+local Input=game:GetService("UserInputService")
+local Replicated=game:GetService("ReplicatedStorage")
+local Shared=Replicated:WaitForChild("DustfallDust")
+local Config=require(Shared.MapConfig)
+local Coordinates=require(Shared.SurfaceCoordinates)
+local Regions=require(Replicated.DustfallMoon.PlanetRegionGenerator)
+local Craters=require(Replicated.DustfallMoon.CraterGenerator)
+local Unlocks=require(Replicated.DustfallVacuum.ProgressionUnlocks)
+local Glass=require(script.Parent.GlassComponents)
+local Theme=require(script.Parent.LiquidGlassTheme)
+local Globe=require(script.Parent.GlobeViewController)
+local Radar=require(script.Parent.RadarController)
+local Waypoint=require(script.Parent.WaypointController)
+local Landmarks=require(Shared.MapLandmarks)
+local Controller={}
+Controller.__index=Controller
+local function number(value)
+	if typeof(value)~="number" then return "—" end
+	return (string.format("%.0f",value):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,",""))
+end
+function Controller.new(hud)
+	local self=setmetatable({hud=hud,waypoint=Waypoint.new(),selected=1,tab="GLOBE",queue={},markers={}},Controller)
+	self.radar=Radar.new(hud,self.waypoint)
+	local player=Players.LocalPlayer
+	for _,name in {"CleanScore","PlayerLevel","CleaningReady"} do
+		table.insert(hud.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
+	end
+	table.insert(hud.connections,Input.InputBegan:Connect(function(input,processed)
+		if Input:GetFocusedTextBox() then return end
+		if hud.selected=="Map" and (input.KeyCode==Enum.KeyCode.Escape or input.KeyCode==Enum.KeyCode.ButtonB) then hud:close()
+		elseif not processed and input.KeyCode==Enum.KeyCode.M then hud:open("Map") end
+	end))
+	hud.gui.Destroying:Once(function() self.dead=true;self:clear();self.radar.panel:Destroy() end)
+	task.spawn(function()
+		self.remote=Shared:WaitForChild("MapSnapshot")
+		local milestone=Shared:WaitForChild("CleaningMilestone")
+		if not hud.gui.Parent then return end
+		table.insert(hud.connections,milestone.OnClientEvent:Connect(function(region,percent,coins)
+			table.insert(self.queue,{region,percent,coins});self:notify()
+		end))
+		while hud.gui.Parent and not self.dead do
+			if player:GetAttribute("CleaningReady") and (hud.selected=="Map" or self.radar.panel.Visible) then
+				local ok,summary=pcall(function() return self.remote:InvokeServer(if hud.selected=="Map" then "Map" else "Radar") end)
+				if ok and summary then self.snapshot=summary;self:refresh() end
+			end
+			task.wait(Config.SummaryInterval+.15)
+		end
+	end)
+	local elapsed=0
+	table.insert(hud.connections,game:GetService("RunService").Heartbeat:Connect(function(dt)
+		elapsed+=dt
+		if elapsed<.25 then return end
+		elapsed=0;self:tick()
+	end))
+	return self
+end
+function Controller:notify()
+	if self.showing or self.dead or #self.queue==0 then return end
+	self.showing=true
+	local award=table.remove(self.queue,1)
+	self.hud:notifyBase(string.upper(Regions.Definitions[award[1]].Name).." — "..award[2].."% RESTORED")
+	self.hud:notifySale("+"..award[3].." COINS · RESTORATION",true)
+	task.delay(4,function() self.showing=false;self:notify() end)
+end
+function Controller:clear()
+	self.radar:unmount()
+	if self.globe then self.globe:destroy();self.globe=nil end
+	self.body,self.details,self.stats,self.chips,self.regionButtons,self.footer,self.content,self.destinationHost,self.destinationSignature=nil,nil,nil,nil,nil,nil,nil,nil,nil
+end
+function Controller:guidance()
+	local player=Players.LocalPlayer
+	local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local camera=workspace.CurrentCamera
+	return if root and camera then self.waypoint:guidance(root.Position,camera.CFrame.LookVector) else nil
+end
+function Controller:tick()
+	self.markers=if self.snapshot then self.snapshot.Landmarks else Landmarks.list(Players.LocalPlayer)
+	self:destinationList()
+	self.radar:resize()
+	self.radar:update(self.markers,self.snapshot and self.snapshot.Hotspots)
+	if self.globe then
+		local markers={}
+		for index,marker in self.markers do
+			if index>Config.MarkerLimit-2 then break end
+			table.insert(markers,{Id=marker.Id,Name=marker.Name,Position=marker.Position,Symbol=({Base="B",Site="B",Shop="V",Collector="C",Garage="R",Missions="M"})[marker.Kind]})
+		end
+		local root=Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if root then table.insert(markers,{Id="Player",Name="Player",Position=root.Position,Symbol="P"}) end
+		if self.waypoint.active then table.insert(markers,{Id="Waypoint",Name=self.waypoint.active.Name,Position=self.waypoint.active.Position,Symbol="◆"}) end
+		self.globe:setMarkers(markers)
+	end
+end
+function Controller:destination(marker)
+	if marker.Id=="Player" then return end
+	if marker.Id~="Waypoint" then
+		local found
+		for _,current in self.markers do if current.Id==marker.Id then found=current;break end end
+		if not found then self.message="Destination no longer available";return end
+		marker=found
+	end
+	self.waypoint:set(marker.Name,marker.Position)
+	self.message="WAYPOINT SET · "..marker.Name
+	self:refresh();self:tick();self.hud:refresh()
+end
+function Controller:destinationList()
+ if not self.destinationHost then return end
+ local names={}
+ for _,marker in self.markers do table.insert(names,marker.Id) end
+ local signature=table.concat(names,"|")
+ if signature==self.destinationSignature then return end
+ self.destinationSignature=signature
+ for _,child in self.destinationHost:GetChildren() do child:Destroy() end
+ local layout=Instance.new("UIListLayout");layout.Padding=UDim.new(0,8);layout.SortOrder=Enum.SortOrder.LayoutOrder;layout.Parent=self.destinationHost
+ for index,marker in self.markers do
+  local button=Glass.button(self.destinationHost,"Destination"..marker.Id,"GO TO · "..marker.Name,UDim2.new(1,0,0,44),UDim2.new())
+  button.TextSize,button.TextWrapped,button.LayoutOrder=12,true,index
+  button.Activated:Connect(function() self:destination(marker) end)
+ end
+end
+function Controller:render(parent)
+	self.body=parent
+	local tabs=Instance.new("Frame");tabs.BackgroundTransparency,tabs.Size=1,UDim2.new(1,-12,0,44);tabs.Parent=parent
+	for index,name in {"GLOBE","STATISTICS","RADAR"} do
+		local button=Glass.button(tabs,name,name,UDim2.new(1/3,-5,0,40),UDim2.new((index-1)/3,0,0,0))
+		button.TextSize=11
+		button.Activated:Connect(function() self.tab=name;self:contents() end)
+	end
+	self.content=Instance.new("Frame")
+	self.content.BackgroundTransparency,self.content.Size,self.content.AutomaticSize=1,UDim2.new(1,-12,0,0),Enum.AutomaticSize.Y
+	self.content.LayoutOrder,self.content.Parent=1,parent
+	self:contents()
+end
+function Controller:row(height)
+	local frame=Instance.new("Frame")
+	frame.BackgroundTransparency,frame.Size=1,UDim2.new(1,0,0,height)
+	frame.LayoutOrder=#self.content:GetChildren()
+	frame.Parent=self.content
+	return frame
+end
+function Controller:contents()
+	if self.globe then self.globe:destroy();self.globe=nil end
+	self.radar:unmount()
+	for _,child in self.content:GetChildren() do child:Destroy() end
+	self.details,self.stats,self.chips,self.regionButtons,self.destinationHost,self.destinationSignature=nil,nil,nil,nil,nil,nil
+	local layout=Instance.new("UIListLayout");layout.Padding=UDim.new(0,8);layout.SortOrder=Enum.SortOrder.LayoutOrder;layout.Parent=self.content
+	if self.tab=="GLOBE" then
+		local frame=self:row(246)
+		self.globe=Globe.new(frame,function(region,direction)
+			self.selected,self.picked=region,direction;self:refresh()
+		end,function(marker) self:destination(marker) end)
+		for index,item in {{"−",3},{"+",-3}} do
+			local button=Glass.button(frame,"Zoom"..index,item[1],UDim2.fromOffset(40,40),UDim2.new(1,-48,0,(index-1)*46+8))
+			button.ZIndex=6
+			button.Activated:Connect(function() if self.globe then self.globe:zoom(item[2]) end end)
+		end
+		Glass.text(self:row(30),"MapHelp","DRAG TO ROTATE · WHEEL / ± TO ZOOM",UDim2.new(1,0,1,0),UDim2.new(),10,Theme.Colors.Secondary)
+		self.regionButtons={}
+		for region,item in Regions.Definitions do
+			local button=Glass.button(self:row(46),"SelectRegion"..region,item.Name,UDim2.fromScale(1,1),UDim2.new())
+			button.TextSize,button.TextWrapped=12,true
+			button.Activated:Connect(function() self.selected,self.picked=region,nil;self:refresh() end)
+			self.regionButtons[region]=button
+		end
+		self.details=Glass.text(self:row(170),"RegionInformation","",UDim2.fromScale(1,1),UDim2.new(),12,Theme.Colors.Secondary)
+		self.details.TextWrapped=true
+		self.details.TextTruncate=Enum.TextTruncate.None
+		local chips=self:row(48);self.chips={}
+		for index,milestone in Config.Milestones do
+			local chip=Glass.button(chips,"Milestone"..index,"",UDim2.new(.25,-4,1,0),UDim2.new((index-1)*.25,0,0,0))
+			chip.TextSize,chip.TextWrapped,chip.Active=9,true,false
+			self.chips[index]=chip
+		end
+		local select=Glass.button(self:row(44),"SetWaypoint","SET WAYPOINT TO SELECTION",UDim2.fromScale(1,1),UDim2.new(),Theme.Colors.Cyan)
+		select.TextSize=12
+		select.Activated:Connect(function()
+			local direction=self.picked or Regions.Definitions[self.selected].Direction
+			self.waypoint:direction(if self.picked then "Custom map location" else Regions.Definitions[self.selected].Name,direction)
+			self.message="WAYPOINT SET";self:refresh();self:tick();self.hud:refresh()
+		end)
+		self.destinationHost=self:row(0)
+		self.destinationHost.AutomaticSize=Enum.AutomaticSize.Y
+		self.destinationSignature=nil
+		self:destinationList()
+	elseif self.tab=="RADAR" then
+		self.radar:inline(self:row(170))
+		Glass.text(self:row(90),"RadarLegend","CAMERA-RELATIVE · 180 STUD RANGE\nCYAN: STATIONS · GREY: DUST SECTORS\nGOLD: WAYPOINT (EDGE FOR DISTANT TARGETS)",UDim2.fromScale(1,1),UDim2.new(),11,Theme.Colors.Secondary)
+		local toggle=Glass.button(self:row(44),"ToggleRadar","TOGGLE DESKTOP RADAR",UDim2.fromScale(1,1),UDim2.new())
+		toggle.TextSize=12
+		toggle.Activated:Connect(function() self.radar.expanded=not self.radar.expanded;self.message="Radar preference updated";self:refresh() end)
+	else
+		self.stats=Glass.text(self:row(620),"RestorationStatistics","",UDim2.fromScale(1,1),UDim2.new(),12,Theme.Colors.Secondary)
+		self.stats.TextWrapped=true
+		self.stats.TextTruncate=Enum.TextTruncate.None
+	end
+	local clear=Glass.button(self:row(44),"ClearWaypoint","CLEAR WAYPOINT",UDim2.fromScale(1,1),UDim2.new())
+	clear.TextSize=12
+	clear.Activated:Connect(function() self.waypoint:clear();self.message="WAYPOINT CLEARED";self:refresh();self:tick();self.hud:refresh() end)
+	self.footer=Glass.text(self:row(58),"MapStatus","",UDim2.fromScale(1,1),UDim2.new(),11,Theme.Colors.Secondary)
+	self.footer.TextWrapped=true
+	self:refresh();self:tick()
+end
+function Controller:refresh()
+	local player=Players.LocalPlayer
+	if self.hud.cleanScoreValue then self.hud.cleanScoreValue.Text=number(player:GetAttribute("CleanScore")) end
+	local snapshot=self.snapshot
+	if self.footer then self.footer.Text=self:guidance() or self.message or "Shared surface percentages · personal restoration milestones" end
+	if self.globe then self.globe:colors(snapshot,player:GetAttribute("PlayerLevel") or 1) end
+	if self.regionButtons then for region,button in self.regionButtons do
+		local percentage=if snapshot then string.format("%.1f%%",snapshot.Regions[region]/snapshot.Totals[region]*100) else "—"
+		button.Text=Regions.Definitions[region].Name.." · "..percentage.." · LEVEL "..Unlocks.Regions[region]..(if (player:GetAttribute("PlayerLevel") or 1)<Unlocks.Regions[region] then " LOCKED" else " UNLOCKED")
+	end end
+	if not snapshot then
+		if self.details then self.details.Text="Awaiting authoritative restoration data…" end
+		if self.stats then self.stats.Text="Restoration data is loading. Saved progress will not be replaced with zero." end
+		return
+	end
+	local region=self.selected
+	if self.details then
+		local nearby={}
+		for _,marker in self.markers do if Regions.sample(Coordinates.direction(marker.Position))==region then table.insert(nearby,marker.Name) end end
+		local major=0
+		for _,crater in Craters.List do if crater.Angle>=.085 and Regions.sample(crater.Direction)==region then major+=1 end end
+		if major>0 then table.insert(nearby,major.." major impact craters") end
+		self.details.Text=string.format("%s · LEVEL %d · %s\nSHARED SURFACE %.2f%%\nYOUR RESTORATION %.2f%%\n%s\nLANDMARKS: %s",Regions.Definitions[region].Name,Unlocks.Regions[region],if (player:GetAttribute("PlayerLevel") or 1)>=Unlocks.Regions[region] then "UNLOCKED" else "CLEANING LOCKED",snapshot.Regions[region]/snapshot.Totals[region]*100,snapshot.Personal[region]/snapshot.Totals[region]*100,Config.Descriptions[region],if #nearby>0 then table.concat(nearby,", ") else "No built stations in this region")
+		for index,milestone in Config.Milestones do
+			local paid=snapshot.Paid[region.."_"..milestone.Percent]
+			local status=if paid then "COMPLETE" elseif index==1 or snapshot.Paid[region.."_"..Config.Milestones[index-1].Percent] then "IN PROGRESS" else "LOCKED"
+			self.chips[index].Text=milestone.Percent.."%\n"..status
+			self.chips[index].TextColor3=if paid then Theme.Colors.Cyan else Theme.Colors.Secondary
+		end
+	end
+	if self.stats then
+		local rows={"LEVEL "..tostring(player:GetAttribute("PlayerLevel") or "—"),"CLEAN SCORE · "..number(snapshot.Manual+snapshot.Automated),"MANUAL · "..number(snapshot.Manual),"AUTOMATED · "..number(snapshot.Automated),string.format("SHARED MOON CLEANLINESS · %.3f%%",snapshot.World/snapshot.Original*100),""}
+		local restored,achievements=0,0
+		for index,item in Regions.Definitions do
+			if snapshot.Personal[index]>=snapshot.Totals[index] then restored+=1 end
+			table.insert(rows,string.format("%s\nSurface %.2f%% · Yours %.2f%%",item.Name,snapshot.Regions[index]/snapshot.Totals[index]*100,snapshot.Personal[index]/snapshot.Totals[index]*100))
+		end
+		for _ in snapshot.Paid do achievements+=1 end
+		table.insert(rows,"REGIONS PERSONALLY RESTORED · "..restored.." / 5")
+		table.insert(rows,"MILESTONES COMPLETE · "..achievements.." / 20")
+		table.insert(rows,"WAYPOINT · "..(self.waypoint.active and self.waypoint.active.Name or "None"))
+		if snapshot.Historical>0 then table.insert(rows,"HISTORICAL SCORE · "..number(snapshot.Historical).." (old cell locations unavailable)") end
+		table.insert(rows,"Surface includes shared cleaning. Your restoration includes owned construction clearances (no Clean Score), so protected floors cannot block 100% completion. Community imports grant no free rewards.")
+		self.stats.Text=table.concat(rows,"\n\n")
+	end
+end
+return Controller
+]=])
 install(client,"ModuleScript","PlanetCameraController",[=[local Shared = game:GetService("ReplicatedStorage").DustfallMoon
 local Config = require(Shared.PlanetConfig)
 local Surface = require(Shared.PlanetSurfaceUtilities)
@@ -2246,6 +2700,91 @@ function Controller:render(parent)
 	self:refresh()
 end
 return Controller
+]=])
+install(client,"ModuleScript","RadarController",[=[local Players=game:GetService("Players")
+local Input=game:GetService("UserInputService")
+local Shared=game:GetService("ReplicatedStorage").DustfallDust
+local Config=require(Shared.MapConfig)
+local Coordinates=require(Shared.SurfaceCoordinates)
+local Glass=require(script.Parent.GlassComponents)
+local Theme=require(script.Parent.LiquidGlassTheme)
+local Radar={}
+Radar.__index=Radar
+function Radar.new(hud,waypoint)
+	local self=setmetatable({hud=hud,waypoint=waypoint,dots={},expanded=not Input.TouchEnabled},Radar)
+	self.panel=Glass.panel(hud.root,"LunarRadar",UDim2.fromOffset(150,150),UDim2.new())
+	self.panel.Visible=false
+	for _,child in self.panel:GetDescendants() do if child:IsA("UICorner") then child.CornerRadius=UDim.new(1,0) end end
+	for _,size in {120,80,40} do
+		local ring=Instance.new("Frame")
+		ring.Size,ring.Position,ring.BackgroundTransparency=UDim2.fromOffset(size,size),UDim2.fromOffset(75-size/2,75-size/2),1
+		ring.Parent=self.panel
+		local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(1,0);corner.Parent=ring
+		local stroke=Instance.new("UIStroke");stroke.Color,stroke.Transparency,stroke.Thickness,stroke.Parent=Theme.Colors.Cyan,.75,1,ring
+	end
+	local center=Glass.text(self.panel,"Player","▲",UDim2.fromOffset(18,18),UDim2.fromOffset(66,66),14,Theme.Colors.White)
+	center.TextXAlignment=Enum.TextXAlignment.Center
+	local title=Glass.text(self.panel,"RadarTitle","LUNAR RADAR",UDim2.fromOffset(112,15),UDim2.fromOffset(19,9),9,Theme.Colors.Secondary)
+	title.TextXAlignment=Enum.TextXAlignment.Center
+	self.distance=Glass.text(self.panel,"RadarDistance","180 STUD RANGE",UDim2.fromOffset(130,17),UDim2.fromOffset(10,126),9,Theme.Colors.Secondary)
+	self.distance.TextXAlignment=Enum.TextXAlignment.Center
+	local collapse=Glass.button(self.panel,"CollapseRadar","−",UDim2.fromOffset(26,26),UDim2.fromOffset(118,60))
+	collapse.Activated:Connect(function() self.expanded=false;if self.inlineParent then self.panel.Visible=false else self:resize() end end)
+	return self
+end
+function Radar:inline(parent)
+	self.inlineParent=parent
+	self.panel.Parent=parent
+	self.panel.Position=UDim2.new(.5,-75,0,8)
+	self.panel.Visible=true
+end
+function Radar:unmount()
+	self.inlineParent=nil
+	self.panel.Parent=self.hud.root
+	self:resize()
+end
+function Radar:resize()
+	if self.inlineParent then return end
+	local rect=self.hud.layout and self.hud.layout.radar
+	self.panel.Visible=self.expanded and rect~=nil and self.hud.selected~="Map"
+	if rect then self.panel.Position=UDim2.fromOffset(rect[1],rect[2]) end
+end
+function Radar:update(markers,hotspots)
+	local player=Players.LocalPlayer
+	local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local camera=workspace.CurrentCamera
+	if not root or not camera or not self.panel.Visible then return end
+	local candidates={}
+	for _,marker in markers do table.insert(candidates,marker) end
+	for _,hotspot in hotspots or {} do table.insert(candidates,{Id="Dust"..hotspot.Id,Name="Dust sector",Kind="Dust",Position=hotspot.Position}) end
+	if self.waypoint.active then table.insert(candidates,{Id="Waypoint",Name=self.waypoint.active.Name,Kind="Waypoint",Position=self.waypoint.active.Position}) end
+	local shown={}
+	for _,marker in candidates do
+		local bearing=Coordinates.bearing(root.Position,marker.Position,camera.CFrame.LookVector)
+		local waypoint=marker.Kind=="Waypoint"
+		if bearing.distance<=Config.RadarRange or waypoint and not bearing.ambiguous then
+			local dot=self.dots[marker.Id]
+			if not dot then
+				dot=Instance.new("TextLabel")
+				dot.Name,dot.Size,dot.BackgroundTransparency=marker.Id,UDim2.fromOffset(12,12),1
+				dot.TextSize,dot.ZIndex=12,4
+				dot.Parent=self.panel
+				self.dots[marker.Id]=dot
+			end
+			shown[marker.Id]=true
+			local radius=math.min(1,bearing.distance/Config.RadarRange)*54
+			dot.Position=UDim2.fromOffset(69+bearing.x*radius,69+bearing.y*radius)
+			dot.Text=if waypoint then "◆" elseif marker.Kind=="Dust" then "·" else "•"
+			dot.TextColor3=if waypoint then Theme.Colors.Coins elseif marker.Kind=="Dust" then Theme.Colors.Secondary else Theme.Colors.Cyan
+		end
+	end
+	for id,dot in self.dots do if not shown[id] then dot:Destroy();self.dots[id]=nil end end
+	if self.waypoint.active then
+		local bearing=Coordinates.bearing(root.Position,self.waypoint.active.Position,camera.CFrame.LookVector)
+		self.distance.Text=if bearing.ambiguous then "OPPOSITE HEMISPHERE" else string.format("WAYPOINT · %d STUDS",bearing.distance)
+	else self.distance.Text="180 STUD RANGE" end
+end
+return Radar
 ]=])
 install(client,"ModuleScript","RobotUIController",[=[local Players=game:GetService("Players")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallBase")
@@ -2502,9 +3041,166 @@ end
 
 return Feedback
 ]=])
+install(client,"ModuleScript","WaypointController",[=[local Replicated=game:GetService("ReplicatedStorage")
+local Planet=require(Replicated.DustfallMoon.PlanetConfig)
+local Height=require(Replicated.DustfallMoon.PlanetHeight)
+local Coordinates=require(Replicated.DustfallDust.SurfaceCoordinates)
+local Waypoint={}
+Waypoint.__index=Waypoint
+function Waypoint.new() return setmetatable({},Waypoint) end
+function Waypoint:set(name,position)
+	if typeof(position)~="Vector3" or position.Magnitude~=position.Magnitude or position.Magnitude==math.huge then return false end
+	self.active={Name=name,Position=position}
+	return true
+end
+function Waypoint:direction(name,direction)
+	return self:set(name,Planet.Center+direction.Unit*Height.sample(direction.Unit))
+end
+function Waypoint:clear() self.active=nil end
+function Waypoint:guidance(position,forward)
+	if not self.active then return nil end
+	local bearing=Coordinates.bearing(position,self.active.Position,forward)
+	if bearing.ambiguous then return self.active.Name.." · OPPOSITE SIDE · "..math.floor(bearing.distance).." STUDS" end
+	local angle=math.atan2(bearing.x,-bearing.y)
+	local index=math.floor((angle+math.pi/8)/(math.pi/4))%8+1
+	local arrow=({"↑","↗","→","↘","↓","↙","←","↖"})[index]
+	return arrow.." "..self.active.Name.." · "..math.floor(bearing.distance).." STUDS"
+end
+return Waypoint
+]=])
 local dustshared=folder(game:GetService("ReplicatedStorage"),"DustfallDust")
 local dustserver=folder(game:GetService("ServerScriptService"),"DustRuntime")
 local dustclient=folder(game:GetService("StarterPlayer").StarterPlayerScripts,"DustRuntime")
+install(dustshared,"ModuleScript","CleaningState",[=[-- Compact per-player restoration masks; no client-supplied counters are accepted.
+local Shared=game:GetService("ReplicatedStorage").DustfallDust
+local Moon=game:GetService("ReplicatedStorage").DustfallMoon
+local Config=require(Shared.DustConfig)
+local Map=require(Shared.MapConfig)
+local Index=require(Shared.CleaningSurfaceIndex)
+local Grid=require(Shared.DustGrid)
+local Regions=require(Moon.PlanetRegionGenerator)
+local State={}
+local digits="0123456789abcdef"
+local chars=Config.ChunkCells^2/4
+local empty=string.rep("0",chars)
+local maxChunks=6*(Config.CellsPerFace/Config.ChunkCells)^2
+local pop={}
+for value=0,15 do local count=0;for bit=0,3 do if bit32.band(value,2^bit)~=0 then count+=1 end end;pop[value]=count end
+local function integer(value,max)
+	return type(value)=="number" and value==value and value>=0 and value%1==0 and value<=(max or Map.MaxScore)
+end
+function State.region(face,x,y) return Regions.sample(Grid.direction(face,x+.5,y+.5)) end
+function State.decode(id,bit)
+	local width=Config.CellsPerFace/Config.ChunkCells
+	local chunk=id-1
+	return math.floor(chunk/(width*width))+1,(chunk%width)*Config.ChunkCells+bit%Config.ChunkCells,
+		math.floor(chunk%(width*width)/width)*Config.ChunkCells+math.floor(bit/Config.ChunkCells)
+end
+function State.blank() return {masks={},regions={0,0,0,0,0},units=0,exempt=0,paid={}} end
+function State.read(source,manual,automated,trusted)
+	if source==nil then
+		assert(integer(manual or 0) and integer(automated or 0),"Invalid historical cleaning")
+		return {version=1,manual=manual or 0,automated=automated or 0,historical=(manual or 0)+(automated or 0),surfaces={[Index.Key]=State.blank()}}
+	end
+	assert(type(source)=="table" and source.version==1 and integer(source.manual) and integer(source.automated)
+		and integer(source.historical) and source.manual+source.automated<=Map.MaxScore and type(source.surfaces)=="table","Invalid saved Clean Score; refusing reset")
+	local state=table.clone(source)
+	state.surfaces=table.clone(source.surfaces)
+	local original=source.surfaces[Index.Key] or State.blank()
+	assert(type(original)=="table" and type(original.masks)=="table" and type(original.regions)=="table"
+		and type(original.paid)=="table" and integer(original.units,Index.Total),"Invalid restoration state")
+	local surface=table.clone(original)
+	surface.exempt=original.exempt or 0
+	surface.masks,surface.regions,surface.paid=table.clone(original.masks),table.clone(original.regions),table.clone(original.paid)
+	state.surfaces[Index.Key]=surface
+	if not trusted then
+		local counted,total=0,0
+		for id,mask in surface.masks do
+			assert(type(id)=="string" and integer(tonumber(id),maxChunks) and tonumber(id)>0 and id==tostring(tonumber(id))
+				and type(mask)=="string" and #mask==chars and not mask:find("[^0-9a-f]"),"Invalid restoration bitmap")
+			for at=1,#mask do counted+=pop[tonumber(mask:sub(at,at),16)] end
+		end
+		for region=1,5 do assert(integer(surface.regions[region],Index.Totals[region]),"Invalid region count");total+=surface.regions[region] end
+		assert(integer(surface.exempt,surface.units),"Invalid construction exemption")
+		assert(total==surface.units and counted==total and total<=state.manual+state.automated+surface.exempt,"Restoration totals disagree")
+		for key,value in surface.paid do assert(type(key)=="string" and value==true,"Invalid milestone flag") end
+	end
+	return state
+end
+function State.surface(state) return state.surfaces[Index.Key] end
+local function set(surface,face,x,y)
+	local id,bit=Grid.address(face,x,y)
+	local key=tostring(id)
+	local mask=surface.masks[key] or empty
+	local at=math.floor(bit/4)+1
+	local value=tonumber(mask:sub(at,at),16)
+	if bit32.band(value,2^(bit%4))~=0 then return false end
+	value=bit32.bor(value,2^(bit%4))
+	surface.masks[key]=mask:sub(1,at-1)..digits:sub(value+1,value+1)..mask:sub(at+1)
+	local region=State.region(face,x,y)
+	surface.regions[region]+=1;surface.units+=1
+	return true
+end
+function State.mark(source,cells,kind)
+	assert(kind=="Manual" or kind=="Robot" or kind=="Construction","Not permanent attributed cleaning")
+	local state=State.read(source,nil,nil,true)
+	local added=0
+	for _,cell in cells do
+		local face,x,y=cell[1],cell[2],cell[3]
+		assert(integer(face,6) and face>=1 and integer(x,Config.CellsPerFace-1) and integer(y,Config.CellsPerFace-1),"Invalid confirmed cell")
+		if set(State.surface(state),face,x,y) then added+=1 end
+	end
+	if kind=="Manual" then state.manual+=added elseif kind=="Robot" then state.automated+=added else State.surface(state).exempt+=added end
+	assert(state.manual+state.automated<=Map.MaxScore,"Clean Score overflow")
+	return state,added
+end
+function State.eachMask(surface: {masks: {[string]: string}},callback)
+	for key,mask in surface.masks do
+		for at=1,#mask do
+			local value=tonumber(mask:sub(at,at),16)
+			if value~=0 then for bit=0,3 do if bit32.band(value,2^bit)~=0 then callback(State.decode(tonumber(key),(at-1)*4+bit)) end end end
+		end
+	end
+end
+function State.merge(saved,snapshot)
+	local state=State.read(saved)
+	if not snapshot then return state end
+	local incoming=State.read(snapshot,nil,nil,true)
+	state.manual=math.max(state.manual,incoming.manual)
+	state.automated=math.max(state.automated,incoming.automated)
+	state.historical=math.max(state.historical,incoming.historical)
+	local surface=State.surface(state)
+	surface.exempt=math.max(surface.exempt,State.surface(incoming).exempt)
+	for key,mask in State.surface(incoming).masks do
+		local previous=surface.masks[key] or empty
+		if previous==mask then continue end
+		for at=1,#mask do
+			local delta=bit32.band(tonumber(mask:sub(at,at),16),bit32.bnot(tonumber(previous:sub(at,at),16)))
+			if delta~=0 then for bit=0,3 do
+				if bit32.band(delta,2^bit)~=0 then set(surface,State.decode(tonumber(key),(at-1)*4+bit)) end
+			end end
+		end
+	end
+	return state
+end
+function State.milestones(source)
+	local state=State.read(source,nil,nil,true)
+	local surface=State.surface(state)
+	local awards={}
+	for region=1,5 do for _,milestone in Map.Milestones do
+		local key=region.."_"..milestone.Percent
+		if not surface.paid[key] and surface.regions[region]*100>=Index.Totals[region]*milestone.Percent then
+			surface.paid[key]=true
+			table.insert(awards,{Region=region,Percent=milestone.Percent,Coins=milestone.Coins})
+		end
+	end end
+	return state,awards
+end
+return State
+]=])
+install(dustshared,"ModuleScript","CleaningSurfaceIndex",[=[-- Generated by tools/build_cleaning_index.py using every authoritative cell.
+return {Key="moon:600:20261104:2:512:1:0:1:0",Total=1572864,Totals={294269,301459,271453,270232,435451}}
+]=])
 install(dustshared,"ModuleScript","DustConfig",[=[return {
 	CellsPerFace = 512,
 	ChunkCells = 16,
@@ -2686,6 +3382,253 @@ end
 
 return Surface
 ]=])
+install(dustshared,"ModuleScript","MapConfig",[=[return {
+	StatisticsVersion=1,MaxScore=9000000000000,SummaryInterval=1,RestoreBatch=8192,
+	HeatResolution=16,RadarRange=180,RadarSize=150,MapRadius=10,
+	GlobeResolution=12,FallbackResolution=6,MarkerLimit=24,
+	Milestones={{Percent=25,Coins=100},{Percent=50,Coins=250},{Percent=75,Coins=500},{Percent=100,Coins=1000}},
+	Descriptions={
+		"Bright, gentle landing terrain and room for the first lunar outpost.",
+		"Warm open plains with broad expanses of lunar powder.",
+		"Cool rocky ground, recessed impact bowls and raised crater rims.",
+		"Slate highlands shaped by large impacts and rocky formations.",
+		"The opposite hemisphere: dark basalt, deep craters and readable blue-grey terrain.",
+	},
+}
+]=])
+install(dustshared,"ModuleScript","MapLandmarks",[=[-- Shared read-only enumeration. Server summaries include structures outside client streaming.
+local Landmarks={}
+function Landmarks.list(player)
+	local result={}
+	local bases=workspace:FindFirstChild("DustfallBases")
+	if not bases then return result end
+	for _,base in bases:GetChildren() do
+		local mine=base:GetAttribute("OwnerUserId")==player.UserId
+		local owner=base:GetAttribute("OwnerName") or "Lunar"
+		local function add(kind,title,name)
+			local part=base:FindFirstChild(name,true)
+			if part and part:IsA("BasePart") then table.insert(result,{Id=base.Name..kind,Kind=kind,Name=if mine then title else owner.." · "..title,Position=part.Position,Mine=mine}) end
+		end
+		if base:FindFirstChild("Floor") then add("Base","Base","FloorCollision")
+		elseif mine then add("Site","Construction site","PressureSurface") end
+		if mine then
+			add("Collector","Dust Collector","CollectorControl")
+			add("Shop","Vacuum Shop","ShopControl")
+			add("Missions","Lunar Contracts","MissionControl")
+			add("Garage","Robot Garage","RobotControl")
+		end
+	end
+	table.sort(result,function(a,b)
+		if a.Mine~=b.Mine then return a.Mine end
+		return a.Id<b.Id
+	end)
+	return result
+end
+return Landmarks
+]=])
+install(dustshared,"ModuleScript","SurfaceCoordinates",[=[local Planet=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetConfig)
+local Utilities=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetSurfaceUtilities)
+local Coordinates={}
+function Coordinates.direction(position) return Utilities.unit(position-Planet.Center,Planet.SpawnDirection.Unit) end
+function Coordinates.map(position,radius) return (position-Planet.Center)*(radius/Planet.Radius) end
+function Coordinates.bearing(from,to,forward)
+	local up,target=Coordinates.direction(from),Coordinates.direction(to)
+	local dot=math.clamp(up:Dot(target),-1,1)
+	local angle=math.acos(dot)
+	local tangent=target-up*dot
+	local ambiguous=tangent.Magnitude<1e-6 and dot<0
+	local heading=Utilities.forward(forward,up)
+	local direction=if tangent.Magnitude>1e-6 then tangent.Unit else heading
+	return {distance=angle*Planet.Radius,x=direction:Dot(heading:Cross(up)),y=-direction:Dot(heading),ambiguous=ambiguous}
+end
+function Coordinates.raySphere(origin,direction,radius)
+	local d=direction.Unit
+	local b=origin:Dot(d)
+	local discriminant=b*b-origin:Dot(origin)+radius*radius
+	if discriminant<0 then return nil end
+	local distance=-b-math.sqrt(discriminant)
+	if distance<0 then return nil end
+	return (origin+d*distance).Unit
+end
+function Coordinates.pick(camera,x,y,width,height,fov,radius)
+	if width<=0 or height<=0 then return nil end
+	local scale=math.tan(math.rad(fov/2))
+	local direction=Vector3.new((x/width*2-1)*width/height*scale,(1-y/height*2)*scale,-1).Unit
+	return Coordinates.raySphere(camera.Position,camera:VectorToWorldSpace(direction),radius)
+end
+function Coordinates.project(camera,point,width,height,fov)
+	local p=camera:PointToObjectSpace(point)
+	if p.Z>=-.01 then return nil end
+	local scale=math.tan(math.rad(fov/2))
+	return Vector2.new(width*(.5+p.X/(-p.Z*scale*width/height)*.5),height*(.5-p.Y/(-p.Z*scale)*.5))
+end
+return Coordinates
+]=])
+install(dustserver,"ModuleScript","CleaningStatisticsService",[=[local Players=game:GetService("Players")
+local Replicated=game:GetService("ReplicatedStorage")
+local Shared=Replicated.DustfallDust
+local Config=require(Shared.DustConfig)
+local Map=require(Shared.MapConfig)
+local Cleaning=require(Shared.CleaningState)
+local Index=require(Shared.CleaningSurfaceIndex)
+local Grid=require(Shared.DustGrid)
+local Coordinates=require(Shared.SurfaceCoordinates)
+local Landmarks=require(Shared.MapLandmarks)
+local Planet=require(Replicated.DustfallMoon.PlanetConfig)
+local Height=require(Replicated.DustfallMoon.PlanetHeight)
+local Regions=require(Replicated.DustfallMoon.PlanetRegionGenerator)
+local Economy=require(game:GetService("ServerScriptService").VacuumRuntime.EconomyService)
+local Dust=require(script.Parent.DustService)
+local Service={world={removed=0,regions={0,0,0,0,0},heat={}}}
+local loaded,records,last={},{},{}
+local reset,notice,started
+local function worldCells(cells)
+	for _,cell in cells do
+		local region=Cleaning.region(cell[1],cell[2],cell[3])
+		Service.world.regions[region]+=1;Service.world.removed+=1
+		local size=Config.CellsPerFace/Map.HeatResolution
+		local id=(cell[1]-1)*Map.HeatResolution^2+math.floor(cell[3]/size)*Map.HeatResolution+math.floor(cell[2]/size)+1
+		Service.world.heat[id]=(Service.world.heat[id] or 0)+1
+	end
+end
+local function restore(player)
+	local record={}
+	records[player]=record
+	player:SetAttribute("CleaningReady",false)
+	while player.Parent==Players and records[player]==record and not Economy.ready(player) do task.wait(.2) end
+	if player.Parent~=Players or records[player]~=record then return end
+	local state=Economy.cleaning(player)
+	local surface=Cleaning.surface(state)
+	local regions={0,0,0,0,0}
+	local visited=0
+	-- Verify stored region allocation once at load, not in every summary or frame.
+	Cleaning.eachMask(surface,function(face,x,y)
+		regions[Cleaning.region(face,x,y)]+=1;visited+=1
+		if visited%Map.RestoreBatch==0 then task.wait() end
+	end)
+	for region=1,5 do assert(regions[region]==surface.regions[region],"Saved restoration region mismatch; progress not reset") end
+	Dust.restore(surface,Cleaning.eachMask,nil,Map.RestoreBatch)
+	reset:FireAllClients(Dust.state:snapshot())
+	if player.Parent~=Players or records[player]~=record then return end
+	loaded[player]=true
+	record.announced=table.clone(surface.paid)
+	player:SetAttribute("CleaningReady",true)
+end
+local function add(player)
+	if records[player] then return end
+	task.spawn(function()
+		local ok,message=pcall(restore,player)
+		if not ok then warn("Dustfall restoration unavailable: "..tostring(message));player:SetAttribute("CleaningReady",false) end
+	end)
+end
+function Service.hotspots(position)
+	local candidates={}
+	local resolution=Map.HeatResolution
+	local size=Config.CellsPerFace/resolution
+	local up=Coordinates.direction(position)
+	local minimum=math.cos(Map.RadarRange/Planet.Radius)
+	for face=1,6 do for y=0,resolution-1 do for x=0,resolution-1 do
+		local direction=Grid.direction(face,(x+.5)*size,(y+.5)*size)
+		local dot=math.clamp(up:Dot(direction),-1,1)
+		if dot<minimum then continue end
+		local distance=math.acos(dot)*Planet.Radius
+		local point=Planet.Center+direction*Height.sample(direction)
+		local id=(face-1)*resolution^2+y*resolution+x+1
+		local remaining=size^2-(Service.world.heat[id] or 0)
+		if remaining<=0 then continue end
+		table.insert(candidates,{Id=id,Position=point,Remaining=remaining,Original=size^2,Distance=distance})
+	end end end
+	table.sort(candidates,function(a,b)
+		if a.Remaining==b.Remaining then return a.Distance<b.Distance end
+		return a.Remaining>b.Remaining
+	end)
+	while #candidates>3 do table.remove(candidates) end
+	return candidates
+end
+function Service.summary(player,heat)
+	if not loaded[player] or not Economy.ready(player) then return nil end
+	local state=Economy.cleaning(player)
+	local surface=Cleaning.surface(state)
+	local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	return {Key=Index.Key,Totals=Index.Totals,Original=Index.Total,World=Service.world.removed,
+		Regions=table.clone(Service.world.regions),Heat=if heat then table.clone(Service.world.heat) else nil,
+		Manual=state.manual,Automated=state.automated,Historical=state.historical,
+		Personal=table.clone(surface.regions),Construction=surface.exempt,Paid=table.clone(surface.paid),
+		Landmarks=Landmarks.list(player),Hotspots=if root then Service.hotspots(root.Position) else {}}
+end
+function Service.step()
+	for _,player in Players:GetPlayers() do
+		if not loaded[player] or not Economy.ready(player) then continue end
+		local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		player:SetAttribute("MoonCleaningPercent",Service.world.removed/Index.Total*100)
+		if root then
+			local region=Regions.sample(Coordinates.direction(root.Position))
+			player:SetAttribute("ZoneCleaningPercent",Service.world.regions[region]/Index.Totals[region]*100)
+		end
+		local record=records[player]
+		if record.busy then continue end
+		local _,awards=Cleaning.milestones(Economy.cleaning(player))
+		if #awards==0 then continue end
+		record.busy=true
+		task.spawn(function()
+			local paid=Economy.cleaningMilestones(player)
+			if records[player]~=record then return end
+			record.busy=false
+			if not paid then return end
+			for region=1,5 do for _,milestone in Map.Milestones do
+				local key=region.."_"..milestone.Percent
+				if paid[key] and not record.announced[key] then
+					record.announced[key]=true
+					notice:FireClient(player,region,milestone.Percent,milestone.Coins)
+				end
+			end end
+		end)
+	end
+end
+function Service.start()
+	if started then return end
+	started=true
+	Dust.setAuthority(function() return false end)
+	local key=string.format("moon:%d:%d:%d:%d:%d:%g:%g:%g",Planet.Radius,Planet.Seed,Planet.GenerationVersion,Config.CellsPerFace,Map.StatisticsVersion,Planet.SpawnDirection.X,Planet.SpawnDirection.Y,Planet.SpawnDirection.Z)
+	assert(key==Index.Key,"Regenerate CleaningSurfaceIndex for this Moon before enabling restoration")
+	reset=Instance.new("RemoteEvent");reset.Name,reset.Parent="DustRestored",Shared
+	notice=Instance.new("RemoteEvent");notice.Name,notice.Parent="CleaningMilestone",Shared
+	local remote=Instance.new("RemoteFunction");remote.Name,remote.Parent="MapSnapshot",Shared
+	remote.OnServerInvoke=function(player,...)
+		if select("#",...)~=1 then return nil end
+		local mode=...
+		if mode~="Map" and mode~="Radar" then return nil end
+		if os.clock()-(last[player] or -math.huge)<Map.SummaryInterval then return nil end
+		last[player]=os.clock()
+		return Service.summary(player,mode=="Map")
+	end
+	-- Capture any existing construction clearing before this independent entry starts.
+	for id,data in Dust.state.chunks do
+		for offset=0,buffer.len(data)-1 do
+			local value=buffer.readu8(data,offset)
+			if value~=0 then for bit=0,7 do if bit32.band(value,2^bit)~=0 then worldCells({{Cleaning.decode(id,offset*8+bit)}}) end end end
+		end
+	end
+	Dust.subscribe(function(_,cells) worldCells(cells) end)
+	Dust.setAuthority(function(player) return loaded[player]==true and Economy.ready(player) end)
+	Dust.subscribeConstruction(function(player,cells)
+		if Economy.ready(player) then Economy.confirmCleaning(player,cells,"Construction") end
+	end)
+	Dust.subscribeConfirmed(function(player,cells,kind)
+		if loaded[player] then Economy.confirmCleaning(player,cells,kind) end
+	end)
+	Players.PlayerAdded:Connect(add)
+	Players.PlayerRemoving:Connect(function(player) loaded[player],records[player],last[player]=nil,nil,nil end)
+	for _,player in Players:GetPlayers() do add(player) end
+	local elapsed=0
+	game:GetService("RunService").Heartbeat:Connect(function(dt)
+		elapsed+=dt
+		if elapsed<Map.SummaryInterval then return end
+		elapsed=0;Service.step()
+	end)
+end
+return Service
+]=])
 install(dustserver,"Script","DustLayer",[=[local Players=game:GetService("Players")
 local RunService=game:GetService("RunService")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallDust")
@@ -2698,7 +3641,7 @@ local world=workspace:WaitForChild("DustfallMoonWorld")
 while not world:GetAttribute("Ready") do world:GetAttributeChangedSignal("Ready"):Wait() end
 local events=Instance.new("RemoteEvent")
 events.Name,events.Parent="DustChanges",Shared
-Service.subscribe(function(version,cells,silent) events:FireAllClients(version,cells,silent) end)
+Service.subscribe(function(version,cells,silent,restoring) if not restoring then events:FireAllClients(version,cells,silent) end end)
 local intent=Instance.new("RemoteEvent")
 intent.Name,intent.Parent="DebugClean",Shared
 local snapshot=Instance.new("RemoteFunction")
@@ -2756,25 +3699,47 @@ local Surface = require(Shared.DustSurface)
 local State = require(Shared.DustState)
 local Service = {state=State.new()}
 local listeners={}
+local confirmations={}
+local constructions={}
+local queuedConstruction=setmetatable({},{__mode="k"})
+function Service.subscribeConstruction(callback)
+ constructions[callback]=true
+ for player,lists in queuedConstruction do for _,cells in lists do callback(player,cells) end;queuedConstruction[player]=nil end
+end
+local pending=setmetatable({},{__mode="k"})
+local authorize
+function Service.setAuthority(callback) authorize=callback end
+function Service.subscribeConfirmed(callback) confirmations[callback]=true;return function() confirmations[callback]=nil end end
+function Service.confirm(player,cells,kind)
+ local proof=pending[cells]
+ if not proof or proof.player~=player or proof.kind~=kind then return false end
+ pending[cells]=nil
+ for callback in confirmations do
+  local ok,message=pcall(callback,player,cells,kind)
+  if not ok then warn("Dustfall confirmed cleaning observer: "..tostring(message)) end
+ end
+ return true
+end
 
 function Service.subscribe(callback)
 	listeners[callback]=true
 	return function() listeners[callback]=nil end
 end
 
-local function publish(removed,silent)
+local function publish(removed,silent,restoring)
 	local version=Service.state.version
 	for callback in listeners do
 		-- A failed observer must not abort an already-committed removal before
 		-- VacuumInventory receives the units. Observers must not yield.
-		local ok,message=pcall(callback,version,removed,silent)
+		local ok,message=pcall(callback,version,removed,silent,restoring)
 		if not ok then warn("Dustfall dust observer failed: "..tostring(message)) end
 	end
 end
 
 -- Server-internal API for future vacuums. Callers supply a validated position;
 -- clients never supply cell IDs, amounts or rewards.
-function Service.cleanAt(position,radius,limit,eligible)
+function Service.cleanAt(position,radius,limit,eligible,actor)
+	if actor and (actor.kind~="Manual" and actor.kind~="Robot" or authorize and not authorize(actor.player)) then return {} end
 	local direction=(position-Planet.Center).Unit
 	local candidates,seen = {},{}
 	-- Sample a small tangent disk, including across cube-face boundaries.
@@ -2799,15 +3764,16 @@ function Service.cleanAt(position,radius,limit,eligible)
 		if Service.state:remove(cell[1],cell[2],cell[3]) then table.insert(removed,cell) end
 	end
 	if #removed>0 then
+		if actor then pending[removed]={player=actor.player,kind=actor.kind} end
 		publish(removed,false)
 	end
 	return removed
 end
 
 -- Construction removes surface cells without touching inventory or issuing rewards.
-function Service.clearFootprint(frame,width,depth)
+function Service.clearFootprint(frame,width,depth,owner)
 	assert(width>0 and width<=50 and depth>0 and depth<=60,"Unbounded construction footprint")
-	local removed,seen={},{}
+	local removed,seen,footprint={},{},{}
 	for x=-width/2,width/2,1 do for z=-depth/2,depth/2,1 do
 		local direction=(frame:PointToWorldSpace(Vector3.new(x,0,z))-Planet.Center).Unit
 		local face,xx,yy=Grid.cell(direction)
@@ -2816,14 +3782,38 @@ function Service.clearFootprint(frame,width,depth)
 		seen[key]=true
 		local _,point=Surface.sample(Grid.direction(face,xx+.5,yy+.5))
 		local localPoint=frame:PointToObjectSpace(point)
-		if math.abs(localPoint.X)<=width/2+1.5 and math.abs(localPoint.Z)<=depth/2+1.5 and Service.state:remove(face,xx,yy) then
-			table.insert(removed,{face,xx,yy,0,point})
-		end
+		if math.abs(localPoint.X)<=width/2+1.5 and math.abs(localPoint.Z)<=depth/2+1.5 then
+   local cell={face,xx,yy,0,point}
+   table.insert(footprint,cell)
+   if Service.state:remove(face,xx,yy) then table.insert(removed,cell) end
+  end
 	end end
 	if #removed>0 then publish(removed,true) end
-	return #removed
+ if owner then
+  if next(constructions) then for callback in constructions do callback(owner,footprint) end
+  else queuedConstruction[owner]=queuedConstruction[owner] or {};table.insert(queuedConstruction[owner],footprint) end
+ end
+ return #removed
+end
+-- Bulk profile restoration uses compact snapshots rather than millions of visual deltas.
+function Service.restore(surface,each,progress,batchSize)
+ local batch={}
+ local visited=0
+ each(surface,function(face,x,y)
+  visited+=1
+  if Service.state:remove(face,x,y) then table.insert(batch,{face,x,y}) end
+  if visited%(batchSize or 8192)==0 then
+   if #batch>0 then publish(batch,true,true);batch={} end
+   if progress then progress(visited) end
+   task.wait()
+  end
+ end)
+ if #batch>0 then publish(batch,true,true) end
 end
 return Service
+]=])
+install(dustserver,"Script","Exploration",[=[game:GetService("ReplicatedStorage"):WaitForChild("DustfallDust"):WaitForChild("DustChanges")
+require(script.Parent.CleaningStatisticsService).start()
 ]=])
 install(dustclient,"ModuleScript","DustBackend",[=[local AssetService=game:GetService("AssetService")
 local Config=require(game:GetService("ReplicatedStorage").DustfallDust.DustConfig)
@@ -3004,6 +3994,7 @@ local snapshot=Shared:WaitForChild("DustSnapshot")
 local intent=Shared:WaitForChild("DebugClean")
 local pending={}
 local renderer
+local latestRestored,drain
 local resync=false
 local lastSnapshot=-math.huge
 
@@ -3036,6 +4027,20 @@ local function changes(version,cells,silent)
 	end
 end
 events.OnClientEvent:Connect(changes)
+-- Compact restored masks replace the logical snapshot; never erase newer deltas.
+task.spawn(function()
+ local restored=Shared:WaitForChild("DustRestored")
+ restored.OnClientEvent:Connect(function(snapshotData)
+  if not renderer then
+   if not latestRestored or snapshotData.version>latestRestored.version then latestRestored=snapshotData end
+  elseif snapshotData.version>=renderer.state.version then
+   renderer.state=State.fromSnapshot(snapshotData)
+   for face=1,6 do renderer.dirty[face]=true end
+   resync=false
+   if drain then drain() end
+  end
+ end)
+end)
 local function getSnapshot()
 	lastSnapshot=os.clock()
 	local ok,data=pcall(function() return snapshot:InvokeServer() end)
@@ -3045,8 +4050,10 @@ local function getSnapshot()
 end
 local data=getSnapshot()
 while not data do task.wait(5.1); data=getSnapshot() end
+if latestRestored and latestRestored.version>data.version then data=latestRestored end
 renderer=Renderer.new(State.fromSnapshot(data))
-local function drain()
+resync=false
+drain=function()
 	local queued=pending
 	pending={}
 	for _,event in queued do changes(event[1],event[2],event[3]) end
@@ -3764,6 +4771,7 @@ local MissionState=require(game:GetService("ReplicatedStorage").DustfallVacuum.M
 local Levels=require(game:GetService("ReplicatedStorage").DustfallVacuum.LevelConfig)
 local RobotState=require(game:GetService("ReplicatedStorage").DustfallBase.RobotState)
 local Robots=require(game:GetService("ReplicatedStorage").DustfallBase.RobotDefinitions)
+local Cleaning=require(game:GetService("ReplicatedStorage").DustfallDust.CleaningState)
 local Ledger={}
 assert(Config.DUST_TO_COIN_RATE==1,"This economy requires exactly 1 Dust = 1 Coin")
 
@@ -3840,7 +4848,28 @@ function Ledger.claim(value,session,now,owner)
 	record.missions=MissionState.read(record.missions)
 	record.progression=Levels.read(record.progression)
 	record.robots=RobotState.read(record.robots)
+	local robot=record.robots.owned.R1
+	record.cleaning=Cleaning.read(record.cleaning,record.progression.collectionXP,if robot then robot.collected else 0)
 	return record
+end
+
+function Ledger.cleaningProgress(value,session,snapshot)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ record.cleaning=Cleaning.merge(record.cleaning,snapshot)
+ return record
+end
+function Ledger.cleaningMilestones(value,session,now)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ local state,awards=Cleaning.milestones(record.cleaning)
+ local amount=0
+ for _,award in awards do amount+=award.Coins end
+ assert(record.Coins<=Config.MaxCoins-amount,"Milestone Coins overflow")
+ record.Coins+=amount
+ record.cleaning=state
+ record.leaseUntil=now+Config.LeaseSeconds
+ return record
 end
 
 function Ledger.robotProgress(value,session,snapshot)
@@ -4013,6 +5042,8 @@ local Missions=require(game:GetService("ReplicatedStorage").DustfallVacuum.Missi
 local MissionState=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionState)
 local Levels=require(game:GetService("ReplicatedStorage").DustfallVacuum.LevelConfig)
 local RobotState=require(game:GetService("ReplicatedStorage").DustfallBase.RobotState)
+local Cleaning=require(game:GetService("ReplicatedStorage").DustfallDust.CleaningState)
+local SurfaceIndex=require(game:GetService("ReplicatedStorage").DustfallDust.CleaningSurfaceIndex)
 local name=Config.StoreName..(if RunService:IsStudio() then Config.StudioSuffix else "")
 local DataStores=game:GetService("DataStoreService")
 local store
@@ -4021,7 +5052,7 @@ type Account={session:string,ready:boolean,busy:boolean,expires:number,status:st
  closing:boolean?,coins:number?,sequence:number?,missionDirty:boolean?,xpDirty:boolean?,
  progression:{version:number,totalXP:number,collectionXP:number}?,
  missions:{version:number,active:string?,progress:number,claimed:{[string]:boolean}}?,
- robots:any,robotDirty:boolean?,
+ robots:any,robotDirty:boolean?,cleaning:any,cleaningDirty:boolean?,
  equipment:{version:number,equipped:string,owned:{[string]:boolean}}?,base:any}
 local accounts: {[any]: Account} = {}
 local shuttingDown=false
@@ -4052,6 +5083,11 @@ local function publish(player,account)
 		player:SetAttribute("RobotLifetime",if robot then robot.collected else 0)
 		player:SetAttribute("RobotDelivered",if robot then robot.delivered else 0)
 	end
+	if account.cleaning then
+		player:SetAttribute("CleanScore",account.cleaning.manual+account.cleaning.automated)
+		player:SetAttribute("ManualCleanScore",account.cleaning.manual)
+		player:SetAttribute("RobotCleanScore",account.cleaning.automated)
+	end
 	missionAttributes(player,account)
 	if account.progression then
 		local view=Levels.view(account.progression.totalXP)
@@ -4068,6 +5104,7 @@ local function update(player,account,transform)
 	local snapshot=if account.missions then MissionState.read(account.missions) else nil
 	local xpSnapshot=if account.progression then Levels.read(account.progression) else nil
 	local robotSnapshot=if account.robots then RobotState.read(account.robots) else nil
+	local cleanSnapshot=if account.cleaning then Cleaning.read(account.cleaning,nil,nil,true) else nil
 	-- UpdateAsync returns an extensible versioned profile; Ledger validates it.
 	local outcome: any = nil
 	local reason: string? = nil
@@ -4089,6 +5126,11 @@ local function update(player,account,transform)
 				end
 				if robotSnapshot then
 					local merged,message=Ledger.robotProgress(old,account.session,robotSnapshot)
+					if not merged then reason=message;return nil end
+					old=merged
+				end
+				if cleanSnapshot then
+					local merged,message=Ledger.cleaningProgress(old,account.session,cleanSnapshot)
 					if not merged then reason=message;return nil end
 					old=merged
 				end
@@ -4115,6 +5157,10 @@ local function update(player,account,transform)
 		account.robots=RobotState.merge(savedRobots,account.robots)
 		local robot,savedRobot=account.robots.owned.R1,savedRobots.owned.R1
 		account.robotDirty=robot~=nil and savedRobot~=nil and robot.collected>savedRobot.collected
+		local savedClean=Cleaning.read(outcome.cleaning)
+		account.cleaning=Cleaning.merge(savedClean,account.cleaning)
+		account.cleaningDirty=account.cleaning.manual>savedClean.manual or account.cleaning.automated>savedClean.automated
+			or Cleaning.surface(account.cleaning).units>Cleaning.surface(savedClean).units
 	end
 	return outcome,reason
 end
@@ -4154,6 +5200,30 @@ end
 function Economy.equipment(player)
 	local account=accounts[player]
 	return if Economy.ready(player) then Ledger.equipment({equipment=account.equipment}) else nil
+end
+
+function Economy.cleaning(player)
+ local account=accounts[player]
+ return account and account.cleaning -- Server read-only; immutable snapshots are replaced, never mutated.
+end
+function Economy.confirmCleaning(player,cells,kind)
+ if not Economy.ready(player) then return 0 end
+ local account=accounts[player]
+ local state,added=Cleaning.mark(account.cleaning,cells,kind)
+ if added>0 then account.cleaning=state;account.cleaningDirty=true;publish(player,account) end
+ return added
+end
+function Economy.cleaningMilestones(player)
+ if not Economy.ready(player) then return nil,"Unavailable" end
+ local account=accounts[player]
+ local result,reason=update(player,account,function(old) return Ledger.cleaningMilestones(old,account.session,os.time()) end)
+ if not result then
+  if reason=="SessionLost" then account.ready=false;publish(player,account) end
+  return nil,reason
+ end
+ account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+ publish(player,account)
+ return account.cleaning.surfaces[SurfaceIndex.Key].paid
 end
 
 function Economy.robots(player)
@@ -4333,7 +5403,7 @@ task.spawn(function()
 	while not shuttingDown do
 		task.wait(Levels.SaveInterval)
 		for player,account in accounts do
-			if Economy.ready(player) and (account.missionDirty or account.xpDirty or account.robotDirty) and not account.busy then
+			if Economy.ready(player) and (account.missionDirty or account.xpDirty or account.robotDirty or account.cleaningDirty) and not account.busy then
 				task.spawn(function()
 					local result,reason=update(player,account,function(old) return Ledger.renew(old,account.session,os.time()) end)
 					if result then account.expires=result.leaseUntil
@@ -5032,12 +6102,13 @@ RunService.PreSimulation:Connect(function(dt)
 			if not allowed then Progression.locked(player,index,required);return false end
 			local obstruction=workspace:Raycast(origin,delta,ray)
 			return not obstruction or (obstruction.Position-point).Magnitude<0.5
-		end)
+		end,{player=player,kind="Manual"})
 		if #removed>0 then
 			state.tokens-=#removed
 			Inventory.collect(player,#removed)
 			Missions.collected(player,#removed)
 			Progression.collected(player,#removed)
+			Dust.confirm(player,removed,"Manual")
 		end
 	end
 end)
@@ -6045,8 +7116,8 @@ local function construct(plot,definition,animate)
 	local model
 	if definition.Id=="Garage" then
 		garage=Garage.build(plot);cf=garage.frame;model=garage.model
-		Dust.clearFootprint(cf,24,20)
-		Dust.clearFootprint(cf*CFrame.new(0,0,-13),12,10)
+		Dust.clearFootprint(cf,24,20,plot.owner)
+		Dust.clearFootprint(cf*CFrame.new(0,0,-13),12,10,plot.owner)
 	else model=Factory.stage(plot.model,definition,cf) end
 	if animate then Animation.play(model,plot.frame,definition.Animation) end
 	if plot.cancelled then return end
@@ -6096,7 +7167,7 @@ function Service.buy(plot)
 			if base then
 				plot.purchased=base.purchased
 				plot.pad:Destroy(); plot.pad=nil
-				if definition.Id=="Floor" then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42) end
+				if definition.Id=="Floor" then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42,plot.owner) end
 				local ok,message=pcall(construct,plot,definition,true)
 				if not ok then warn("Dustfall base assembly: "..tostring(message)); notify(plot,"Construction saved · rejoin to restore"); return end
 				if plot.cancelled then return end
@@ -6142,13 +7213,13 @@ function Service.add(player)
 		player:SetAttribute("BasePlotSlot",slot)
 		-- The outdoor workstation is reachable even before the free floor is built.
 		local shopFrame=Placement.ground(plot.frame,Vector3.new(10,0,-25))
-		Dust.clearFootprint(shopFrame,12,10)
+		Dust.clearFootprint(shopFrame,12,10,plot.owner)
 		Shop.create(plot.model,shopFrame,player)
 		local missionFrame=Placement.ground(plot.frame,Vector3.new(-22,0,-2))
-		Dust.clearFootprint(missionFrame,9,8)
+		Dust.clearFootprint(missionFrame,9,8,plot.owner)
 		MissionTerminal.create(plot.model,missionFrame,player)
-		Dust.clearFootprint(plot.padFrame,7,7)
-		if base.purchased.FloorBuilt then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42) end
+		Dust.clearFootprint(plot.padFrame,7,7,plot.owner)
+		if base.purchased.FloorBuilt then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42,plot.owner) end
 		for _,definition in Config.Buildings do
 			if base.purchased[definition.SaveKey]==true then construct(plot,definition,false) end
 		end
@@ -6847,8 +7918,8 @@ local function create(record)
 			if delta.Magnitude>Config.Radius or delta:Dot(frame.LookVector)<-1 then return false end
 			local obstruction=workspace:Raycast(nozzle,delta,params)
 			return not obstruction or (obstruction.Position-point).Magnitude<.5
-		end)
-		if #removed>0 then Economy.collectRobot(record.owner,#removed) end
+		end,{player=record.owner,kind="Robot"})
+		if #removed>0 then Economy.collectRobot(record.owner,#removed);Dust.confirm(record.owner,removed,"Robot") end
 		return #removed
 	end
 	function io.delivering() return record.delivery~=nil end

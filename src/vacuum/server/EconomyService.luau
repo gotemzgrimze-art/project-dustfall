@@ -9,6 +9,8 @@ local Missions=require(game:GetService("ReplicatedStorage").DustfallVacuum.Missi
 local MissionState=require(game:GetService("ReplicatedStorage").DustfallVacuum.MissionState)
 local Levels=require(game:GetService("ReplicatedStorage").DustfallVacuum.LevelConfig)
 local RobotState=require(game:GetService("ReplicatedStorage").DustfallBase.RobotState)
+local Cleaning=require(game:GetService("ReplicatedStorage").DustfallDust.CleaningState)
+local SurfaceIndex=require(game:GetService("ReplicatedStorage").DustfallDust.CleaningSurfaceIndex)
 local name=Config.StoreName..(if RunService:IsStudio() then Config.StudioSuffix else "")
 local DataStores=game:GetService("DataStoreService")
 local store
@@ -17,7 +19,7 @@ type Account={session:string,ready:boolean,busy:boolean,expires:number,status:st
  closing:boolean?,coins:number?,sequence:number?,missionDirty:boolean?,xpDirty:boolean?,
  progression:{version:number,totalXP:number,collectionXP:number}?,
  missions:{version:number,active:string?,progress:number,claimed:{[string]:boolean}}?,
- robots:any,robotDirty:boolean?,
+ robots:any,robotDirty:boolean?,cleaning:any,cleaningDirty:boolean?,
  equipment:{version:number,equipped:string,owned:{[string]:boolean}}?,base:any}
 local accounts: {[any]: Account} = {}
 local shuttingDown=false
@@ -48,6 +50,11 @@ local function publish(player,account)
 		player:SetAttribute("RobotLifetime",if robot then robot.collected else 0)
 		player:SetAttribute("RobotDelivered",if robot then robot.delivered else 0)
 	end
+	if account.cleaning then
+		player:SetAttribute("CleanScore",account.cleaning.manual+account.cleaning.automated)
+		player:SetAttribute("ManualCleanScore",account.cleaning.manual)
+		player:SetAttribute("RobotCleanScore",account.cleaning.automated)
+	end
 	missionAttributes(player,account)
 	if account.progression then
 		local view=Levels.view(account.progression.totalXP)
@@ -64,6 +71,7 @@ local function update(player,account,transform)
 	local snapshot=if account.missions then MissionState.read(account.missions) else nil
 	local xpSnapshot=if account.progression then Levels.read(account.progression) else nil
 	local robotSnapshot=if account.robots then RobotState.read(account.robots) else nil
+	local cleanSnapshot=if account.cleaning then Cleaning.read(account.cleaning,nil,nil,true) else nil
 	-- UpdateAsync returns an extensible versioned profile; Ledger validates it.
 	local outcome: any = nil
 	local reason: string? = nil
@@ -85,6 +93,11 @@ local function update(player,account,transform)
 				end
 				if robotSnapshot then
 					local merged,message=Ledger.robotProgress(old,account.session,robotSnapshot)
+					if not merged then reason=message;return nil end
+					old=merged
+				end
+				if cleanSnapshot then
+					local merged,message=Ledger.cleaningProgress(old,account.session,cleanSnapshot)
 					if not merged then reason=message;return nil end
 					old=merged
 				end
@@ -111,6 +124,10 @@ local function update(player,account,transform)
 		account.robots=RobotState.merge(savedRobots,account.robots)
 		local robot,savedRobot=account.robots.owned.R1,savedRobots.owned.R1
 		account.robotDirty=robot~=nil and savedRobot~=nil and robot.collected>savedRobot.collected
+		local savedClean=Cleaning.read(outcome.cleaning)
+		account.cleaning=Cleaning.merge(savedClean,account.cleaning)
+		account.cleaningDirty=account.cleaning.manual>savedClean.manual or account.cleaning.automated>savedClean.automated
+			or Cleaning.surface(account.cleaning).units>Cleaning.surface(savedClean).units
 	end
 	return outcome,reason
 end
@@ -150,6 +167,30 @@ end
 function Economy.equipment(player)
 	local account=accounts[player]
 	return if Economy.ready(player) then Ledger.equipment({equipment=account.equipment}) else nil
+end
+
+function Economy.cleaning(player)
+ local account=accounts[player]
+ return account and account.cleaning -- Server read-only; immutable snapshots are replaced, never mutated.
+end
+function Economy.confirmCleaning(player,cells,kind)
+ if not Economy.ready(player) then return 0 end
+ local account=accounts[player]
+ local state,added=Cleaning.mark(account.cleaning,cells,kind)
+ if added>0 then account.cleaning=state;account.cleaningDirty=true;publish(player,account) end
+ return added
+end
+function Economy.cleaningMilestones(player)
+ if not Economy.ready(player) then return nil,"Unavailable" end
+ local account=accounts[player]
+ local result,reason=update(player,account,function(old) return Ledger.cleaningMilestones(old,account.session,os.time()) end)
+ if not result then
+  if reason=="SessionLost" then account.ready=false;publish(player,account) end
+  return nil,reason
+ end
+ account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+ publish(player,account)
+ return account.cleaning.surfaces[SurfaceIndex.Key].paid
 end
 
 function Economy.robots(player)
@@ -329,7 +370,7 @@ task.spawn(function()
 	while not shuttingDown do
 		task.wait(Levels.SaveInterval)
 		for player,account in accounts do
-			if Economy.ready(player) and (account.missionDirty or account.xpDirty or account.robotDirty) and not account.busy then
+			if Economy.ready(player) and (account.missionDirty or account.xpDirty or account.robotDirty or account.cleaningDirty) and not account.busy then
 				task.spawn(function()
 					local result,reason=update(player,account,function(old) return Ledger.renew(old,account.session,os.time()) end)
 					if result then account.expires=result.leaseUntil

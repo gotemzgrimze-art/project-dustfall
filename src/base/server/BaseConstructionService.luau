@@ -79,8 +79,8 @@ local function construct(plot,definition,animate)
 	local model
 	if definition.Id=="Garage" then
 		garage=Garage.build(plot);cf=garage.frame;model=garage.model
-		Dust.clearFootprint(cf,24,20)
-		Dust.clearFootprint(cf*CFrame.new(0,0,-13),12,10)
+		Dust.clearFootprint(cf,24,20,plot.owner)
+		Dust.clearFootprint(cf*CFrame.new(0,0,-13),12,10,plot.owner)
 	else model=Factory.stage(plot.model,definition,cf) end
 	if animate then Animation.play(model,plot.frame,definition.Animation) end
 	if plot.cancelled then return end
@@ -130,7 +130,7 @@ function Service.buy(plot)
 			if base then
 				plot.purchased=base.purchased
 				plot.pad:Destroy(); plot.pad=nil
-				if definition.Id=="Floor" then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42) end
+				if definition.Id=="Floor" then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42,plot.owner) end
 				local ok,message=pcall(construct,plot,definition,true)
 				if not ok then warn("Dustfall base assembly: "..tostring(message)); notify(plot,"Construction saved · rejoin to restore"); return end
 				if plot.cancelled then return end
@@ -176,13 +176,13 @@ function Service.add(player)
 		player:SetAttribute("BasePlotSlot",slot)
 		-- The outdoor workstation is reachable even before the free floor is built.
 		local shopFrame=Placement.ground(plot.frame,Vector3.new(10,0,-25))
-		Dust.clearFootprint(shopFrame,12,10)
+		Dust.clearFootprint(shopFrame,12,10,plot.owner)
 		Shop.create(plot.model,shopFrame,player)
 		local missionFrame=Placement.ground(plot.frame,Vector3.new(-22,0,-2))
-		Dust.clearFootprint(missionFrame,9,8)
+		Dust.clearFootprint(missionFrame,9,8,plot.owner)
 		MissionTerminal.create(plot.model,missionFrame,player)
-		Dust.clearFootprint(plot.padFrame,7,7)
-		if base.purchased.FloorBuilt then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42) end
+		Dust.clearFootprint(plot.padFrame,7,7,plot.owner)
+		if base.purchased.FloorBuilt then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42,plot.owner) end
 		for _,definition in Config.Buildings do
 			if base.purchased[definition.SaveKey]==true then construct(plot,definition,false) end
 		end

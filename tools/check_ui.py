@@ -28,13 +28,14 @@ for _,touch in {false,true} do
 for _,viewport in {{320,480},{360,640},{390,760},{600,800},{760,520},{844,320},{1024,768},{1280,720},{1920,1080},{2560,1440}} do
  local w,h=viewport[1],viewport[2]
  local layout=HUDLayout.calculate(w,h,touch)
- for _,name in {"location","coins","progress","nav","shop","storage","sell","menu","navPopup"} do
+ for _,name in {"location","coins","progress","nav","shop","map","score","storage","sell","menu","navPopup"} do
   local r=layout[name]
   assert(r[1]>=0 and r[2]>=0 and r[3]>0 and r[4]>0 and r[1]+r[3]<=w and r[2]+r[4]<=h,"out of bounds: "..name.." at "..w.."x"..h)
  end
- local names={"location","coins","progress","nav","shop","storage","sell"}
+ local names={"location","coins","progress","nav","shop","map","score","storage","sell"}
  for i=1,#names do for j=i+1,#names do assert(not overlaps(layout[names[i]],layout[names[j]]),"overlapping HUD: "..names[i].."/"..names[j]) end end
  if layout.collapsed then assert(not overlaps(layout.navPopup,layout.storage)) end
+ if layout.radar then for _,name in names do assert(not overlaps(layout.radar,layout[name]),"radar overlaps "..name) end end
 end
 end
 local absent=HUDModel.values({},nil,nil)

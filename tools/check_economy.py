@@ -17,11 +17,11 @@ tree = ast.parse((root/'tools/check_moon.py').read_text())
 prefix = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign)
               and any(isinstance(t, ast.Name) and t.id == 'prefix' for t in n.targets))
 parts = [prefix, '''
-game.GetService=function() return {DustfallVacuum=script.Parent,DustfallBase=script.Parent} end
+game.GetService=function() return {DustfallVacuum=script.Parent,DustfallBase=script.Parent,DustfallDust=script.Parent,DustfallMoon=script.Parent} end
 local vectorFrame=CFrame.new
 CFrame.new=function(x,y,z) return vectorFrame(if type(x)=="number" then vec(x,y or 0,z or 0) else x) end
 ''']
-for name, folder, directory in [('ProgressionUnlocks','vacuum','shared'),('LevelConfig','vacuum','shared'),('RobotDefinitions','base','shared'),('RobotState','base','shared'),('BaseConfig','base','shared'), ('BaseRules','base','shared'),
+for name, folder, directory in [('PlanetConfig','moon','shared'),('PlanetSurfaceUtilities','moon','shared'),('PlanetRegionGenerator','moon','shared'),('DustConfig','dust','shared'),('DustGrid','dust','shared'),('MapConfig','dust','shared'),('CleaningSurfaceIndex','dust','shared'),('CleaningState','dust','shared'),('ProgressionUnlocks','vacuum','shared'),('LevelConfig','vacuum','shared'),('RobotDefinitions','base','shared'),('RobotState','base','shared'),('BaseConfig','base','shared'), ('BaseRules','base','shared'),
                         ('EquipmentDefinitions','vacuum','shared'), ('MonetizationConfig','vacuum','shared'), ('MissionDefinitions','vacuum','shared'), ('MissionState','vacuum','shared'), ('VacuumConfig','vacuum','shared'), ('EconomyConfig','vacuum','shared'),
                         ('CoinLedger','vacuum','server'), ('VacuumInventory','vacuum','server')]:
     source = (root/f'src/{folder}/{directory}/{name}.luau').read_text()
@@ -148,7 +148,7 @@ end
 local guid=0
 local getStoreFailures=1
 local fakeGame={GetService=function(_,name)
- if name=="ReplicatedStorage" then return {DustfallVacuum=shared,DustfallBase=shared}
+ if name=="ReplicatedStorage" then return {DustfallVacuum=shared,DustfallBase=shared,DustfallDust=shared}
  elseif name=="Players" then return Players
  elseif name=="RunService" then return {IsStudio=function() return true end}
  elseif name=="HttpService" then return {GenerateGUID=function() guid+=1; return "session_"..guid end}

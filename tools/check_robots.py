@@ -20,7 +20,7 @@ def entry(directory,name):
 for directory,names in [('vacuum/shared',['LevelConfig','ProgressionUnlocks','EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','MissionTerminalRecipe','VacuumShopRecipe','VacuumConfig','EconomyConfig']),
  ('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
  ('base/shared',['RobotDefinitions','RobotState','RobotRecipes','RobotVisualFactory','BaseConfig','BaseRules','BaseRecipes']),
- ('dust/shared',['DustConfig','DustGrid','DustState','DustPlanner','DustSurface']),
+ ('dust/shared',['DustConfig','DustGrid','MapConfig','CleaningSurfaceIndex','CleaningState','SurfaceCoordinates','MapLandmarks','DustState','DustPlanner','DustSurface']),
  ('vacuum/server',['CoinLedger','EconomyService','VacuumInventory','SellService','ProgressionService']),
  ('dust/server',['DustService']),('base/server',['BasePlacementUtils','BaseModelFactory','ConstructionAnimationController','PurchasePadController','RobotGarage','RobotNavigation','RobotMachine','RobotService'])]:
     for name in names:module(directory,name)
@@ -28,6 +28,7 @@ for directory,names in [('vacuum/shared',['LevelConfig','ProgressionUnlocks','Eq
 # Use the real services here too, with their ordinary dependencies.
 for name in ['PassEntitlementService','EquipmentService','MissionService','VacuumShopTerminal','MissionTerminal']:module('vacuum/server',name)
 module('base/server','BaseConstructionService')
+module('dust/server','CleaningStatisticsService')
 parts.append(r'''
 local Ledger,Levels,Config=modules.CoinLedger,modules.LevelConfig,modules.RobotDefinitions.R1
 local Definitions,State,Rules=modules.RobotDefinitions,modules.RobotState,modules.BaseRules
@@ -116,6 +117,7 @@ task.spawn(Economy.open,a);task.spawn(Economy.open,b);advance(.05)
 modules.EquipmentService.start(function() end);modules.MissionService.start();modules.SellService.start();modules.ProgressionService.start()
 ''')
 entry('dust/server','DustLayer.server')
+entry('dust/server','Exploration.server')
 parts.append(r'''
 local Base,Robots=modules.BaseConstructionService,modules.RobotService
 local notices=Instance.new('RemoteEvent');Base.start(bases,notices);Base.add(a);advance(.05)
@@ -165,6 +167,8 @@ local accepted
 task.spawn(function() accepted=Economy.missionAction(a,'Accept','FirstSweep') end);advance(.1)
 assert(accepted and a:GetAttribute('MissionActive')=='FirstSweep')
 -- Execute the real navigation, machine, resource ledger and delivery together.
+advance(.3)
+local beforeScore=a:GetAttribute('CleanScore')
 local beforeXP=a:GetAttribute('TotalXP')
 local beforeDust=a:GetAttribute('Dust')
 local manualMissions=a:GetAttribute('MissionProgress')
@@ -182,6 +186,7 @@ end
 assert((a:GetAttribute('RobotDelivered') or 0)>=60,'Robot failed full loop: '..record.robot.state..' cargo '..tostring(a:GetAttribute('RobotCargo'))..' warnings '..table.concat(warnings,' | '))
 assert(seen.DEPLOYING and seen.SEARCHING and seen.TRAVELING and seen.CLEANING and seen.RETURNING and seen.UNLOADING)
 assert(removed==a:GetAttribute('RobotLifetime') and a:GetAttribute('RobotCargo')<=60)
+assert(a:GetAttribute('CleanScore')==beforeScore+removed and a:GetAttribute('RobotCleanScore')==removed)
 assert(a:GetAttribute('Coins')==2000+a:GetAttribute('RobotDelivered'))
 assert(a:GetAttribute('TotalXP')==beforeXP and a:GetAttribute('Dust')==beforeDust and a:GetAttribute('MissionProgress')==manualMissions)
 assert(record.robot.battery<100 and (record.robot.frame.Position-record.dock.Position).Magnitude<1)
@@ -208,7 +213,7 @@ assert(store.records.player_1.robots.owned.R1.collected==collected+12)
 Base.remove(a);task.spawn(Economy.close,a);advance(.1);a.Parent=nil
 local saved=store.records.player_1
 local returning,returnRoot=newPlayer(1,0);store.records.player_1=saved;Players.LocalPlayer=returning
-Inventory.add(returning);task.spawn(Economy.open,returning);advance(.05)
+Inventory.add(returning);task.spawn(Economy.open,returning);Players.PlayerAdded:Fire(returning);advance(.4)
 Base.add(returning);advance(.05)
 record=Robots.records[returning]
 assert(record and record.robot and returning:GetAttribute('RobotCargo')==12)

@@ -118,8 +118,8 @@ local function create(record)
 			if delta.Magnitude>Config.Radius or delta:Dot(frame.LookVector)<-1 then return false end
 			local obstruction=workspace:Raycast(nozzle,delta,params)
 			return not obstruction or (obstruction.Position-point).Magnitude<.5
-		end)
-		if #removed>0 then Economy.collectRobot(record.owner,#removed) end
+		end,{player=record.owner,kind="Robot"})
+		if #removed>0 then Economy.collectRobot(record.owner,#removed);Dust.confirm(record.owner,removed,"Robot") end
 		return #removed
 	end
 	function io.delivering() return record.delivery~=nil end
