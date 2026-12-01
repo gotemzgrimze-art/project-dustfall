@@ -43,6 +43,8 @@ A sale locks the live inventory, saves collected dust and all other dirty gamepl
 
 Final release also records its session token. A lost release response can therefore be retried without reintroducing the old inventory or blocking a confirmed release. A newer session always takes precedence.
 
+Concurrent close callers now share one operation result (`done`, `success`, `reason`). Registry removal is never evidence of save success. Failed closes retain the frozen account and inventory snapshot; the scheduler retries a bounded batch after `SaveRetrySeconds` while the server is running. Each waiter keeps the result of its original attempt even if a later retry succeeds. Completed results remain associated with that Player session through weak keys. Shutdown joins an in-flight close, or starts another attempt for a previously failed close. If the session token has been taken over, retries cannot overwrite the new owner; the failed frozen state remains quarantined in memory. A process exit still ends all memory retention.
+
 ## Full-Moon masks and size measurement
 
 The current sphere has **1,572,864 logical cells**, divided into **6,144 chunks of 256 cells**. Each touched chunk stores a 64-character hexadecimal bit mask; untouched chunks have no entry. The renderer reconstructs from those logical masks, so unloading/recreating visual chunks cannot regrow saved dust.
@@ -56,6 +58,8 @@ Old surface generations and unpruned receipt history remain preserved and may gr
 ## Shared-world limitation
 
 The actual game currently creates one shared Moon per server. Every profile's **personal masks persist**, and joining restores their union into that server's shared surface. A fresh server imports joining players' masks, not every account in the universe. Score and personal restoration milestones persist separately from the shared-world percentage. Separate player planets and globally synchronized restoration are not implemented by this save update. See [exploration semantics](LUNAR_EXPLORATION.md).
+
+The targeted two-profile audit confirms that this is NOT private surface isolation. Joining A removes A's saved dust for B as well, and B cannot collect those cells again. Joining B unions B's mask without overwriting A's profile, and overlapping mask bits increase world totals only once. Only the winning live cleaner receives resources/score. Personal percentages represent attributed contribution, so they need not equal the visible shared surface. The safe future correction is a server-owned world identifier with a distinct dust state for each owned Moon; mask restoration and delta/snapshot replication must target that matching world. Client-only dust masking or copying the global union into every profile would break accounting. No planetary rewrite or data migration is performed by this audit.
 
 Owned protected construction footprints persist as non-score restoration exemptions. This avoids an unreachable 100% milestone under a saved building. They grant no inventory, XP or Clean Score. Legacy totals with no historical cell locations remain totals; locations are not fabricated.
 

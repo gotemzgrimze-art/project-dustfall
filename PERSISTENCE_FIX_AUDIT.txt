@@ -1,0 +1,122 @@
+PROJECT DUSTFALL — PERSISTENCE FIX AND SHARED-MOON AUDIT
+
+SAVE BUG: FIXED IN CODE
+
+Root cause:
+Concurrent close callers waited for account removal, then treated that removal
+as success. The primary caller removed the account even after its save failed.
+
+Exact fix:
+- One shared close-operation object stores completion, success and failure reason.
+- Every overlapping caller waits for and returns that operation's actual result.
+- Removing an account is no longer evidence of persistence success.
+- Successful completion removes the account and retains the confirmed result
+  for subsequent callers using the same Player session object.
+- A failed attempt retains the frozen inventory, XP, masks and robot state in
+  memory. A background retry uses the existing session-locked UpdateAsync path.
+- Each retry is bounded and serialized. A later successful retry does not change
+  the false result already observed by callers of the earlier failed attempt.
+- PlayerRemoving and BindToClose share the same operation. Shutdown can also
+  retry a previously completed failure.
+- A stolen/expired session never authorizes overwriting a newer session owner.
+
+SHARED-MOON DATA ISOLATION: PROFILE DATA YES; VISIBLE WORLD NO
+
+The actual code has one DustService.state for the whole server. Saved personal
+masks are restored into that one state. DustRestored and DustChanges replicate
+that shared state to all clients.
+
+Audit answers:
+
+1. Can A's saved cells remove dust for B?
+   YES. The shared surface is the union of joining profiles' masks. This is
+   confirmed behavior and prevents treating this as isolated personal Moons.
+
+2. Can B collect a cell A has already removed?
+   NO, in the current shared server. The authoritative removed bit rejects it.
+   Consequently another player's restoration can reduce B's available work.
+
+3. Can restoration overwrite another profile's progress?
+   The tests found NO such overwrite. Restoration adds bits to the world; it
+   does not copy the union into another player's saved masks, score or rewards.
+   A second profile joining and the first departing preserve both profiles.
+
+4. Do personal percentages match the visible world?
+   NOT NECESSARILY. Personal percentages track attributed restoration (including
+   owned construction exemptions). Visible percentages describe the shared
+   union. Both are labeled separately, but this is not private-world isolation.
+
+5. Can two players receive rewards for the same live physical cell?
+   NO in the exercised production-code tests. The first removal sets the bit
+   without yielding; the second sees it removed. Confirmation belongs to the
+   winning player and can be consumed only once. Imported bits award no new
+   inventory, score, Coins or milestones to other players.
+
+6. What happens when B joins after A?
+   B's mask is unioned into the existing surface. Duplicate bits do not increase
+   totals twice. All clients receive the updated shared snapshot. A's profile
+   remains unchanged. Visible progress may increase for A without personal credit.
+
+Safest correction for eventual personal Moons:
+Give each server-owned Moon instance its own world identifier and dust state.
+Restore an owner's mask only into that matching Moon. Validate every cleaner
+against the target Moon and permissions; scope snapshots/deltas and statistics
+to that world. Preserve personal contribution/reward data separately. Do not
+copy the shared union into all profiles or use client-only personal dust as a
+shortcut. Those approaches could invent progress or duplicate resource rewards.
+
+This task does not replace the planet architecture. No cross-profile persistent
+data corruption was reproduced, so a broad planetary rewrite was not required
+to fix the close bug. Shared-surface interference remains an explicit limitation.
+
+FILES CHANGED
+
+- src/vacuum/server/EconomyService.luau
+- tools/check_persistence.py
+- tools/check_exploration.py
+- studio/InstallLargeMoon.luau (regenerated from current source)
+- docs/PERSISTENCE.md
+- PERSISTENCE_FIX_AUDIT.txt
+
+REGRESSION COVERAGE
+
+The persistence suite now covers concurrent failed closes, repeated failed
+calls, one bounded request batch, retained state after live inventory teardown,
+background recovery, overlapping lost-release responses, and PlayerRemoving
+overlapping BindToClose under both successful saves and persistent failures.
+It checks that each profile has at most one active write, that failed callers
+both return false, and that subsequent confirmed success does not alter those
+earlier results. Existing failed-sale/reconnect and receipt idempotency tests
+continue to check that currency and stored dust cannot be duplicated.
+
+The exploration suite now covers staggered two-profile restoration, overlapping
+masks counted once, replicated union state, immutable other-player profiles,
+departure, blocked recleaning, competing cleaners, wrong-player/replayed
+confirmation rejection, saved-mask isolation and no imported rewards.
+
+VALIDATION AND LIMITS
+
+PASS: Rojo build of default.project.json to /tmp/DustfallSaveFix.rbxlx.
+PASS: compilation of all 190 active Luau source files.
+PASS: all 17 existing automated suites (including the extended regressions):
+  exploration, persistence, moon, robots, monetization, equipment, economy,
+  progression, missions, gameplay, base, ui, vacuum, client_lifecycle,
+  storage_feedback, dust, dust_visuals.
+PASS: standalone analysis has no additional diagnostics beyond missing Roblox
+  engine definitions. Full Roblox-aware type/API analysis remains unverified.
+PASS: git diff --check.
+
+The original concurrent-failure regression now returns false for BOTH callers.
+Successful overlapping close/release retry returns true for both callers only
+after durable acknowledgement. The shutdown outage regression returns false.
+The shared-world audit confirms visible interference and profile isolation as
+described above; its passing result does not mean private Moon isolation exists.
+
+All gameplay tests use explicit engine/cloud doubles. No actual Roblox Studio gameplay or live cloud shutdown was
+tested. Native multiplayer replication, streaming, server handoff, failure
+recovery under real service throttling and shutdown timing require acceptance
+testing in a published isolated Roblox test experience.
+
+Retained RAM cannot survive process termination. A prolonged DataStore outage
+or hard crash can still lose changes since the last acknowledged checkpoint.
+This fix does not establish production readiness from mock tests alone.

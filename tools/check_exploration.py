@@ -327,6 +327,57 @@ assert(invalid:GetAttribute('CleaningReady')==false and invalid:GetAttribute('Co
 local _,invalidPoint=modules.DustSurface.sample(vec(-.2,1,-.1).Unit)
 assert(#Dust.cleanAt(invalidPoint,3,1,nil,{player=invalid,kind='Manual'})==0)
 print('PASS: actual automatic milestone service persists payout/flags once despite three lost responses, does not re-notify/reward on rejoin, and fails closed on inconsistent saved geographic counts')
+-- Isolated shared-world audit fixture. Only this test resets the global world.
+-- It deliberately documents the current union behavior, not private Moon isolation.
+Dust.state=modules.DustState.new()
+Stats.world={removed=0,regions={0,0,0,0,0},heat={}}
+local ownerA=newPlayer(701,41)
+local ownerB=newPlayer(702,52)
+local maskA=State.mark(State.read(nil),{{1,70,70}},'Manual')
+local maskB=State.mark(State.read(nil),{{1,70,70},{1,71,70}},'Manual')
+store.records.player_701.cleaning=maskA
+store.records.player_702.cleaning=maskB
+local resetCount=0
+local restoredReplica
+Replicated.DustfallDust.DustRestored.OnClientEvent:Connect(function(data)
+ resetCount+=1;restoredReplica=modules.DustState.fromSnapshot(data)
+end)
+Players.PlayerAdded:Fire(ownerA);advance(.5)
+assert(ownerA:GetAttribute('CleaningReady') and Dust.state:removed(1,70,70) and Stats.world.removed==1)
+assert(not Dust.state:removed(1,71,70))
+local savedA=services.HttpService:JSONEncode(Economy.cleaning(ownerA))
+Players.PlayerAdded:Fire(ownerB);advance(.5)
+assert(ownerB:GetAttribute('CleaningReady') and resetCount==2)
+assert(Dust.state:removed(1,70,70) and Dust.state:removed(1,71,70) and Stats.world.removed==2)
+assert(restoredReplica:removed(1,70,70) and restoredReplica:removed(1,71,70))
+assert(services.HttpService:JSONEncode(Economy.cleaning(ownerA))==savedA,'Joining B overwrote A profile')
+assert(State.surface(Economy.cleaning(ownerA)).units==1 and State.surface(Economy.cleaning(ownerB)).units==2)
+local summaryA,summaryB=Stats.summary(ownerA,true),Stats.summary(ownerB,true)
+assert(summaryA.World==summaryB.World and summaryA.World==2)
+local personalA,personalB=0,0
+for i=1,5 do personalA+=summaryA.Personal[i];personalB+=summaryB.Personal[i] end
+assert(personalA==1 and personalB==2,'Shared holes must not become personal credit')
+local _,pointA=modules.DustSurface.sample(modules.DustGrid.direction(1,70.5,70.5))
+assert(#Dust.cleanAt(pointA,.01,1,nil,{player=ownerB,kind='Manual'})==0)
+assert(ownerB:GetAttribute('CleanScore')==2 and ownerB:GetAttribute('Dust')==0)
+-- Two valid actors compete for one previously untouched physical cell.
+local _,freshPoint=modules.DustSurface.sample(modules.DustGrid.direction(1,75.5,70.5))
+local won=Dust.cleanAt(freshPoint,.01,1,nil,{player=ownerA,kind='Manual'})
+local lost=Dust.cleanAt(freshPoint,.01,1,nil,{player=ownerB,kind='Manual'})
+assert(#won==1 and #lost==0)
+Inventory.collect(ownerA,1);assert(Dust.confirm(ownerB,won,'Manual')==false)
+assert(Dust.confirm(ownerA,won,'Manual') and not Dust.confirm(ownerA,won,'Manual'))
+assert(ownerA:GetAttribute('Dust')==1 and ownerA:GetAttribute('CleanScore')==2)
+assert(ownerB:GetAttribute('Dust')==0 and ownerB:GetAttribute('CleanScore')==2)
+local savedB=services.HttpService:JSONEncode(Economy.cleaning(ownerB))
+task.spawn(Economy.save,ownerA);task.spawn(Economy.save,ownerB);advance(.1)
+assert(State.surface(store.records.player_701.cleaning).units==2)
+assert(State.surface(store.records.player_702.cleaning).units==2)
+Players.PlayerRemoving:Fire(ownerA);ownerA.Parent=nil;advance(.2)
+assert(Dust.state:removed(1,75,70),'Departure redusted another player’s visible world')
+assert(services.HttpService:JSONEncode(Economy.cleaning(ownerB))==savedB)
+assert(ownerB:GetAttribute('Coins')==52 and next(State.surface(Economy.cleaning(ownerB)).paid)==nil)
+print('PASS: shared-Moon audit reproduces cross-player visible union/blocked recleaning; second join and departure preserve other profiles, overlap counts once, replicas agree, only winning cleaner receives dust/score, no free milestones/Coins')
 print('NOT TESTED: native Roblox physics/rendering/input, live persistence, streaming, actual glass/viewport/radar appearance or multiplayer performance')
 ''')
 with tempfile.TemporaryDirectory(prefix='dustfall-exploration-check-') as directory:

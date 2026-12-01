@@ -147,9 +147,10 @@ function store:UpdateAsync(key,transform)
  if lost>0 then lost-=1;error('Lost final release response') end
  return result
 end
-local closed
-task.spawn(function() closed=Economy.close(b) end);advance(1)
-assert(closed and store.records.player_810.sessionId==nil)
+local closed,closedTogether
+task.spawn(function() closed=Economy.close(b) end);advance(.1)
+task.spawn(function() closedTogether=Economy.close(b) end);advance(1)
+assert(closed and closedTogether and store.records.player_810.sessionId==nil)
 store.UpdateAsync=update
 
 -- Another server cannot claim before the lease; stale writers cannot save after takeover.
@@ -219,27 +220,66 @@ function store:UpdateAsync(key,transform)
  if key=='player_1005' then error('Injected prolonged final-save outage') end
  return update(self,key,transform)
 end
-local finalResult
-task.spawn(function() finalResult=Economy.close(doomed) end);advance(2)
+local finalResult,concurrentResult,finalReason,concurrentReason
+local attempts=0
+local failingUpdate=store.UpdateAsync
+function store:UpdateAsync(key,transform)
+ if key=='player_1005' then attempts+=1 end
+ return failingUpdate(self,key,transform)
+end
+task.spawn(function() finalResult,finalReason=Economy.close(doomed) end);advance(.1)
+task.spawn(function() concurrentResult,concurrentReason=Economy.close(doomed) end);advance(2)
 assert(finalResult==false and store.records.player_1005.Coins==77)
+assert(concurrentResult==false and concurrentReason==finalReason)
+assert(attempts==Config.MaxSaveAttempts,'Overlapping callers started conflicting saves')
+assert(Economy.close(doomed)==false,'A repeated close must retain the failed result')
 assert(store.records.player_1005.inventory.collected==0 and store.records.player_1005.sessionId~=nil)
 assert(doomed:GetAttribute('SaveStatus')~='Saved')
 local logged=false
 for _,message in warnings do if message:find('final save NOT confirmed for 1005',1,true) then logged=true end end
 assert(logged)
+Players.PlayerRemoving:Fire(doomed);doomed.Parent=nil
 store.UpdateAsync=update
-print('PASS: exhausted final-save retries report failure honestly, retain the last durable data and lease, and never invent a successful shutdown save')
+advance(Config.SaveRetrySeconds+1)
+assert(store.records.player_1005.sessionId==nil and store.records.player_1005.inventory.collected==2)
+assert(State.surface(store.records.player_1005.cleaning).units==2)
+assert(store.records.player_1005.progression.collectionXP==2 and store.records.player_1005.Coins==77)
+assert(Economy.close(doomed)==true,'Confirmed background retry result was not retained')
+assert(finalResult==false and concurrentResult==false,'Later success changed an earlier attempt result')
+print('PASS: overlapping/repeated failed closes return the same false result, run one bounded save batch, retain frozen inventory/XP/masks, and recover through one confirmed retry')
 
 -- Normal shutdown waits for all profiles concurrently and includes unbanked cargo.
 local endPlayer,endRoot=newPlayer(1002,17)
 Players.PlayerAdded:Fire(endPlayer);advance(.5)
 collect(endPlayer,vec(.3,1,.2),3)
+local shutdownFailure=newPlayer(1006,91)
+Players.PlayerAdded:Fire(shutdownFailure);advance(.5)
+collect(shutdownFailure,vec(.4,1,.27),1)
 assert(shutdown)
+local activeByKey,peakByKey={},{}
+function store:UpdateAsync(key,transform)
+ activeByKey[key]=(activeByKey[key] or 0)+1
+ peakByKey[key]=math.max(peakByKey[key] or 0,activeByKey[key])
+ task.wait(.2)
+ activeByKey[key]-=1
+ if key=='player_1006' then error('Injected shutdown outage') end
+ return update(self,key,transform)
+end
+local removalResult,failedRemoval
+Players.PlayerRemoving:Fire(endPlayer)
+Players.PlayerRemoving:Fire(shutdownFailure)
+task.spawn(function() removalResult=Economy.close(endPlayer) end)
+task.spawn(function() failedRemoval=Economy.close(shutdownFailure) end)
 task.spawn(shutdown);advance(25)
+assert(removalResult==true and Economy.close(endPlayer)==true)
+assert(failedRemoval==false and Economy.close(shutdownFailure)==false)
+assert(store.records.player_1006.sessionId~=nil and store.records.player_1006.inventory.collected==0)
+assert(store.records.player_1006.Coins==91)
+for _,peak in peakByKey do assert(peak==1,'Shutdown/removal started conflicting profile writes') end
 assert(store.records.player_1002.sessionId==nil and store.records.player_1002.inventory.collected==3)
 assert(store.records.player_1002.Coins==17)
 assert(store.records.player_1002.progression.collectionXP==3 and State.surface(store.records.player_1002.cleaning).units==3)
-print('PASS: actual BindToClose saves unbanked inventory/XP/masks concurrently and releases sessions; no offline Coins')
+print('PASS: PlayerRemoving overlaps actual BindToClose with one write per profile, consistent true/false outcomes under success/outage, durable inventory/XP/masks, no offline Coins')
 print('NOT TESTED: native Roblox DataStore/JSON serialization, live server handoff/shutdown timing, service outages, Studio visuals/physics or real Marketplace transactions')
 ''')
 with tempfile.TemporaryDirectory(prefix='dustfall-persistence-check-') as directory:

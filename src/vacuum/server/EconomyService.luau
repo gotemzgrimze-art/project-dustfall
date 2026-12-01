@@ -17,12 +17,15 @@ local DataStores=game:GetService("DataStoreService")
 local store
 local Economy={}
 type Account={session:string,ready:boolean,busy:boolean,expires:number,status:string,
- closing:boolean?,closeRunning:boolean?,closeDeadline:number?,finalInventory:any,inventoryReady:boolean?,savedInventoryRevision:number?,nextSave:number?,nextRefresh:number?,lastBytes:number?,coins:number?,sequence:number?,missionDirty:boolean?,xpDirty:boolean?,
+ closing:boolean?,closeOperation:any,nextCloseRetry:number?,closeDeadline:number?,finalInventory:any,inventoryReady:boolean?,savedInventoryRevision:number?,nextSave:number?,nextRefresh:number?,lastBytes:number?,coins:number?,sequence:number?,missionDirty:boolean?,xpDirty:boolean?,
  progression:{version:number,totalXP:number,collectionXP:number}?,
  missions:{version:number,active:string?,progress:number,claimed:{[string]:boolean}}?,
  robots:any,robotDirty:boolean?,cleaning:any,cleaningDirty:boolean?,
  equipment:{version:number,equipped:string,owned:{[string]:boolean}}?,base:any}
 local accounts: {[any]: Account} = {}
+-- Player objects distinguish sessions; weak keys avoid retaining departed players
+-- once callers and the engine no longer reference them.
+local closeResults=setmetatable({},{__mode="k"})
 local shuttingDown=false
 
 local function missionAttributes(player,account)
@@ -410,13 +413,20 @@ function Economy.freeze(player)
 end
 function Economy.close(player)
  local account=accounts[player]
- if not account then return true end
- Economy.freeze(player)
- if account.closeRunning then
-  while accounts[player]==account and os.clock()<account.closeDeadline do task.wait(.1) end
-  return accounts[player]~=account
+ if not account then
+  local previous=closeResults[player]
+  if previous then return previous.success,previous.reason end
+  return false,"NotLoaded"
  end
- account.closeRunning=true
+ Economy.freeze(player)
+ local operation=account.closeOperation
+ if operation then
+  -- Every waiter observes THIS attempt's result, even if a later retry starts.
+  while not operation.done do task.wait(.1) end
+  return operation.success,operation.reason
+ end
+ operation={done=false,success=false}
+ account.closeOperation=operation
  while account.busy and os.clock()<account.closeDeadline do task.wait(.1) end
  local result,reason
  if not account.busy and os.clock()<account.closeDeadline then
@@ -425,10 +435,17 @@ function Economy.close(player)
  if not result then
   warn("Dustfall final save NOT confirmed for "..player.UserId..": "..tostring(reason or "Deadline"))
  end
- -- A failed final write retains the durable lease until expiry. Never overwrite
- -- a newer server or invent a successful release to unblock a reconnect.
- if accounts[player]==account then accounts[player]=nil end
- return result~=nil
+ operation.success,operation.reason=result~=nil,if result then nil else reason or "Deadline"
+ operation.done=true
+ closeResults[player]=operation
+ if result then
+  if accounts[player]==account then accounts[player]=nil end
+ else
+  -- Keep frozen inventory/masks/cargo until a confirmed retry. Never release
+  -- ownership locally merely because the bounded request batch failed.
+  account.nextCloseRetry=os.clock()+Config.SaveRetrySeconds
+ end
+ return operation.success,operation.reason
 end
 
 local function dirty(player,account)
@@ -456,7 +473,17 @@ task.spawn(function()
  while not shuttingDown do
   task.wait(1)
   for player,account in accounts do
-   if not account.ready or account.closing or account.busy then continue end
+   if account.closing then
+    local operation=account.closeOperation
+    if operation and operation.done and not operation.success and operation.reason~="SessionLost"
+     and not account.busy and os.clock()>=(account.nextCloseRetry or math.huge) then
+     account.closeOperation=nil
+     account.closeDeadline=os.clock()+Config.CloseTimeout
+     task.spawn(Economy.close,player)
+    end
+    continue
+   end
+   if not account.ready or account.busy then continue end
    local due=if dirty(player,account) then account.nextSave else account.nextRefresh
    if os.clock()<(due or math.huge) then continue end
    account.nextSave=os.clock()+Config.SaveRetrySeconds
@@ -473,7 +500,14 @@ end)
 
 game:BindToClose(function()
 	shuttingDown=true
-	for player in accounts do task.spawn(Economy.close,player) end
+	for player,account in accounts do
+  local operation=account.closeOperation
+  if operation and operation.done and not operation.success and not account.busy then
+   account.closeOperation=nil
+   account.closeDeadline=os.clock()+Config.CloseTimeout
+  end
+  task.spawn(Economy.close,player)
+ end
 	local deadline=os.clock()+Config.CloseTimeout+1
 	while next(accounts) and os.clock()<deadline do task.wait(0.1) end
 end)
