@@ -1,6 +1,7 @@
 local Players=game:GetService("Players")
 local RunService=game:GetService("RunService")
 local Input=game:GetService("UserInputService")
+local Actions=game:GetService("ContextActionService")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum")
 local Config=require(Shared.VacuumConfig)
 local Definitions=require(Shared.EquipmentDefinitions)
@@ -68,6 +69,14 @@ local function bind(tool)
 end
 
 Input.WindowFocusReleased:Connect(stop)
+Actions:BindAction("DustfallVacuumHold",function(_,state)
+ if state==Enum.UserInputState.Begin then
+  if boundTool and not Input:GetFocusedTextBox() then held=true;intent:FireServer(true) end
+ elseif state==Enum.UserInputState.End or state==Enum.UserInputState.Cancel then stop() end
+ return Enum.ContextActionResult.Sink
+end,true,Enum.KeyCode.ButtonR2)
+Actions:SetTitle("DustfallVacuumHold","Clean")
+Actions:SetPosition("DustfallVacuumHold",UDim2.new(1,-76,1,-220))
 local characterConnections={}
 local function watchCharacter(character)
 	bind(nil)
@@ -124,6 +133,8 @@ RunService.Heartbeat:Connect(function(dt)
 	local mine=player.Character and player.Character:FindFirstChildOfClass("Tool")
 	if mine and not isVacuum(mine) then mine=nil end
 	bind(mine)
+	local touchButton=Actions:GetButton("DustfallVacuumHold")
+	if touchButton then touchButton.Visible=mine~=nil end
 	if held and mine then intent:FireServer(true) end
 	local seen={}
 	for _,owner in Players:GetPlayers() do

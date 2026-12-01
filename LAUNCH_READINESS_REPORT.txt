@@ -1,0 +1,196 @@
+PROJECT DUSTFALL — PRE-LAUNCH READINESS
+
+IMPLEMENTED AND CODE-VERIFIED
+
+- The concurrent-close fix is retained. Overlapping callers share a real save
+  result, failed frozen data remains retryable and retries retain session locks.
+- Live servers now admit only the first player identity for the server lifetime.
+  A second identity is rejected before profile loading or personal-mask import.
+  Even after the first player leaves, that used surface is not reassigned.
+  Set Creator Hub Max Players to 1 as the matching primary release setting.
+  Studio multiplayer is an explicit audit-only override in EconomyConfig;
+  headless multiplayer regression fixtures explicitly disable the solo guard.
+- Saved optional onboarding observes real equip, 10 confirmed manual dust units,
+  a committed sale, the completed floor assembly flag and final acknowledgement.
+  Skip and completion save through the existing profile, with no tutorial reward
+  economy. Invalid action payloads cannot set tutorial counters or stage.
+- The first sale uses the real Sell Dust HUD: the physical collector is not
+  available until Floor/Walls/Roof/Collector construction. The guide explains
+  that order. Existing completed floors are recognized after reconstruction.
+- Loading feedback waits for actual world/data/restored-cell/controller states.
+  No fake progress percentage is used. Terrain errors are surfaced; prolonged
+  waits explain retry behavior and offer overlay dismissal. Dismissal does not
+  bypass server data readiness or discard saved progress.
+- Existing glass HUD, original space skybox and Moon remain in place. Tutorial
+  can collapse, skip or hide while menus open; it does not disable movement.
+- Explicit RT/R2 and touch hold-to-clean uses the existing vacuum intent/rate
+  validation. Grounded jump instructions adapt to touch/controller devices.
+- Unconfigured paid offers no longer render purchase cards or premium previews.
+  One Shop icon remains. Real configured offers still query local Roblox prices,
+  prompt only after a click and use the existing receipt/entitlement backend.
+- Pass verification has a documented UserOwnsGamePassAsync fallback for engines
+  without the optional richer entitlement query. Failure grants no access;
+  saved preference/ownership booleans cannot substitute for current verification.
+- Equipment, mission and construction pricing is unchanged. See the configurable
+  source tables and release/BALANCE_REVIEW.txt for exact values and pacing risks.
+- Source/gameplay GLB and original WAV files exist. Five asset suites validate
+  their geometry/material groups/manifests; this is not proof of Studio import.
+- Original illustrated icon concept is saved under assets/release. It is labeled
+  as branding artwork and is not represented as a gameplay screenshot. Complete
+  copy, thumbnail compositions and screenshot requirements are in
+  release/PUBLISHING_COPY.txt, including the built-in imagegen prompt.
+
+Verification actually executed:
+- rojo build default.project.json -o /tmp/DustfallPrelaunch.rbxlx: PASS.
+- All 191 active Luau files through luau-compile: PASS.
+- All 18 suites PASS: moon, exploration, persistence, release, robots,
+  monetization, equipment, economy, progression, missions, gameplay, base, ui,
+  vacuum, client_lifecycle, storage_feedback, dust, dust_visuals.
+- Five asset suites PASS: vacuum_assets, base_assets, equipment_assets,
+  prismatic_assets, robot_assets, using the project Python environment.
+- Standalone analyze_moon.py: no additional diagnostics beyond missing Roblox
+  engine definitions. Full Roblox-aware type analysis remains NOT TESTED.
+- git diff --check: PASS.
+
+The existing 17 suites plus tools/check_release.py exercise the real production code
+with explicit engine/cloud doubles. The new suite covers tutorial transitions,
+invalid actions, skip/completion/rejoin, solo admission, pass API fallback,
+loading failure/wait/readiness and tutorial UI lifecycle. Controller hold/release
+and hidden unconfigured storefronts have dedicated regression assertions.
+
+Files created:
+  src/moon/client/ReleaseUI.luau
+  tools/check_release.py
+  assets/release/ProjectDustfall_Icon_Concept.png
+  release/PUBLISHING_COPY.txt
+  release/BALANCE_REVIEW.txt
+  LAUNCH_READINESS_REPORT.txt
+Files modified:
+  README.md
+  src/base/server/BaseConstructionService.luau
+  src/dust/server/Exploration.server.luau
+  src/moon/client/LiquidGlassHUD.luau
+  src/moon/client/MonetizationShop.luau
+  src/moon/client/Moon.client.luau
+  src/moon/server/Moon.server.luau
+  src/vacuum/client/Vacuum.client.luau
+  src/vacuum/server/CoinLedger.luau
+  src/vacuum/server/EconomyService.luau
+  src/vacuum/server/PassEntitlementService.luau
+  src/vacuum/server/Vacuum.server.luau
+  src/vacuum/shared/EconomyConfig.luau
+  studio/InstallLargeMoon.luau
+  tools/check_client_lifecycle.py
+  tools/check_monetization.py
+  tools/gameplay_runtime.luau
+
+IMPLEMENTED BUT NOT GAMEPLAY-VERIFIED
+
+- Full 600-stud Moon generation, crater voxel collision, gravity, camera, actual
+  spawning and underside navigation; automated mathematical checks still pass.
+- Native tutorial text fit, safe-area placement, controller selection, touch
+  buttons and the optional guide's interaction with CoreGui and menus.
+- Real Tool grip, real mesh loading/EditableMesh memory limits, transparent
+  chamber depth sorting and fallback geometry appearance.
+- Live DataStore outages, shutdown deadlines, cross-server rejoin and current
+  premium pass/refund/trial behavior. Full Roblox-aware type analysis is absent.
+- Actual startup duration and frame time on PC/tablet/phone. Runtime terrain
+  generation and a nearly complete restoration mask may take significant time.
+- Real robot terrain travel/avoidance/return/unload and construction reachability.
+- Any real Roblox Marketplace transaction or product price personalization.
+
+RELEASE BLOCKERS
+
+1. Public release still requires native Studio/published-test acceptance. No
+   manual Roblox gameplay testing was performed in this environment.
+2. Multiplayer launch is blocked by the single global DustService.state. Saved
+   masks currently form a server-visible union. Personal profile masks/rewards
+   remain separate in tests, but one player's restored holes affect everybody.
+   The solo live guard is a constrained release mode, not a private-planet system.
+   Future multiplayer must use distinct owner/world dust states and replication.
+3. Creator Hub Max Players has NOT been changed from this environment. It must
+   be set to 1 before solo playtesting/release; otherwise extra joiners are kicked.
+4. All three Developer Product IDs and the premium pass ID remain 0. Paid offers
+   are deliberately hidden. Free-only testing can proceed, but monetized release
+   requires correct same-experience IDs, actual verification and transaction tests.
+5. Mesh files exist, but their imported/uploaded Roblox templates and permissions
+   are unverified. Fallback geometry is functional/provisional, not a claim of
+   final imported asset quality. A finished base can use 574 fallback decorative
+   Parts before colliders/supports; profile draw calls on mobile or import meshes.
+6. Vacuum/start/stop/construction/mission sound IDs are empty. Original motor WAVs
+   exist locally, but require authorized uploads and moderation. Silent hooks are
+   safe for testing; complete sound design remains unfinished.
+7. Hard crashes or cloud outages can lose changes after the last acknowledged
+   checkpoint. Retained memory cannot outlive process shutdown. Mock success does
+   not establish production save reliability.
+
+Performance review:
+- Dust uses compact logical masks and bounded visual LOD rather than millions
+  of Parts. Successful removals update incremental statistics, not global scans.
+- Vacuum targeting is tick/rate/capacity bounded. Robots use local navigation and
+  one active robot per player. Radar summaries are rate limited; the scanner is
+  an aggregate of real remaining sectors, not per-cell work every frame.
+- Map clones no high-detail world. It has bounded simplified mesh/wedge fallback.
+- Tutorial polls presentation at 4 Hz, requests a cached server dust-sector
+  summary at most once per 3 seconds only during its cleaning step, and sends
+  only Skip/Complete actions. Completed tutorial observations return early.
+- DataStore serialization remains bounded by native JSONEncode and the profile
+  size guard; a complete current-Moon fixture is approximately 454 KB. Native
+  CPU cost/throughput and old-generation/receipt growth require profiling.
+- Terrain generation, mesh allocation, transparent rendering, raycast cost and
+  Lua/physics/GPU time need native measurement. No FPS numbers are fabricated.
+
+Development/security review:
+- Dust debug cleaning is disabled by default and additionally Studio-only.
+- Surface checkpoint UI/remote is Studio-only; it cannot teleport live players.
+- Test currency/asset identifiers occur only in isolated test harnesses.
+- The tutorial has no reward remote and no client XP/Coins/collection counters.
+- Existing sell, equipment, construction, robot and mission checks remain server
+  authoritative. Only one receipt handler assigns ProcessReceipt.
+- Future Planets/Codes/More content is identified as unavailable; no fake codes,
+  factories, rebirths or other paid items were added.
+
+MANUAL CREATOR HUB ACTIONS
+
+1. Synchronize default.project.json via Rojo in Edit mode. The regenerated
+   studio/InstallLargeMoon.luau is the offline alternative; do not duplicate runtimes.
+2. Use a separate controlled TEST experience first. Preserve the existing live
+   DataStore names/keys and schemas. Studio uses its existing _Studio suffix;
+   enable API access only on the intended isolated test place.
+3. Set the start place's Max Players to 1. Keep EconomyConfig.SoloRelease=true.
+   Do not advertise multiplayer until owner planets/dust states are separated.
+   After an authorized deployment, retire/restart old multiplayer server versions;
+   the new guard cannot protect a server still running older source.
+4. Configure PC/mobile/controller support only after testing each device path.
+   Use limited/private tester access until the native acceptance checklist passes.
+5. Import the existing gameplay GLBs using their provided Studio import helpers;
+   verify names, scale, smoothing, material transparency, collision and ownership
+   under the actual experience/group. Do not invent MeshId or audio IDs.
+6. Upload authorized original WAVs, await moderation, and assign the resulting IDs
+   to EquipmentDefinitions, VacuumConfig, BaseConfig and MissionDefinitions as
+   appropriate. Test volume, loop/stop/death cleanup and experience permissions.
+7. If enabling purchases, create Developer Products for 500/2,500/6,500 Coins
+   with intended global prices 49/149/299 Robux. Set the real IDs in
+   src/vacuum/shared/MonetizationConfig.luau. Create a pass for Prismatic Cyclone X,
+   intended global price 399 Robux. Never substitute asset/product/pass types.
+   Verify offers/ownership and receipt replay under actual Roblox testing. Local
+   product queries display real offer prices rather than hardcoding global prices.
+8. Review release/PUBLISHING_COPY.txt. Upload an approved truthful icon/real-game
+   thumbnails; obtain the listed screenshots in Studio. Concept art is not proof
+   of actual equipment/terrain fidelity. No other-game screenshots are included.
+9. Complete the current Content Ratings / Maturity & Compliance questionnaire
+   honestly and meet the account/ownership/audience eligibility requirements
+   shown in Creator Hub. No account settings or questionnaires were completed here.
+10. Keep backups and a rollback place/version. Test leave/rejoin and server close
+    while collecting/selling/building, with simulated service failures and real
+    slow connections. Record startup time, frame time/memory and restore duration
+    at large masks before deciding on public availability.
+
+Verified official references (requirements can change; check Creator Hub at release):
+https://create.roblox.com/docs/production/publishing/publish-games-and-places
+https://create.roblox.com/docs/production/publishing/experience-icons
+https://create.roblox.com/docs/reference/engine/classes/MarketplaceService
+https://create.roblox.com/docs/cloud-services/data-stores/error-codes-and-limits
+
+Nothing was automatically published. This is code preparation for controlled
+solo playtesting, not a claim of gameplay-tested or production-ready release.

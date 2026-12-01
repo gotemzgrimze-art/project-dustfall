@@ -101,6 +101,7 @@ local function construct(plot,definition,animate)
 	end
 	plot.model:SetAttribute(definition.SaveKey,true)
 	plot.owner:SetAttribute(definition.SaveKey,true)
+ if definition.Id=="Floor" then Economy.tutorialEvent(plot.owner,"Floor") end
 end
 
 local function nextPad(plot)

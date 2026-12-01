@@ -3,6 +3,7 @@ local RunService = game:GetService("RunService")
 local player = Players.LocalPlayer
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("DustfallMoon")
 local Config = require(Shared.PlanetConfig)
+local welcome=require(script.Parent.ReleaseUI).loading()
 local Regions = require(Shared.PlanetRegionGenerator)
 local Surface = require(Shared.PlanetSurfaceUtilities)
 
@@ -22,6 +23,7 @@ for _, name in {"DustfallMovementHUD","DustfallCleaningHUD"} do
 	if old then old:Destroy() end
 end
 local hud=require(script.Parent.LiquidGlassHUD).get()
+welcome:attach(hud)
 task.spawn(function()
 	while hud.gui.Parent do
 		local world = workspace:FindFirstChild("DustfallMoonWorld")

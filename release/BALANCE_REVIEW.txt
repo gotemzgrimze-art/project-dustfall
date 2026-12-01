@@ -1,0 +1,58 @@
+PROJECT DUSTFALL — BALANCE REVIEW
+
+No prices, capacities, rates, radii, XP thresholds or rewards were changed.
+Before = After for the following configured values. Each system's shared table
+remains authoritative; no duplicate balance or currency service was introduced.
+
+EquipmentDefinitions (price / capacity / base dust per second / radius / level):
+MK1       0 / 30 / 5 / 2.5 / 1
+MK2      75 / 75 / 8 / 3.0 / 3
+MK3     300 / 150 / 12 / 3.5 / 10
+MK4    1000 / 300 / 20 / 4.0 / 20
+MK5    4000 / 650 / 35 / 5.0 / 32
+Premium: 1200 / 65 / 6.0, pass entitlement required; currently unconfigured/hidden.
+
+EconomyConfig: exactly 1 Dust = 1 Coin for every vacuum and robot delivery.
+LevelConfig: 100 + 35*(level-1) XP to advance; max level 50, cumulative 46,060 XP.
+Strength: +1% per level above 1, capped at +40%.
+Regions: level requirements 1, 5, 12, 22, 35.
+MissionDefinitions: 20 collect / 30 sell / 100 collect / 200 sell.
+Mission Coins: 25 / 35 / 100 / 150. XP: 50 / 75 / 125 / 200.
+BaseConfig: first four stages free; Garage 3,000 Coins at level 30.
+RobotDefinitions: R1 2,000 Coins, 6 Dust/s, 60 tank, approximately 12 studs/s.
+MapConfig: 25/50/75/100% restoration rewards 100/250/500/1,000 Coins per region.
+
+EARLY PROGRESSION
+Level 3 requires 235 cumulative XP. Without mission XP, this is 235 legitimately
+collected dust, or about 47 seconds of uninterrupted base-rate MK1 collection
+plus eight storage/selling cycles and movement. Strength shortens this slightly.
+Selling all 235 dust yields 235 Coins, sufficient for the 75-Coin MK2. Mission
+rewards can shorten the path; no paid purchase is needed. The limiting factor is
+the level gate rather than price. Native travel/aim/selling time is unmeasured.
+
+MK2 is a meaningful first upgrade: 2.5x capacity, 1.6x base rate, wider reach.
+Subsequent equipment increases all three attributes; none is just a recolor.
+Higher-level prices are affordable through actual sales, but equipment/region
+level gates determine much of the pace. Do not balance from theoretical
+collection time alone; record real ten-minute sessions first.
+
+KNOWN LONG-TERM PACING RISKS
+- One Moon contains 1,572,864 dust units; level 50 needs only 46,060 XP before
+  mission bonuses. Most restoration remains after maximum level.
+- Region restoration milestones require tens of thousands of units and provide
+  small economic bonuses relative to dust sale value. They are achievements,
+  not the primary way to fund equipment.
+- R1 intentionally does not grant manual XP or manual mission progress.
+- No regeneration, rebirths, later planets, future factories or offline earnings
+  are implemented. Do not promise an endless endgame in publishing materials.
+- Stored dust can legitimately exceed an ordinary vacuum's capacity after a
+  premium entitlement ends. Selling remains possible; collection is blocked.
+
+No active Credits currency was introduced. Archived prototype documentation may
+use Credits; the current gameplay backend and HUD use Coins.
+
+RECOMMENDED PLAYTEST MEASUREMENTS
+Time to first 10 dust, sale, free floor, MK2 eligibility/purchase, level 5,
+first mission claim, garage eligibility and R1 first successful delivery.
+Record actual aim coverage, travel/sale overhead, frame rate and dropout points
+before changing these provisional values.

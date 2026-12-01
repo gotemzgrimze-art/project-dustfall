@@ -2,7 +2,15 @@
 
 A Roblox Luau game.
 
-[Latest delivery report: exploration and persistent progress](docs/EXPLORATION_PERSISTENCE_REPORT.md) — complete file list, actual checks and remaining Studio acceptance.
+The [pre-launch readiness report](LAUNCH_READINESS_REPORT.txt) describes the live
+solo admission safeguard, saved optional tutorial, real-state loading feedback,
+touch/controller cleaning input and hidden unconfigured paid offers. Existing
+established profiles skip the new-user guide during migration. Nothing is
+automatically published; native Studio/cloud acceptance remains outstanding.
+[Publishing copy and original artwork specifications](release/PUBLISHING_COPY.txt)
+and a [balance review](release/BALANCE_REVIEW.txt) are included.
+
+[Earlier delivery report: exploration and persistent progress](docs/EXPLORATION_PERSISTENCE_REPORT.md) — complete file list, actual checks and remaining Studio acceptance.
 
 The [autosave and persistent progress update](docs/PERSISTENCE.md) extends the
 existing profile with staggered 60-second autosaves, saved handheld dust,

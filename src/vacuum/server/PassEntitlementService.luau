@@ -37,7 +37,16 @@ function Service.check(player)
 	state.checking,state.lastAttempt=true,os.clock()
 	state.status="Checking"
 	publish(player,state)
-	local ok,ownership=pcall(function() return Market:GetPassOwnershipAsync(player,Config.Prismatic.GamePassId) end)
+	local hasExtended,extended=pcall(function() return Market.GetPassOwnershipAsync end)
+ local ok,ownership=false,nil
+ if hasExtended and typeof(extended)=="function" then ok,ownership=pcall(extended,Market,player,Config.Prismatic.GamePassId) end
+ -- Some test/engine environments expose richer current trial status. The
+ -- documented standard engine API remains the required production fallback.
+ if not ok then
+  local verified,owned=pcall(function() return Market:UserOwnsGamePassAsync(player.UserId,Config.Prismatic.GamePassId) end)
+  ok=verified and typeof(owned)=="boolean"
+  ownership=if ok then {Owned=owned,Active=owned} else nil
+ end
 	if records[player]~=state or player.Parent~=Players then state.checking=false;return false end
 	state.checking=false
 	if ok and typeof(ownership)=="table" and typeof(ownership.Owned)=="boolean" and typeof(ownership.Active)=="boolean" then

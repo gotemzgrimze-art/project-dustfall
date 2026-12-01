@@ -33,7 +33,11 @@ local remote = Instance.new("RemoteEvent")
 remote.Name,remote.Parent = "PlanetInput",Shared
 remote.OnServerEvent:Connect(Controller.input)
 
-local world = require(script.Parent.PlanetGenerator).build()
+local ok,world = pcall(function() return require(script.Parent.PlanetGenerator).build() end)
+if not ok then
+ workspace:SetAttribute("DustfallBootError","Terrain initialization failed; progress has not been reset.")
+ error(world)
+end
 local oldSpawn = world:FindFirstChild("MoonSpawnReference")
 if oldSpawn then oldSpawn:Destroy() end
 require(script.Parent.PlanetSpawnService).createReference(world)

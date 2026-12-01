@@ -11,6 +11,12 @@ local function jsonEncode(value)
  return (if array then "[" else "{")..table.concat(result,",")..(if array then "]" else "}")
 end
 -- Test doubles only. Not a substitute for Roblox rendering, input or physics.
+-- Existing multiplayer regressions explicitly opt out of the live solo guard.
+-- Release tests re-enable it to exercise admission/rejection with this double.
+setmetatable(modules,{__newindex=function(self,key,value)
+ if key=="EconomyConfig" then value.SoloRelease=false end
+ rawset(self,key,value)
+end})
 local clockTime,queue=0,{}
 local task={}
 function task.spawn(callback,...)
@@ -212,6 +218,15 @@ function services.RunService:IsStudio() return false end
 services.ServerStorage=Instance.new("Folder")
 services.ServerScriptService={VacuumRuntime=script.Parent,DustRuntime=script.Parent,BaseRuntime=script.Parent}
 services.UserInputService={WindowFocusReleased=signal(),InputBegan=signal(),GetFocusedTextBox=function() return nil end}
+services.ContextActionService={bindings={}}
+Enum.UserInputState=enum()
+Enum.ContextActionResult=enum()
+function services.ContextActionService:BindAction(name,callback,_touch,...)
+ self.bindings[name]={callback=callback,inputs={...}}
+end
+function services.ContextActionService:SetTitle() end
+function services.ContextActionService:SetPosition() end
+function services.ContextActionService:GetButton() return nil end
 services.GuiService={ReducedMotionEnabled=false}
 local marketplace=Instance.new("MarketplaceService")
 marketplace.PromptGamePassPurchaseFinished=signal()

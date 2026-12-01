@@ -1,0 +1,141 @@
+"""Release policy, production onboarding and loading UI with engine/cloud doubles."""
+from pathlib import Path
+import subprocess
+import tempfile
+root=Path(__file__).resolve().parents[1]
+bootstrap=(root/'tools/check_exploration.py').read_text().split("parts.append(r'''\nlocal State")[0]
+exec(compile(bootstrap,str(root/'tools/check_exploration.py'),'exec'))
+parts.append(r'''
+local Economy,Ledger,Inventory=modules.EconomyService,modules.CoinLedger,modules.VacuumInventory
+local a,rootA=newPlayer(5001,0)
+Players.LocalPlayer=a;move(a,rootA,Vector3.yAxis)
+''')
+entry('dust/server','DustLayer.server')
+entry('dust/server','Exploration.server')
+entry('vacuum/server','Vacuum.server')
+parts.append(r'''
+advance(.5)
+assert(a:GetAttribute('TutorialStep')==1 and a:GetAttribute('Coins')==0)
+local remote=Replicated.DustfallVacuum.TutorialAction
+local initialWrites=store.writes
+remote.OnServerEvent:Fire(a,'Collect',999)
+remote.OnServerEvent:Fire(a,'Complete');advance(.1)
+assert(a:GetAttribute('TutorialStep')==1 and store.writes==initialWrites)
+equip(a,a.Backpack:FindFirstChildOfClass('Tool'));frames(.1)
+assert(a:GetAttribute('TutorialStep')==2)
+Replicated.DustfallVacuum.VacuumIntent.OnServerEvent:Fire(a,true)
+for tick=1,900 do
+ if a:GetAttribute('Dust')>=10 then break end
+ frames(1/60,function()
+  move(a,rootA,vec((tick%100)*.001,1,-.05).Unit)
+  if tick%10==0 then Replicated.DustfallVacuum.VacuumIntent.OnServerEvent:Fire(a,true) end
+ end)
+end
+Replicated.DustfallVacuum.VacuumIntent.OnServerEvent:Fire(a,false)
+assert(a:GetAttribute('Dust')==10 and a:GetAttribute('TutorialStep')==3 and a:GetAttribute('TutorialCollected')==10)
+assert(a:GetAttribute('CleanScore')==10)
+modules.SellService.request(a);advance(.2)
+assert(a:GetAttribute('Coins')==10 and a:GetAttribute('Dust')==0 and a:GetAttribute('TutorialStep')==4)
+local built
+task.spawn(function() built=Economy.build(a,'Floor') end);advance(.1)
+assert(built.purchased.FloorBuilt and a:GetAttribute('TutorialStep')==4,'Saved purchase completed unfinished assembly')
+-- Assembly boundary: the real Base service sets this flag after geometry finishes.
+a:SetAttribute('FloorBuilt',true);Economy.tutorialEvent(a,'Floor')
+assert(a:GetAttribute('TutorialStep')==5)
+advance(1);remote.OnServerEvent:Fire(a,'Complete');advance(.1)
+assert(a:GetAttribute('TutorialStep')==6 and a:GetAttribute('Coins')==10)
+Players.PlayerRemoving:Fire(a);a.Parent=nil;advance(.2)
+local saved=store.records.player_5001
+local returning=newPlayer(5001,0);store.records.player_5001=saved
+Players.PlayerAdded:Fire(returning);advance(.5)
+assert(returning:GetAttribute('TutorialStep')==6 and returning:GetAttribute('Coins')==10)
+local skip=newPlayer(5002,0);Players.PlayerAdded:Fire(skip);advance(.5)
+remote.OnServerEvent:Fire(skip,'Skip');advance(.1)
+assert(skip:GetAttribute('TutorialStep')==6 and store.records.player_5002.tutorial.skipped and skip:GetAttribute('Coins')==0)
+assert(not pcall(Ledger.tutorial,{version=1,step=999,collected=0,skipped=false}))
+local legacy=Ledger.claim({Coins=123,OtherField='kept'},'LEGACY',100,123)
+assert(legacy.tutorial.step==6 and legacy.tutorial.skipped and legacy.Coins==123 and legacy.OtherField=='kept')
+print('PASS: actual equip/10 dust/credit/1:1 sale, assembly boundary, explicit completion, skip, invalid payloads and rejoin; no tutorial rewards')
+modules.EconomyConfig.SoloRelease=true
+modules.EconomyConfig.AllowStudioMultiplayer=false
+local first=newPlayer(6001,27)
+local second=newPlayer(6002,35)
+local kicked
+second.Kick=function(_,message) kicked=message end
+Inventory.add(first);task.spawn(Economy.open,first);advance(.1)
+assert(Economy.ready(first))
+Inventory.add(second);task.spawn(Economy.open,second);advance(.1)
+assert(kicked and not Economy.ready(second) and store.records.player_6002.sessionId==nil)
+task.spawn(Economy.close,first);advance(.1)
+kicked=nil;task.spawn(Economy.open,second);advance(.1)
+assert(kicked and not Economy.ready(second),'Used surface handed to another owner')
+assert(#modules.DustService.cleanAt(rootA.Position,3,1,nil,{player=second,kind='Manual'})==0)
+modules.EconomyConfig.SoloRelease=false
+print('PASS: live solo admission precedes data/mask restoration, denies another owner without loading a profile, never reassigns a used shared surface')
+local market=services.MarketplaceService
+local extended=market.GetPassOwnershipAsync
+market.GetPassOwnershipAsync=nil
+local ownedId
+market.UserOwnsGamePassAsync=function(_,userId,passId) ownedId={userId,passId};return true end
+modules.MonetizationConfig.Prismatic.GamePassId=7654321
+local verified
+task.spawn(function() verified=modules.PassEntitlementService.check(returning) end);advance(.1)
+assert(verified and ownedId[1]==returning.UserId and ownedId[2]==7654321)
+market.UserOwnsGamePassAsync=function() error('Test outage') end
+task.spawn(function() verified=modules.PassEntitlementService.check(returning) end);advance(.1)
+assert(not verified and not returning:GetAttribute('PrismaticActive'))
+market.GetPassOwnershipAsync=extended
+print('PASS: documented UserOwnsGamePassAsync fallback verifies real user/pass identifiers; unavailable verification fails closed')
+local UDim={new=function(...) return {...} end}
+local Glass={panel=function(parent,name,size,position)
+ local p=Instance.new('Frame');p.Name=name;p.Size=size;p.Position=position;p.Parent=parent;return p
+end,text=function(parent,name,text,size,position)
+ local p=Instance.new('TextLabel');p.Name=name;p.Text=text;p.Size=size;p.Position=position;p.Parent=parent;return p
+end,button=function(parent,name,text,size,position)
+ local p=Instance.new('TextButton');p.Name=name;p.Text=text;p.Size=size;p.Position=position;p.Parent=parent;return p
+end,animate=function(object,properties) for key,value in properties do object[key]=value end end}
+modules.GlassComponents=Glass
+''')
+module('moon/client','ReleaseUI')
+parts.append(r'''
+local guest=newPlayer(7001,0);Players.LocalPlayer=guest
+local pg=Instance.new('PlayerGui');pg.Name='PlayerGui';pg.Parent=guest
+local root=guest.Character.HumanoidRootPart
+local waypoint={set=function(self,name,position) self.active={Name=name,Position=position} end,clear=function(self) self.active=nil end}
+local hud={selected=nil,map={waypoint=waypoint},notifyBase=function(self,text) self.message=text end}
+local welcome=modules.ReleaseUI.loading();welcome.root.AbsoluteSize=vec(360,640,0);welcome:attach(hud)
+advance(.1)
+assert(not welcome.loaded and welcome.status.Text:find('saved progress',1,true))
+advance(46)
+assert(welcome.dismiss.Visible and welcome.status.Text:find('Still waiting',1,true))
+workspace:SetAttribute('DustfallBootError','Test terrain failure');advance(.3)
+assert(welcome.status.Text:find('failed',1,true))
+workspace:SetAttribute('DustfallBootError',nil)
+guest:SetAttribute('CoinsReady',true);advance(.3)
+assert(welcome.status.Text:find('cleaned ground',1,true))
+guest:SetAttribute('CleaningReady',true);root:SetAttribute('PlanetControllerReady',true)
+guest:SetAttribute('TutorialStep',1);advance(.5)
+assert(welcome.loaded and welcome.tutorial.Visible)
+services.UserInputService.TouchEnabled=true
+guest:SetAttribute('TutorialStep',2);guest:SetAttribute('TutorialCollected',4);advance(.3)
+assert(welcome.tutorial.Instruction.Text:find('Clean touch button',1,true) and welcome.tutorial.Instruction.Text:find('4 / 10',1,true))
+welcome.tutorial.CollapseTutorial.Activated:Fire();advance(.3)
+assert(not welcome.tutorial.Instruction.Visible)
+welcome.tutorial.CollapseTutorial.Activated:Fire();advance(.3)
+assert(welcome.tutorial.Instruction.Visible)
+guest:SetAttribute('TutorialStep',6);advance(.3)
+assert(not welcome.tutorial.Visible and hud.message:find('TUTORIAL COMPLETE',1,true))
+welcome.gui:Destroy();advance(.4)
+local firstWelcome=modules.ReleaseUI.loading()
+local secondWelcome=modules.ReleaseUI.loading()
+local count=0;for _,child in pg:GetChildren() do if child.Name=='DustfallWelcome' then count+=1 end end
+assert(count==1 and firstWelcome.gui.Parent==nil and secondWelcome.gui.ResetOnSpawn==false)
+secondWelcome.gui:Destroy()
+print('PASS: loading waits for data/restoration/controller, explicit prolonged wait/terrain failure, tutorial touch text/collapse/completion/cleanup; no fake percentage')
+print('NOT TESTED: native Roblox boot/matchmaking/input, glass layout/readability, live cloud or physics')
+''')
+with tempfile.TemporaryDirectory(prefix='dustfall-release-check-') as directory:
+    harness=Path(directory)/'check.luau';harness.write_text('\n'.join(parts))
+    result=subprocess.run([str(args.luau_dir/'luau'),str(harness)])
+    if result.returncode: Path('/tmp/dustfall-release-failed.luau').write_text(harness.read_text())
+    result.check_returncode()

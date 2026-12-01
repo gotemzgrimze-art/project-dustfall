@@ -303,7 +303,11 @@ local remote = Instance.new("RemoteEvent")
 remote.Name,remote.Parent = "PlanetInput",Shared
 remote.OnServerEvent:Connect(Controller.input)
 
-local world = require(script.Parent.PlanetGenerator).build()
+local ok,world = pcall(function() return require(script.Parent.PlanetGenerator).build() end)
+if not ok then
+ workspace:SetAttribute("DustfallBootError","Terrain initialization failed; progress has not been reset.")
+ error(world)
+end
 local oldSpawn = world:FindFirstChild("MoonSpawnReference")
 if oldSpawn then oldSpawn:Destroy() end
 require(script.Parent.PlanetSpawnService).createReference(world)
@@ -1454,7 +1458,7 @@ function HUD:SetLocation(region,grounded)
 	self.loading=nil
 	self.locationTitle.Text="MOON   ·   ZONE "..tostring(region.Level)
 	self.zoneName.Text=region.Name
-	self.worldStatus=if grounded then "Grounded · Space to jump" else "Airborne · Radial gravity active"
+	self.worldStatus=if grounded then (if Input.TouchEnabled then "Grounded · Use Jump" elseif Input.GamepadEnabled then "Grounded · A / Cross to jump" else "Grounded · Space to jump") else "Airborne · Radial gravity active"
 	self:refresh()
 end
 
@@ -2084,7 +2088,10 @@ function Shop:switch(category)
 		return panel
 	end
 	if category=="COINS" then
+		local configured=false
 		for _,pack in Config.CoinPacks do
+   if not Config.validId(pack.ProductId) then continue end
+   configured=true
 			local panel=card(pack.Key,150)
 			self:label(panel,"ProductName",pack.Name,22,Theme.Colors.White)
 			local amount=self:label(panel,"Coins",string.format("◉  %d COINS",pack.Coins),32,Theme.Colors.Coins)
@@ -2099,7 +2106,12 @@ function Shop:switch(category)
 			button.Activated:Connect(function() self:purchase(record) end)
 			self:fetch(record)
 		end
+  if not configured then self:label(card("Unavailable",110),"Unavailable","Coin purchases are unavailable in this build. Earn Coins by cleaning and selling lunar dust.",90,Theme.Colors.Secondary) end
 	elseif category=="PREMIUM VACUUMS" then
+  if not Config.validId(Config.Prismatic.GamePassId) then
+   self:label(card("Unavailable",110),"Unavailable","Premium equipment is unavailable in this build. Visit the equipment workstation for Coin upgrades.",90,Theme.Colors.Secondary)
+   self.message="No paid offer is available.";self:refresh();return
+  end
 		if self.refreshAccess then self.refreshAccess:FireServer() end
 		local item=Config.Prismatic
 		local panel=card("Prismatic",456)
@@ -2174,6 +2186,7 @@ local RunService = game:GetService("RunService")
 local player = Players.LocalPlayer
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("DustfallMoon")
 local Config = require(Shared.PlanetConfig)
+local welcome=require(script.Parent.ReleaseUI).loading()
 local Regions = require(Shared.PlanetRegionGenerator)
 local Surface = require(Shared.PlanetSurfaceUtilities)
 
@@ -2193,6 +2206,7 @@ for _, name in {"DustfallMovementHUD","DustfallCleaningHUD"} do
 	if old then old:Destroy() end
 end
 local hud=require(script.Parent.LiquidGlassHUD).get()
+welcome:attach(hud)
 task.spawn(function()
 	while hud.gui.Parent do
 		local world = workspace:FindFirstChild("DustfallMoonWorld")
@@ -2785,6 +2799,155 @@ function Radar:update(markers,hotspots)
 	else self.distance.Text="180 STUD RANGE" end
 end
 return Radar
+]=])
+install(client,"ModuleScript","ReleaseUI",[=[-- Loading and optional onboarding presentation. Never grants progress/rewards.
+local Players=game:GetService("Players")
+local Input=game:GetService("UserInputService")
+local Glass=require(script.Parent.GlassComponents)
+local UI={}
+local titles={"Equip your vacuum","Clean 10 Dust","Sell your dust","Construct your base","Explore and progress"}
+local function rounded(parent,color,size,position)
+ local p=Instance.new("Frame");p.Size,p.Position,p.BackgroundColor3=size,position,color;p.BorderSizePixel=0;p.Parent=parent
+ local c=Instance.new("UICorner");c.CornerRadius=UDim.new(1,0);c.Parent=p
+ return p
+end
+function UI.loading()
+ local player=Players.LocalPlayer
+ local parent=player:WaitForChild("PlayerGui")
+ local previous=parent:FindFirstChild("DustfallWelcome")
+ if previous then previous:Destroy() end
+ local gui=Instance.new("ScreenGui")
+ gui.Name,gui.ResetOnSpawn,gui.DisplayOrder="DustfallWelcome",false,60
+ gui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets
+ gui.Parent=parent
+ local root=Instance.new("Frame");root.Size,root.BackgroundTransparency=UDim2.fromScale(1,1),1;root.Parent=gui
+ local panel=Glass.panel(root,"Loading",UDim2.new(.9,0,0,240),UDim2.new(.05,0,.5,-120))
+ local moon=rounded(panel,Color3.fromRGB(174,180,190),UDim2.fromOffset(50,50),UDim2.fromOffset(20,20))
+ rounded(moon,Color3.fromRGB(101,106,118),UDim2.fromOffset(15,15),UDim2.fromOffset(8,9))
+ rounded(moon,Color3.fromRGB(127,135,148),UDim2.fromOffset(9,9),UDim2.fromOffset(29,28))
+ Glass.animate(moon,{Rotation=16},2)
+ Glass.text(panel,"Brand","PROJECT DUSTFALL",UDim2.new(1,-100,0,32),UDim2.fromOffset(82,25),22)
+ local status=Glass.text(panel,"Status","Preparing the Moon…",UDim2.new(1,-40,0,90),UDim2.fromOffset(20,83),15)
+ status.TextWrapped=true;status.TextTruncate=Enum.TextTruncate.None
+ local dismiss=Glass.button(panel,"DismissLoading","CONTINUE WITHOUT OVERLAY",UDim2.new(1,-40,0,44),UDim2.fromOffset(20,178))
+ dismiss.Visible=false
+ local self={gui=gui,root=root,panel=panel,status=status,dismiss=dismiss,started=os.clock()}
+ dismiss.Activated:Connect(function() panel.Visible=false end)
+ return setmetatable(self,{__index=UI})
+end
+function UI:attach(hud)
+ self.hud=hud
+ local player=Players.LocalPlayer
+ local shared=game:GetService("ReplicatedStorage").DustfallVacuum
+ local panel=Glass.panel(self.root,"Tutorial",UDim2.new(.9,0,0,192),UDim2.new(.05,0,.55,0))
+ panel.Visible=false;self.tutorial=panel
+ local title=Glass.button(panel,"CollapseTutorial","",UDim2.new(1,-20,0,44),UDim2.fromOffset(10,4))
+ title.TextSize=15
+ local body=Glass.text(panel,"Instruction","",UDim2.new(1,-32,0,84),UDim2.fromOffset(16,52),14)
+ body.TextWrapped=true;body.TextTruncate=Enum.TextTruncate.None
+ local guide=Glass.button(panel,"Guide","SHOW ME",UDim2.new(.62,-20,0,44),UDim2.fromOffset(12,142))
+ local skip=Glass.button(panel,"Skip","SKIP",UDim2.new(.38,-12,0,44),UDim2.new(.62,0,0,142))
+ local collapsed=false
+ title.Activated:Connect(function() collapsed=not collapsed end)
+ local busy=false
+ local function action(name)
+  if busy then return end
+  local remote=shared:FindFirstChild("TutorialAction")
+  if remote then busy=true;remote:FireServer(name);task.delay(1.1,function() busy=false end) end
+ end
+ skip.Activated:Connect(function() action("Skip") end)
+ guide.Activated:Connect(function()
+  local step=player:GetAttribute("TutorialStep")
+  if step==1 then
+   local bag=player:FindFirstChild("Backpack")
+   local humanoid=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+   if bag and humanoid then for _,tool in bag:GetChildren() do
+    if tool:IsA("Tool") and tool:GetAttribute("DustfallVacuum") then humanoid:EquipTool(tool);break end
+   end end
+  elseif step==5 then action("Complete")
+  else
+   local snapshot=hud.map.snapshot
+   local destination
+   if step==2 and snapshot then
+    local hotspot=snapshot.Hotspots and snapshot.Hotspots[1]
+    if hotspot then destination={Name="Tutorial: nearby dust sector",Position=hotspot.Position} end
+   elseif snapshot then
+    for _,marker in snapshot.Landmarks do
+     if marker.Mine and (step==3 and marker.Kind=="Collector" or step==4 and marker.Kind=="Site") then destination=marker;break end
+    end
+   end
+   if destination then
+    hud.map.waypoint:set(destination.Name,destination.Position);self.target=hud.map.waypoint.active
+    hud:notifyBase("Follow the waypoint; the destination remains on the Moon")
+   else hud:notifyBase(if step==3 then "Use the Sell Dust button beside storage" else "No nearby target available; explore or skip this guide") end
+  end
+ end)
+ task.spawn(function()
+  local previous
+  while self.gui.Parent do
+   local world=workspace:FindFirstChild("DustfallMoonWorld")
+   local character=player.Character
+   local root=character and character:FindFirstChild("HumanoidRootPart")
+   local ready=world and world:GetAttribute("Ready") and player:GetAttribute("CoinsReady")==true
+    and player:GetAttribute("CleaningReady")==true and root and root:GetAttribute("PlanetControllerReady")
+   if ready and not self.loaded then
+    self.loaded=true
+    Glass.animate(self.panel,{BackgroundTransparency=1},.25)
+    task.delay(.25,function() if self.panel.Parent then self.panel:Destroy() end end)
+   elseif not self.loaded then
+    local boot=workspace:GetAttribute("DustfallBootError")
+    if boot then self.dismiss.Visible=true end
+    local economy=player:GetAttribute("EconomyStatus") or "Connecting player data"
+    self.status.Text=if boot then "Moon preparation failed. Rejoin a fresh test server.\n"..boot
+     elseif not world or not world:GetAttribute("Ready") then "Building the playable Moon and collision surface…\n"..economy
+     elseif not player:GetAttribute("CoinsReady") then "Loading your saved progress…\n"..economy
+     elseif player:GetAttribute("CleaningReady")~=true then "Restoring your permanently cleaned ground…"
+     else "Preparing your character and radial movement…"
+    if os.clock()-self.started>45 then
+     self.dismiss.Visible=true
+     self.status.Text..="\nStill waiting. You can dismiss this screen; loading retries safely. If this persists, rejoin."
+    end
+   end
+   local step=player:GetAttribute("TutorialStep")
+   panel.Visible=self.loaded==true and step~=nil and step<6 and hud.selected==nil
+   local width=math.max(220,math.min(440,self.root.AbsoluteSize.X-24))
+   panel.Size=UDim2.fromOffset(width,if collapsed then 52 else 192)
+   local panelHeight=if collapsed then 52 else 192
+   local top=math.max(8,math.min(self.root.AbsoluteSize.Y-panelHeight-8,self.root.AbsoluteSize.Y*.5))
+   panel.Position=UDim2.new(.5,-width/2,0,top)
+   body.Visible,guide.Visible,skip.Visible=not collapsed,not collapsed,not collapsed
+   if step and step<6 then
+    title.Text=step.." / 5 · "..titles[step]..(if collapsed then "  +" else "  −")
+    local clean=if Input.TouchEnabled then "Hold the Clean touch button" elseif Input.GamepadEnabled then "Hold RT / R2" else "Hold the left mouse button"
+    body.Text=({
+     "Your free MK1 is in the backpack. Select it, or use Equip below. You can keep playing while this guide is open.",
+     clean.." and move the nozzle over visible dust. Real collection: "..tostring(player:GetAttribute("TutorialCollected") or 0).." / 10. Show Me points to a real dusty sector.",
+     "Use Sell Dust beside storage. It exchanges 1 Dust for 1 Coin. Once built, the base collector also offers an interaction prompt (E / controller / touch).",
+     "Walk onto BUILD FLOOR — FREE. Construction uses ground circles. If it is already built, this step completes automatically.",
+     "Cleaning earns XP and unlocks regions. Open the Moon map for navigation, visit Lunar Contracts for missions, and the equipment terminal for Coin upgrades."
+    })[step]
+    guide.Text=if step==1 then "EQUIP VACUUM" elseif step==5 then "FINISH GUIDE" else "SHOW ME"
+   elseif step==6 and previous and previous<6 then
+    hud:notifyBase(if player:GetAttribute("TutorialSkipped") then "GUIDE SKIPPED · Continue at your own pace" else "TUTORIAL COMPLETE · Welcome to Dustfall")
+   end
+   if step~=previous and self.target and hud.map.waypoint.active==self.target then hud.map.waypoint:clear();self.target=nil end
+   previous=step
+   -- Reuse authoritative map summaries; never scan every dust cell locally.
+   if panel.Visible and step==2 and hud.selected==nil and not self.fetching and os.clock()-(self.fetchedAt or -math.huge)>3 then
+    self.fetchedAt=os.clock();self.fetching=true
+    task.spawn(function()
+     local remote=game:GetService("ReplicatedStorage").DustfallDust:FindFirstChild("MapSnapshot")
+     if remote then local ok,value=pcall(function() return remote:InvokeServer("Radar") end)
+      if ok and value then hud.map.snapshot=value end
+     end
+     self.fetching=false
+    end)
+   end
+   task.wait(.25)
+  end
+ end)
+end
+return UI
 ]=])
 install(client,"ModuleScript","RobotUIController",[=[local Players=game:GetService("Players")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallBase")
@@ -3814,6 +3977,20 @@ return Service
 ]=])
 install(dustserver,"Script","Exploration",[=[game:GetService("ReplicatedStorage"):WaitForChild("DustfallDust"):WaitForChild("DustChanges")
 require(script.Parent.CleaningStatisticsService).start()
+local shared=game:GetService("ReplicatedStorage").DustfallVacuum
+local economy=require(game:GetService("ServerScriptService").VacuumRuntime.EconomyService)
+local tutorial=Instance.new("RemoteEvent")
+tutorial.Name,tutorial.Parent="TutorialAction",shared
+local busy,last={},{}
+tutorial.OnServerEvent:Connect(function(player,...)
+ if select("#",...)~=1 then return end
+ local action=...
+ if action~="Skip" and action~="Complete" then return end
+ if busy[player] or os.clock()-(last[player] or -math.huge)<1 then return end
+ last[player]=os.clock();busy[player]=true
+ task.spawn(function() economy.tutorialAction(player,action);busy[player]=nil end)
+end)
+game:GetService("Players").PlayerRemoving:Connect(function(player) busy[player],last[player]=nil,nil end)
 ]=])
 install(dustclient,"ModuleScript","DustBackend",[=[local AssetService=game:GetService("AssetService")
 local Config=require(game:GetService("ReplicatedStorage").DustfallDust.DustConfig)
@@ -4289,6 +4466,8 @@ end
 return Budget
 ]=])
 install(vacuumshared,"ModuleScript","EconomyConfig",[=[return {
+	SoloRelease=true, -- Mandatory until each owned Moon has a separate dust state.
+	AllowStudioMultiplayer=true, -- Isolated test doubles/Studio audit only; never live.
 	DUST_TO_COIN_RATE=1,
 	StoreName="DustfallPlayerData_v1",
 	StudioSuffix="_Studio",
@@ -4836,6 +5015,47 @@ function Ledger.base(value,owner)
 	return base
 end
 
+-- Tutorial progress has no rewards. Clients can only skip or acknowledge the
+-- final explanation; equip/collection/sale/construction are server observations.
+function Ledger.tutorial(source)
+ if source==nil then return {version=1,step=1,collected=0,skipped=false} end
+ assert(type(source)=="table" and source.version==1 and integer(source.step) and source.step>=1 and source.step<=6
+  and integer(source.collected) and source.collected<=10 and type(source.skipped)=="boolean","Invalid tutorial data; refusing reset")
+ return table.clone(source)
+end
+function Ledger.tutorialEvent(source,event,units,floorBuilt)
+ local state=Ledger.tutorial(source)
+ if event=="Equip" and state.step==1 then state.step=2
+ elseif event=="Collect" and state.step==2 then
+  assert(integer(units),"Invalid tutorial collection")
+  state.collected=math.min(10,state.collected+units)
+  if state.collected==10 then state.step=3 end
+ elseif event=="Sell" and state.step==3 then state.step=4
+ elseif event=="Floor" and state.step==4 then state.step=5
+ elseif event=="Complete" and state.step==5 then state.step=6
+ elseif event=="Skip" then state.step=6;state.skipped=true end
+ if state.step==4 and floorBuilt then state.step=5 end
+ return state
+end
+function Ledger.tutorialProgress(value,session,snapshot)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ local state,incoming=Ledger.tutorial(record.tutorial),Ledger.tutorial(snapshot)
+ if incoming.step>state.step then state.step=incoming.step end
+ state.collected=math.max(state.collected,incoming.collected)
+ state.skipped=state.skipped or incoming.skipped
+ record.tutorial=state
+ return record
+end
+function Ledger.tutorialAction(value,session,action,now)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ if action~="Skip" and action~="Complete" then return nil,"InvalidAction" end
+ record.tutorial=Ledger.tutorialEvent(record.tutorial,action,0,record.base and record.base.purchased.FloorBuilt)
+ record.leaseUntil=now+Config.LeaseSeconds
+ return record
+end
+
 function Ledger.equipment(value)
 	local source=value.equipment
 	if source~=nil then assert(type(source)=="table" and source.version==1 and type(source.owned)=="table","Invalid saved equipment") end
@@ -4889,9 +5109,16 @@ function Ledger.claim(value,session,now,owner)
 	record.sessionId,record.leaseUntil=session,now+Config.LeaseSeconds
 	if owner then record.base=Ledger.base(record,owner) end
 	record.inventory=Ledger.inventory(record)
+	record.tutorial=Ledger.tutorial(record.tutorial)
 	record.equipment=Ledger.equipment(record)
 	record.missions=MissionState.read(record.missions)
 	record.progression=Levels.read(record.progression)
+ -- Existing established profiles predate onboarding. Preserve their gameplay
+ -- and mark the optional guide skipped rather than replaying a first-join flow.
+ if value and value.tutorial==nil and (record.Coins>0 or record.progression.collectionXP>0
+  or record.base and next(record.base.purchased)~=nil) then
+  record.tutorial={version=1,step=6,collected=0,skipped=true}
+ end
 	record.robots=RobotState.read(record.robots)
 	local robot=record.robots.owned.R1
 	record.cleaning=Cleaning.read(record.cleaning,record.progression.collectionXP,if robot then robot.collected else 0)
@@ -5035,6 +5262,7 @@ function Ledger.sell(value,session,sequence,dust,now,missionId)
 		assert(record.Coins<=Config.MaxCoins-amount,"Coins overflow")
 		record.Coins+=amount
 		record.saleSequence,record.saleAmount=sequence,dust
+		record.tutorial=Ledger.tutorialEvent(record.tutorial,"Sell",0,false)
 		if missionId~=nil then
 			local state=MissionState.read(record.missions)
 			if state.active==missionId then record.missions=MissionState.advance(state,"Sell",dust,missionId) end
@@ -5104,13 +5332,14 @@ type Account={session:string,ready:boolean,busy:boolean,expires:number,status:st
  closing:boolean?,closeOperation:any,nextCloseRetry:number?,closeDeadline:number?,finalInventory:any,inventoryReady:boolean?,savedInventoryRevision:number?,nextSave:number?,nextRefresh:number?,lastBytes:number?,coins:number?,sequence:number?,missionDirty:boolean?,xpDirty:boolean?,
  progression:{version:number,totalXP:number,collectionXP:number}?,
  missions:{version:number,active:string?,progress:number,claimed:{[string]:boolean}}?,
- robots:any,robotDirty:boolean?,cleaning:any,cleaningDirty:boolean?,
+ robots:any,robotDirty:boolean?,cleaning:any,cleaningDirty:boolean?,tutorial:any,tutorialDirty:boolean?,
  equipment:{version:number,equipped:string,owned:{[string]:boolean}}?,base:any}
 local accounts: {[any]: Account} = {}
 -- Player objects distinguish sessions; weak keys avoid retaining departed players
 -- once callers and the engine no longer reference them.
 local closeResults=setmetatable({},{__mode="k"})
 local shuttingDown=false
+local admittedUserId
 
 local function missionAttributes(player,account)
 	if not account.missions or not player.Parent then return end
@@ -5127,6 +5356,11 @@ local function publish(player,account)
 	if accounts[player]~=account or not player.Parent then return end
 	player:SetAttribute("CoinsReady",account.ready and account.expires>os.time() and not account.closing)
 	player:SetAttribute("EconomyStatus",account.status)
+ if account.tutorial then
+  player:SetAttribute("TutorialStep",account.tutorial.step)
+  player:SetAttribute("TutorialCollected",account.tutorial.collected)
+  player:SetAttribute("TutorialSkipped",account.tutorial.skipped)
+ end
 	if account.coins~=nil then player:SetAttribute("Coins",account.coins) end
 	if account.equipment then
 		for id,item in Equipment.ById do if not item.Premium then player:SetAttribute("VacuumOwned_"..id,account.equipment.owned[id]==true) end end
@@ -5168,6 +5402,7 @@ local function update(player,account,transform)
   inventorySnapshot=inventorySnapshot or account.finalInventory
  end
  local snapshot=if account.missions then MissionState.read(account.missions) else nil
+ local tutorialSnapshot=account.tutorial and Ledger.tutorial(account.tutorial)
 	local xpSnapshot=if account.progression then Levels.read(account.progression) else nil
 	local robotSnapshot=if account.robots then RobotState.read(account.robots) else nil
 	local cleanSnapshot=if account.cleaning then Cleaning.read(account.cleaning,nil,nil,true) else nil
@@ -5190,6 +5425,11 @@ local function update(player,account,transform)
     if account.closing and old and old.sessionId==nil and old.lastReleasedSession==account.session then return old end
     if inventorySnapshot then
      local merged,message=Ledger.inventoryProgress(old,account.session,inventorySnapshot)
+     if not merged then reason=message;return nil end
+     old=merged
+    end
+    if tutorialSnapshot then
+     local merged,message=Ledger.tutorialProgress(old,account.session,tutorialSnapshot)
      if not merged then reason=message;return nil end
      old=merged
     end
@@ -5235,6 +5475,15 @@ local function update(player,account,transform)
 	account.busy=false
 	if accounts[player]~=account then return nil,"Closed" end
 	if outcome then
+  local savedTutorial=Ledger.tutorial(outcome.tutorial)
+  local latest=account.tutorial
+  account.tutorial=Ledger.tutorial(savedTutorial)
+  if latest then
+   account.tutorial.step=math.max(savedTutorial.step,latest.step)
+   account.tutorial.collected=math.max(savedTutorial.collected,latest.collected)
+   account.tutorial.skipped=savedTutorial.skipped or latest.skipped
+  end
+  account.tutorialDirty=account.tutorial.step~=savedTutorial.step or account.tutorial.collected~=savedTutorial.collected
   if inventorySnapshot then account.savedInventoryRevision=inventoryRevision end
   account.nextSave=os.clock()+Config.AutosaveSeconds
   account.nextRefresh=os.clock()+Config.RefreshSeconds
@@ -5269,6 +5518,13 @@ end
 
 function Economy.open(player)
 	if accounts[player] or shuttingDown then return end
+ if Config.SoloRelease and not (RunService:IsStudio() and Config.AllowStudioMultiplayer) then
+  if admittedUserId and admittedUserId~=player.UserId then
+   player:Kick("Project Dustfall is currently solo. Please join a fresh server.")
+   return
+  end
+  admittedUserId=player.UserId -- Never reassign a used shared surface to another owner.
+ end
 	local account={session=HttpService:GenerateGUID(false),ready=false,busy=false,expires=0,status="Loading Coins"}
 	accounts[player]=account
 	player:SetAttribute("Coins",nil)
@@ -5313,8 +5569,34 @@ function Economy.confirmCleaning(player,cells,kind)
  if not Economy.ready(player) then return 0 end
  local account=accounts[player]
  local state,added=Cleaning.mark(account.cleaning,cells,kind)
- if added>0 then account.cleaning=state;account.cleaningDirty=true;publish(player,account) end
+ if added>0 then
+  account.cleaning=state;account.cleaningDirty=true
+  if kind=="Manual" then Economy.tutorialEvent(player,"Collect",added) end
+  publish(player,account)
+ end
  return added
+end
+
+function Economy.tutorialEvent(player,event,units)
+ if not Economy.ready(player) then return end
+ local account=accounts[player]
+ local before=account.tutorial
+ if before.step==6 or event=="Equip" and before.step~=1 and before.step~=4
+  or event=="Collect" and before.step~=2 or event=="Floor" and before.step~=4 then return end
+ local state=Ledger.tutorialEvent(before,event,units or 0,player:GetAttribute("FloorBuilt")==true)
+ if state.step~=before.step or state.collected~=before.collected then
+  account.tutorial=state;account.tutorialDirty=true;publish(player,account)
+ end
+end
+function Economy.tutorialAction(player,action)
+ if not Economy.ready(player) then return false end
+ local account=accounts[player]
+ if action~="Skip" and action~="Complete" then return false end
+ if account.tutorial.step==6 then return true end
+ if action=="Complete" and account.tutorial.step~=5 then return false end
+ local result=update(player,account,function(old) return Ledger.tutorialAction(old,account.session,action,os.time()) end)
+ if result then account.expires=result.leaseUntil;publish(player,account) end
+ return result~=nil
 end
 function Economy.cleaningMilestones(player)
  if not Economy.ready(player) then return nil,"Unavailable" end
@@ -5534,7 +5816,7 @@ end
 
 local function dirty(player,account)
  local _,revision=Inventory.snapshot(player)
- return account.missionDirty or account.xpDirty or account.robotDirty or account.cleaningDirty
+ return account.tutorialDirty or account.missionDirty or account.xpDirty or account.robotDirty or account.cleaningDirty
   or (account.inventoryReady and revision~=account.savedInventoryRevision)
 end
 function Economy.save(player)
@@ -5940,7 +6222,16 @@ function Service.check(player)
 	state.checking,state.lastAttempt=true,os.clock()
 	state.status="Checking"
 	publish(player,state)
-	local ok,ownership=pcall(function() return Market:GetPassOwnershipAsync(player,Config.Prismatic.GamePassId) end)
+	local hasExtended,extended=pcall(function() return Market.GetPassOwnershipAsync end)
+ local ok,ownership=false,nil
+ if hasExtended and typeof(extended)=="function" then ok,ownership=pcall(extended,Market,player,Config.Prismatic.GamePassId) end
+ -- Some test/engine environments expose richer current trial status. The
+ -- documented standard engine API remains the required production fallback.
+ if not ok then
+  local verified,owned=pcall(function() return Market:UserOwnsGamePassAsync(player.UserId,Config.Prismatic.GamePassId) end)
+  ok=verified and typeof(owned)=="boolean"
+  ownership=if ok then {Owned=owned,Active=owned} else nil
+ end
 	if records[player]~=state or player.Parent~=Players then state.checking=false;return false end
 	state.checking=false
 	if ok and typeof(ownership)=="table" and typeof(ownership.Owned)=="boolean" and typeof(ownership.Active)=="boolean" then
@@ -6256,6 +6547,7 @@ RunService.PreSimulation:Connect(function(dt)
 		local character=player.Character
 		local root=character and character:FindFirstChild("HumanoidRootPart")
 		if not valid(player,state) then stop(state); Model.releasePose(state); continue end
+		Economy.tutorialEvent(player,"Equip")
 		Model.pose(character,state.tool,root,state)
 		local active=Economy.ready(player) and state.active and os.clock()-state.lastIntent<=Config.HoldTimeout and Inventory.room(player)>0
 		if definition.Premium then
@@ -6567,6 +6859,7 @@ return Terminal
 install(vacuumclient,"LocalScript","Vacuum",[=[local Players=game:GetService("Players")
 local RunService=game:GetService("RunService")
 local Input=game:GetService("UserInputService")
+local Actions=game:GetService("ContextActionService")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum")
 local Config=require(Shared.VacuumConfig)
 local Definitions=require(Shared.EquipmentDefinitions)
@@ -6634,6 +6927,14 @@ local function bind(tool)
 end
 
 Input.WindowFocusReleased:Connect(stop)
+Actions:BindAction("DustfallVacuumHold",function(_,state)
+ if state==Enum.UserInputState.Begin then
+  if boundTool and not Input:GetFocusedTextBox() then held=true;intent:FireServer(true) end
+ elseif state==Enum.UserInputState.End or state==Enum.UserInputState.Cancel then stop() end
+ return Enum.ContextActionResult.Sink
+end,true,Enum.KeyCode.ButtonR2)
+Actions:SetTitle("DustfallVacuumHold","Clean")
+Actions:SetPosition("DustfallVacuumHold",UDim2.new(1,-76,1,-220))
 local characterConnections={}
 local function watchCharacter(character)
 	bind(nil)
@@ -6690,6 +6991,8 @@ RunService.Heartbeat:Connect(function(dt)
 	local mine=player.Character and player.Character:FindFirstChildOfClass("Tool")
 	if mine and not isVacuum(mine) then mine=nil end
 	bind(mine)
+	local touchButton=Actions:GetButton("DustfallVacuumHold")
+	if touchButton then touchButton.Visible=mine~=nil end
 	if held and mine then intent:FireServer(true) end
 	local seen={}
 	for _,owner in Players:GetPlayers() do
@@ -7341,6 +7644,7 @@ local function construct(plot,definition,animate)
 	end
 	plot.model:SetAttribute(definition.SaveKey,true)
 	plot.owner:SetAttribute(definition.SaveKey,true)
+ if definition.Id=="Floor" then Economy.tutorialEvent(plot.owner,"Floor") end
 end
 
 local function nextPad(plot)

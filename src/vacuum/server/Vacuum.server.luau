@@ -116,6 +116,7 @@ RunService.PreSimulation:Connect(function(dt)
 		local character=player.Character
 		local root=character and character:FindFirstChild("HumanoidRootPart")
 		if not valid(player,state) then stop(state); Model.releasePose(state); continue end
+		Economy.tutorialEvent(player,"Equip")
 		Model.pose(character,state.tool,root,state)
 		local active=Economy.ready(player) and state.active and os.clock()-state.lastIntent<=Config.HoldTimeout and Inventory.room(player)>0
 		if definition.Premium then

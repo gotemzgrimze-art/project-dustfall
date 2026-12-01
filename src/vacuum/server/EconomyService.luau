@@ -20,13 +20,14 @@ type Account={session:string,ready:boolean,busy:boolean,expires:number,status:st
  closing:boolean?,closeOperation:any,nextCloseRetry:number?,closeDeadline:number?,finalInventory:any,inventoryReady:boolean?,savedInventoryRevision:number?,nextSave:number?,nextRefresh:number?,lastBytes:number?,coins:number?,sequence:number?,missionDirty:boolean?,xpDirty:boolean?,
  progression:{version:number,totalXP:number,collectionXP:number}?,
  missions:{version:number,active:string?,progress:number,claimed:{[string]:boolean}}?,
- robots:any,robotDirty:boolean?,cleaning:any,cleaningDirty:boolean?,
+ robots:any,robotDirty:boolean?,cleaning:any,cleaningDirty:boolean?,tutorial:any,tutorialDirty:boolean?,
  equipment:{version:number,equipped:string,owned:{[string]:boolean}}?,base:any}
 local accounts: {[any]: Account} = {}
 -- Player objects distinguish sessions; weak keys avoid retaining departed players
 -- once callers and the engine no longer reference them.
 local closeResults=setmetatable({},{__mode="k"})
 local shuttingDown=false
+local admittedUserId
 
 local function missionAttributes(player,account)
 	if not account.missions or not player.Parent then return end
@@ -43,6 +44,11 @@ local function publish(player,account)
 	if accounts[player]~=account or not player.Parent then return end
 	player:SetAttribute("CoinsReady",account.ready and account.expires>os.time() and not account.closing)
 	player:SetAttribute("EconomyStatus",account.status)
+ if account.tutorial then
+  player:SetAttribute("TutorialStep",account.tutorial.step)
+  player:SetAttribute("TutorialCollected",account.tutorial.collected)
+  player:SetAttribute("TutorialSkipped",account.tutorial.skipped)
+ end
 	if account.coins~=nil then player:SetAttribute("Coins",account.coins) end
 	if account.equipment then
 		for id,item in Equipment.ById do if not item.Premium then player:SetAttribute("VacuumOwned_"..id,account.equipment.owned[id]==true) end end
@@ -84,6 +90,7 @@ local function update(player,account,transform)
   inventorySnapshot=inventorySnapshot or account.finalInventory
  end
  local snapshot=if account.missions then MissionState.read(account.missions) else nil
+ local tutorialSnapshot=account.tutorial and Ledger.tutorial(account.tutorial)
 	local xpSnapshot=if account.progression then Levels.read(account.progression) else nil
 	local robotSnapshot=if account.robots then RobotState.read(account.robots) else nil
 	local cleanSnapshot=if account.cleaning then Cleaning.read(account.cleaning,nil,nil,true) else nil
@@ -106,6 +113,11 @@ local function update(player,account,transform)
     if account.closing and old and old.sessionId==nil and old.lastReleasedSession==account.session then return old end
     if inventorySnapshot then
      local merged,message=Ledger.inventoryProgress(old,account.session,inventorySnapshot)
+     if not merged then reason=message;return nil end
+     old=merged
+    end
+    if tutorialSnapshot then
+     local merged,message=Ledger.tutorialProgress(old,account.session,tutorialSnapshot)
      if not merged then reason=message;return nil end
      old=merged
     end
@@ -151,6 +163,15 @@ local function update(player,account,transform)
 	account.busy=false
 	if accounts[player]~=account then return nil,"Closed" end
 	if outcome then
+  local savedTutorial=Ledger.tutorial(outcome.tutorial)
+  local latest=account.tutorial
+  account.tutorial=Ledger.tutorial(savedTutorial)
+  if latest then
+   account.tutorial.step=math.max(savedTutorial.step,latest.step)
+   account.tutorial.collected=math.max(savedTutorial.collected,latest.collected)
+   account.tutorial.skipped=savedTutorial.skipped or latest.skipped
+  end
+  account.tutorialDirty=account.tutorial.step~=savedTutorial.step or account.tutorial.collected~=savedTutorial.collected
   if inventorySnapshot then account.savedInventoryRevision=inventoryRevision end
   account.nextSave=os.clock()+Config.AutosaveSeconds
   account.nextRefresh=os.clock()+Config.RefreshSeconds
@@ -185,6 +206,13 @@ end
 
 function Economy.open(player)
 	if accounts[player] or shuttingDown then return end
+ if Config.SoloRelease and not (RunService:IsStudio() and Config.AllowStudioMultiplayer) then
+  if admittedUserId and admittedUserId~=player.UserId then
+   player:Kick("Project Dustfall is currently solo. Please join a fresh server.")
+   return
+  end
+  admittedUserId=player.UserId -- Never reassign a used shared surface to another owner.
+ end
 	local account={session=HttpService:GenerateGUID(false),ready=false,busy=false,expires=0,status="Loading Coins"}
 	accounts[player]=account
 	player:SetAttribute("Coins",nil)
@@ -229,8 +257,34 @@ function Economy.confirmCleaning(player,cells,kind)
  if not Economy.ready(player) then return 0 end
  local account=accounts[player]
  local state,added=Cleaning.mark(account.cleaning,cells,kind)
- if added>0 then account.cleaning=state;account.cleaningDirty=true;publish(player,account) end
+ if added>0 then
+  account.cleaning=state;account.cleaningDirty=true
+  if kind=="Manual" then Economy.tutorialEvent(player,"Collect",added) end
+  publish(player,account)
+ end
  return added
+end
+
+function Economy.tutorialEvent(player,event,units)
+ if not Economy.ready(player) then return end
+ local account=accounts[player]
+ local before=account.tutorial
+ if before.step==6 or event=="Equip" and before.step~=1 and before.step~=4
+  or event=="Collect" and before.step~=2 or event=="Floor" and before.step~=4 then return end
+ local state=Ledger.tutorialEvent(before,event,units or 0,player:GetAttribute("FloorBuilt")==true)
+ if state.step~=before.step or state.collected~=before.collected then
+  account.tutorial=state;account.tutorialDirty=true;publish(player,account)
+ end
+end
+function Economy.tutorialAction(player,action)
+ if not Economy.ready(player) then return false end
+ local account=accounts[player]
+ if action~="Skip" and action~="Complete" then return false end
+ if account.tutorial.step==6 then return true end
+ if action=="Complete" and account.tutorial.step~=5 then return false end
+ local result=update(player,account,function(old) return Ledger.tutorialAction(old,account.session,action,os.time()) end)
+ if result then account.expires=result.leaseUntil;publish(player,account) end
+ return result~=nil
 end
 function Economy.cleaningMilestones(player)
  if not Economy.ready(player) then return nil,"Unavailable" end
@@ -450,7 +504,7 @@ end
 
 local function dirty(player,account)
  local _,revision=Inventory.snapshot(player)
- return account.missionDirty or account.xpDirty or account.robotDirty or account.cleaningDirty
+ return account.tutorialDirty or account.missionDirty or account.xpDirty or account.robotDirty or account.cleaningDirty
   or (account.inventoryReady and revision~=account.savedInventoryRevision)
 end
 function Economy.save(player)

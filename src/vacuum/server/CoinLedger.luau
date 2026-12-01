@@ -63,6 +63,47 @@ function Ledger.base(value,owner)
 	return base
 end
 
+-- Tutorial progress has no rewards. Clients can only skip or acknowledge the
+-- final explanation; equip/collection/sale/construction are server observations.
+function Ledger.tutorial(source)
+ if source==nil then return {version=1,step=1,collected=0,skipped=false} end
+ assert(type(source)=="table" and source.version==1 and integer(source.step) and source.step>=1 and source.step<=6
+  and integer(source.collected) and source.collected<=10 and type(source.skipped)=="boolean","Invalid tutorial data; refusing reset")
+ return table.clone(source)
+end
+function Ledger.tutorialEvent(source,event,units,floorBuilt)
+ local state=Ledger.tutorial(source)
+ if event=="Equip" and state.step==1 then state.step=2
+ elseif event=="Collect" and state.step==2 then
+  assert(integer(units),"Invalid tutorial collection")
+  state.collected=math.min(10,state.collected+units)
+  if state.collected==10 then state.step=3 end
+ elseif event=="Sell" and state.step==3 then state.step=4
+ elseif event=="Floor" and state.step==4 then state.step=5
+ elseif event=="Complete" and state.step==5 then state.step=6
+ elseif event=="Skip" then state.step=6;state.skipped=true end
+ if state.step==4 and floorBuilt then state.step=5 end
+ return state
+end
+function Ledger.tutorialProgress(value,session,snapshot)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ local state,incoming=Ledger.tutorial(record.tutorial),Ledger.tutorial(snapshot)
+ if incoming.step>state.step then state.step=incoming.step end
+ state.collected=math.max(state.collected,incoming.collected)
+ state.skipped=state.skipped or incoming.skipped
+ record.tutorial=state
+ return record
+end
+function Ledger.tutorialAction(value,session,action,now)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ if action~="Skip" and action~="Complete" then return nil,"InvalidAction" end
+ record.tutorial=Ledger.tutorialEvent(record.tutorial,action,0,record.base and record.base.purchased.FloorBuilt)
+ record.leaseUntil=now+Config.LeaseSeconds
+ return record
+end
+
 function Ledger.equipment(value)
 	local source=value.equipment
 	if source~=nil then assert(type(source)=="table" and source.version==1 and type(source.owned)=="table","Invalid saved equipment") end
@@ -116,9 +157,16 @@ function Ledger.claim(value,session,now,owner)
 	record.sessionId,record.leaseUntil=session,now+Config.LeaseSeconds
 	if owner then record.base=Ledger.base(record,owner) end
 	record.inventory=Ledger.inventory(record)
+	record.tutorial=Ledger.tutorial(record.tutorial)
 	record.equipment=Ledger.equipment(record)
 	record.missions=MissionState.read(record.missions)
 	record.progression=Levels.read(record.progression)
+ -- Existing established profiles predate onboarding. Preserve their gameplay
+ -- and mark the optional guide skipped rather than replaying a first-join flow.
+ if value and value.tutorial==nil and (record.Coins>0 or record.progression.collectionXP>0
+  or record.base and next(record.base.purchased)~=nil) then
+  record.tutorial={version=1,step=6,collected=0,skipped=true}
+ end
 	record.robots=RobotState.read(record.robots)
 	local robot=record.robots.owned.R1
 	record.cleaning=Cleaning.read(record.cleaning,record.progression.collectionXP,if robot then robot.collected else 0)
@@ -262,6 +310,7 @@ function Ledger.sell(value,session,sequence,dust,now,missionId)
 		assert(record.Coins<=Config.MaxCoins-amount,"Coins overflow")
 		record.Coins+=amount
 		record.saleSequence,record.saleAmount=sequence,dust
+		record.tutorial=Ledger.tutorialEvent(record.tutorial,"Sell",0,false)
 		if missionId~=nil then
 			local state=MissionState.read(record.missions)
 			if state.active==missionId then record.missions=MissionState.advance(state,"Sell",dust,missionId) end

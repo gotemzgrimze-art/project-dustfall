@@ -82,7 +82,7 @@ function HUD:SetLocation(region,grounded)
 	self.loading=nil
 	self.locationTitle.Text="MOON   ·   ZONE "..tostring(region.Level)
 	self.zoneName.Text=region.Name
-	self.worldStatus=if grounded then "Grounded · Space to jump" else "Airborne · Radial gravity active"
+	self.worldStatus=if grounded then (if Input.TouchEnabled then "Grounded · Use Jump" elseif Input.GamepadEnabled then "Grounded · A / Cross to jump" else "Grounded · Space to jump") else "Airborne · Radial gravity active"
 	self:refresh()
 end
 

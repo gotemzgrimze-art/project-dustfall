@@ -149,7 +149,10 @@ function Shop:switch(category)
 		return panel
 	end
 	if category=="COINS" then
+		local configured=false
 		for _,pack in Config.CoinPacks do
+   if not Config.validId(pack.ProductId) then continue end
+   configured=true
 			local panel=card(pack.Key,150)
 			self:label(panel,"ProductName",pack.Name,22,Theme.Colors.White)
 			local amount=self:label(panel,"Coins",string.format("◉  %d COINS",pack.Coins),32,Theme.Colors.Coins)
@@ -164,7 +167,12 @@ function Shop:switch(category)
 			button.Activated:Connect(function() self:purchase(record) end)
 			self:fetch(record)
 		end
+  if not configured then self:label(card("Unavailable",110),"Unavailable","Coin purchases are unavailable in this build. Earn Coins by cleaning and selling lunar dust.",90,Theme.Colors.Secondary) end
 	elseif category=="PREMIUM VACUUMS" then
+  if not Config.validId(Config.Prismatic.GamePassId) then
+   self:label(card("Unavailable",110),"Unavailable","Premium equipment is unavailable in this build. Visit the equipment workstation for Coin upgrades.",90,Theme.Colors.Secondary)
+   self.message="No paid offer is available.";self:refresh();return
+  end
 		if self.refreshAccess then self.refreshAccess:FireServer() end
 		local item=Config.Prismatic
 		local panel=card("Prismatic",456)

@@ -1,0 +1,84 @@
+PROJECT DUSTFALL — CONTROLLED SOLO PLAYTEST COPY
+
+TITLE
+Project Dustfall
+
+SHORT DESCRIPTION
+Vacuum lunar dust, reveal the Moon beneath it, and build your first space outpost.
+
+GAME DESCRIPTION
+Start with a free handheld vacuum on a giant spherical Moon. Clean real lunar
+dust, sell it for Coins, and improve your cleaning equipment as you level up.
+
+Explore five lunar regions, complete contracts, build your station through
+step-on construction pads, and work toward your first cleaning rover. Use the
+Moon map and radar to find your way around the surface — even underneath it.
+
+Your equipment, Coins, levels, station and cleaned ground are saved.
+
+Controlled solo playtest: one player per server. Some visuals and audio are
+still being finalized. Please report loading, movement or saving problems.
+
+FEATURE OVERVIEW FOR THE STORE PAGE
+- One continuous spherical Moon with radial movement and five regions.
+- Visible dust removal, storage and 1 Dust = 1 Coin selling.
+- Five ordinary Coin-priced vacuums and permanent level progression.
+- Four introductory free station stages and a paid Robot Garage/R1 rover.
+- Four sequential lunar contracts, holographic map, radar and waypoints.
+- Persistent progress, Clean Score and restoration milestones.
+
+Do not advertise multiplayer planet ownership, other planets, rebirths, future
+factories, daily rewards, active codes or paid offers in the current launch copy.
+Do not advertise premium purchases until real IDs/entitlement/live fulfillment
+are configured and verified. In-engine validation is still required before
+publishing this copy publicly. The statements above describe implemented code.
+
+FIRST RELEASE NOTES
+- Added an optional saved five-step introduction and skip option.
+- Added loading feedback for world, player data, restoration and character setup.
+- Prepared a solo server safety policy while personal Moons remain unisolated.
+- Added dedicated touch/controller hold-to-clean input.
+- Hid unconfigured Robux offers and preserved the existing purchase backend.
+- Rechecked persistence, equipment, dust, map, progression and construction.
+
+ICON COMPOSITION / ORIGINAL ARTWORK
+assets/release/ProjectDustfall_Icon_Concept.png is original branding illustration
+generated with the built-in imagegen tool. It is NOT a screenshot or an exact
+render of the game's equipment. It shows the spherical cratered Moon, a shallow
+cleaning trail, navy space and cyan/orange equipment accents, with no other-game
+logos or branding. Review for truthful presentation after the real Studio test.
+The square master can be uploaded as a high-resolution icon; preview it at a
+small size and follow Creator Hub's current recommended square icon template.
+
+SUGGESTED THUMBNAILS (CAPTURE FROM THE REAL GAME)
+1. Low third-person view: actual equipped MK1, visible dust and a narrow clean
+   path in the Starter Grounds. Show the real storage HUD unobtrusively.
+2. Wide curved horizon: actual finished starter station against the space sky.
+3. Actual holographic map open with real regional progress and player marker.
+4. Actual R1 rover cleaning near its garage, only after the rover loop is tested.
+
+SCREENSHOTS STILL NEEDED FROM ROBLOX STUDIO
+- Initial spawn with the real Moon lit and the free vacuum visible.
+- Before/after dust cleaning and visible nozzle/chamber fill.
+- A successful 1:1 sale using the real collector prompt or HUD.
+- Each free station construction stage, the entrance and accessible interior.
+- All five regions including the readable Dark Side.
+- Desktop, small mobile and controller UI/input views.
+- Robot departure, real cleaning trail, return, unloading and charging.
+- The same cleaned location after rejoining to demonstrate persistence.
+
+No real gameplay screenshots were produced in this environment. Use neither
+other games' screenshots nor this concept illustration as proof of gameplay.
+
+FINAL IMAGE GENERATION PROMPT (BUILT-IN TOOL)
+Use case: stylized-concept. Asset type: square illustrated game icon concept
+for Project Dustfall, not a gameplay screenshot. Original stylized cartoon 3D
+art: a complete round grey Moon with rounded recessed craters against dark
+navy space, one clean cyan-lit arc revealing light lunar rock through a shallow
+grey powder coating, subtle white/orange industrial accents in an abstract
+original handheld suction nozzle entering lower corner. Strong readable circular
+silhouette, premium restrained lighting, navy #0B1020 cyan #5DD4D0 white #E8EDF0
+orange #F6B85D. No characters, no future planets, no giant factory, no ships,
+no third party logos, no text, no UI, no watermark. Frame for recognizability
+as a small square game icon. This is branding illustration rather than promised
+game geometry.

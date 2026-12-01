@@ -1,4 +1,6 @@
 return {
+	SoloRelease=true, -- Mandatory until each owned Moon has a separate dust state.
+	AllowStudioMultiplayer=true, -- Isolated test doubles/Studio audit only; never live.
 	DUST_TO_COIN_RATE=1,
 	StoreName="DustfallPlayerData_v1",
 	StudioSuffix="_Studio",

@@ -281,6 +281,14 @@ local released=Ledger.release(saved,saved.sessionId)
 local loaded=Ledger.claim(released,"REJOIN",os.time()+1,1)
 local replay=Ledger.receipt(loaded,"REJOIN","small-ui",small.ProductId,os.time()+2)
 assert(replay.Coins==previous and replay.equipment.equipped~="PRISMATIC")
+for _,pack in Config.CoinPacks do pack.ProductId=0 end
+Config.Prismatic.GamePassId=0
+hud.store:render(body);advance(.1)
+hud.store:switch("COINS");advance(.1)
+assert(#hud.store.cards==0 and hud.store.content:FindFirstChild("Unavailable"))
+hud.store:switch("PREMIUM VACUUMS");advance(.1)
+assert(#hud.store.cards==0 and not hud.store.preview)
+print("PASS: unconfigured paid offers are hidden behind an unavailable message; no buy cards or premium advertisement/preview")
 print("PASS: actual storefront tabs/close/preview cleanup, real-price query states, Product vs GamePass prompts, cancellation/finished events grant nothing, confirmed receipt notification, owned/equipped states and receipt reload")
 ''')
 # Exercise the real HUD shell; storefront internals above were run unmodified.
