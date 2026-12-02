@@ -63,6 +63,8 @@ local full=Ledger.eventReward(partial,"SESSION","instance-0003","FragmentShower"
 assert(full.Coins==2460 and full.progression.totalXP==850 and full.events.completed.FragmentShower==1)
 local cosmetic=Ledger.eventReward(full,"SESSION","instance-0004","EclipseAnomaly","Complete",3000,1200,103)
 assert(cosmetic.events.discoveries.EclipseDiscovery and cosmetic.events.unlocks.EclipseCosmetic)
+local research=Ledger.eventReward(full,"SESSION","instance-0005","ResearchProbe","Complete",450,200,103)
+assert(research.events.discoveries.ResearchProbe and research.events.unlocks.ResearchProbeData)
 assert(Ledger.events(nil).version==1 and Ledger.events({version=1,grants={},discoveries={},completed={}}).unlocks)
 print("PASS: atomic event grant transformation, replay/foreign-session rejection, partial-tier deltas, discovery/cosmetic migration")
 ''')

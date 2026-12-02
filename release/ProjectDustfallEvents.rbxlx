@@ -739,7 +739,7 @@ local ordered={
  {"EclipseAnomaly","Lunar Eclipse Anomaly",5,35,"Legendary",900,1250,6,"Recover",10000,4000,"EclipseDiscovery"},
 }
 Events.Unlocks={
- SilverVein={"SilverVeinDecoration"},MiningSatellite={"SatelliteAntennaDecoration"},
+ ResearchProbe={"ResearchProbeData"},SilverVein={"SilverVeinDecoration"},MiningSatellite={"SatelliteAntennaDecoration"},
  AncientCore={"AncientCoreBlueprint"},LunarAnomaly={"AnomalyResearcherTitle","AnomalyCosmetic"},
  GreatMeteorStorm={"MeteorHunterTitle"},EclipseAnomaly={"EclipseCosmetic"},
 }
