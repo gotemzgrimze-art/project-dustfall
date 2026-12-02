@@ -1,0 +1,2890 @@
+{
+  "version": 1,
+  "artDirection": "Dustfall premium stylized lunar industrial",
+  "models": {
+    "SolarPowerStation": {
+      "source": {
+        "file": "assets/base_expansion/Dustfall_SolarPowerStation_Source.glb",
+        "triangles": 3748,
+        "materials": 8,
+        "nodes": 21,
+        "bounds": [
+          28.04,
+          16.25,
+          11.0
+        ],
+        "components": [
+          "SolarPanel_Left",
+          "SolarPanel_Right",
+          "Solar_ArmConduit",
+          "Solar_ArrayEdge",
+          "Solar_ArticulatedArm",
+          "Solar_BlueBlackCells",
+          "Solar_CellGrid",
+          "Solar_CoreArmor",
+          "Solar_CyanStatusBand",
+          "Solar_Deck",
+          "Solar_DeckPiston",
+          "Solar_Display",
+          "Solar_DisplayCyan",
+          "Solar_Foundation",
+          "Solar_JunctionBox",
+          "Solar_OrangeCable",
+          "Solar_PanelPivot",
+          "Solar_PowerCore",
+          "Solar_TowerBase",
+          "Solar_UpperRotaryMount",
+          "__ImportPivot"
+        ],
+        "meshBounds": {
+          "Solar_Foundation": {
+            "center": [
+              0.0,
+              0.5,
+              0.0
+            ],
+            "size": [
+              13.6,
+              13.6,
+              0.9
+            ]
+          },
+          "Solar_Deck": {
+            "center": [
+              0.0,
+              1.12,
+              0.0
+            ],
+            "size": [
+              11.8,
+              11.8,
+              0.32
+            ]
+          },
+          "Solar_TowerBase": {
+            "center": [
+              0.0,
+              1.8,
+              0.0
+            ],
+            "size": [
+              3.4,
+              3.4,
+              1.2
+            ]
+          },
+          "Solar_PowerCore": {
+            "center": [
+              0.0,
+              5.2,
+              0.0
+            ],
+            "size": [
+              2.7,
+              2.7,
+              6.0
+            ]
+          },
+          "Solar_CoreArmor": {
+            "center": [
+              0.0,
+              5.5,
+              0.0
+            ],
+            "size": [
+              2.1,
+              2.1,
+              5.3
+            ]
+          },
+          "Solar_CyanStatusBand": {
+            "center": [
+              0.0,
+              7.8,
+              0.0
+            ],
+            "size": [
+              2.24,
+              2.24,
+              0.24
+            ]
+          },
+          "Solar_UpperRotaryMount": {
+            "center": [
+              0.0,
+              8.3,
+              0.0
+            ],
+            "size": [
+              3.3,
+              3.3,
+              0.42
+            ]
+          },
+          "Solar_PanelPivot": {
+            "center": [
+              0.0,
+              4.8,
+              0.0
+            ],
+            "size": [
+              8.96,
+              1.36,
+              1.1
+            ]
+          },
+          "Solar_ArticulatedArm": {
+            "center": [
+              0.0,
+              5.0,
+              0.0
+            ],
+            "size": [
+              19.89368,
+              2.10098,
+              0.56
+            ]
+          },
+          "Solar_ArmConduit": {
+            "center": [
+              0.0,
+              5.32,
+              0.0
+            ],
+            "size": [
+              19.24376,
+              1.68414,
+              0.2
+            ]
+          },
+          "SolarPanel_Left": {
+            "center": [
+              -9.0,
+              6.35,
+              0.0
+            ],
+            "size": [
+              9.76796,
+              2.99388,
+              7.0
+            ]
+          },
+          "Solar_BlueBlackCells": {
+            "center": [
+              0.0,
+              6.63,
+              0.0
+            ],
+            "size": [
+              27.41986,
+              2.63163,
+              6.72
+            ]
+          },
+          "Solar_CellGrid": {
+            "center": [
+              0.0,
+              6.71,
+              0.0
+            ],
+            "size": [
+              27.38113,
+              2.55401,
+              6.65
+            ]
+          },
+          "Solar_ArrayEdge": {
+            "center": [
+              0.0,
+              6.45,
+              -3.6
+            ],
+            "size": [
+              28.03962,
+              3.00391,
+              0.28
+            ]
+          },
+          "SolarPanel_Right": {
+            "center": [
+              9.0,
+              6.35,
+              0.0
+            ],
+            "size": [
+              9.76796,
+              2.99388,
+              7.0
+            ]
+          },
+          "Solar_Display": {
+            "center": [
+              0.0,
+              4.5,
+              -1.4
+            ],
+            "size": [
+              2.4,
+              1.4,
+              0.2
+            ]
+          },
+          "Solar_DisplayCyan": {
+            "center": [
+              0.0,
+              4.92,
+              -1.54
+            ],
+            "size": [
+              2.0,
+              0.12,
+              0.08
+            ]
+          },
+          "Solar_JunctionBox": {
+            "center": [
+              0.0,
+              1.8,
+              0.0
+            ],
+            "size": [
+              10.84,
+              1.24,
+              1.3
+            ]
+          },
+          "Solar_OrangeCable": {
+            "center": [
+              0.0,
+              2.4,
+              0.0
+            ],
+            "size": [
+              8.77049,
+              0.87186,
+              0.2
+            ]
+          },
+          "Solar_DeckPiston": {
+            "center": [
+              0.0,
+              1.8,
+              0.0
+            ],
+            "size": [
+              0.4,
+              0.4,
+              11.0
+            ]
+          },
+          "__ImportPivot": {
+            "center": [
+              0.0,
+              0.02,
+              0.0
+            ],
+            "size": [
+              0.04,
+              0.04,
+              0.04
+            ]
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/base_expansion/Dustfall_SolarPowerStation_GameReady.glb",
+        "triangles": 1668,
+        "materials": 8,
+        "nodes": 21,
+        "bounds": [
+          28.04,
+          16.25,
+          11.0
+        ],
+        "components": [
+          "SolarPanel_Left",
+          "SolarPanel_Right",
+          "Solar_ArmConduit",
+          "Solar_ArrayEdge",
+          "Solar_ArticulatedArm",
+          "Solar_BlueBlackCells",
+          "Solar_CellGrid",
+          "Solar_CoreArmor",
+          "Solar_CyanStatusBand",
+          "Solar_Deck",
+          "Solar_DeckPiston",
+          "Solar_Display",
+          "Solar_DisplayCyan",
+          "Solar_Foundation",
+          "Solar_JunctionBox",
+          "Solar_OrangeCable",
+          "Solar_PanelPivot",
+          "Solar_PowerCore",
+          "Solar_TowerBase",
+          "Solar_UpperRotaryMount",
+          "__ImportPivot"
+        ],
+        "meshBounds": {
+          "Solar_Foundation": {
+            "center": [
+              0.0,
+              0.5,
+              0.0
+            ],
+            "size": [
+              13.6,
+              13.6,
+              0.9
+            ]
+          },
+          "Solar_Deck": {
+            "center": [
+              0.0,
+              1.12,
+              0.0
+            ],
+            "size": [
+              11.8,
+              11.8,
+              0.32
+            ]
+          },
+          "Solar_TowerBase": {
+            "center": [
+              0.0,
+              1.8,
+              0.0
+            ],
+            "size": [
+              3.4,
+              3.4,
+              1.2
+            ]
+          },
+          "Solar_PowerCore": {
+            "center": [
+              0.0,
+              5.2,
+              0.0
+            ],
+            "size": [
+              2.7,
+              2.7,
+              6.0
+            ]
+          },
+          "Solar_CoreArmor": {
+            "center": [
+              0.0,
+              5.5,
+              0.0
+            ],
+            "size": [
+              2.1,
+              2.1,
+              5.3
+            ]
+          },
+          "Solar_CyanStatusBand": {
+            "center": [
+              0.0,
+              7.8,
+              0.0
+            ],
+            "size": [
+              2.24,
+              2.24,
+              0.24
+            ]
+          },
+          "Solar_UpperRotaryMount": {
+            "center": [
+              0.0,
+              8.3,
+              0.0
+            ],
+            "size": [
+              3.3,
+              3.3,
+              0.42
+            ]
+          },
+          "Solar_PanelPivot": {
+            "center": [
+              0.0,
+              4.8,
+              0.0
+            ],
+            "size": [
+              8.96,
+              1.36,
+              1.1
+            ]
+          },
+          "Solar_ArticulatedArm": {
+            "center": [
+              0.0,
+              5.0,
+              0.0
+            ],
+            "size": [
+              19.89368,
+              2.10098,
+              0.56
+            ]
+          },
+          "Solar_ArmConduit": {
+            "center": [
+              0.0,
+              5.32,
+              0.0
+            ],
+            "size": [
+              19.24376,
+              1.68414,
+              0.2
+            ]
+          },
+          "SolarPanel_Left": {
+            "center": [
+              -9.0,
+              6.35,
+              0.0
+            ],
+            "size": [
+              9.76796,
+              2.99388,
+              7.0
+            ]
+          },
+          "Solar_BlueBlackCells": {
+            "center": [
+              0.0,
+              6.63,
+              0.0
+            ],
+            "size": [
+              27.41986,
+              2.63163,
+              6.72
+            ]
+          },
+          "Solar_CellGrid": {
+            "center": [
+              0.0,
+              6.71,
+              0.0
+            ],
+            "size": [
+              27.38113,
+              2.55401,
+              6.65
+            ]
+          },
+          "Solar_ArrayEdge": {
+            "center": [
+              0.0,
+              6.45,
+              -3.6
+            ],
+            "size": [
+              28.03962,
+              3.00391,
+              0.28
+            ]
+          },
+          "SolarPanel_Right": {
+            "center": [
+              9.0,
+              6.35,
+              0.0
+            ],
+            "size": [
+              9.76796,
+              2.99388,
+              7.0
+            ]
+          },
+          "Solar_Display": {
+            "center": [
+              0.0,
+              4.5,
+              -1.4
+            ],
+            "size": [
+              2.4,
+              1.4,
+              0.2
+            ]
+          },
+          "Solar_DisplayCyan": {
+            "center": [
+              0.0,
+              4.92,
+              -1.54
+            ],
+            "size": [
+              2.0,
+              0.12,
+              0.08
+            ]
+          },
+          "Solar_JunctionBox": {
+            "center": [
+              0.0,
+              1.8,
+              0.0
+            ],
+            "size": [
+              10.84,
+              1.24,
+              1.3
+            ]
+          },
+          "Solar_OrangeCable": {
+            "center": [
+              0.0,
+              2.4,
+              0.0
+            ],
+            "size": [
+              8.77049,
+              0.87186,
+              0.2
+            ]
+          },
+          "Solar_DeckPiston": {
+            "center": [
+              0.0,
+              1.8,
+              0.0
+            ],
+            "size": [
+              0.4,
+              0.4,
+              11.0
+            ]
+          },
+          "__ImportPivot": {
+            "center": [
+              0.0,
+              0.02,
+              0.0
+            ],
+            "size": [
+              0.04,
+              0.04,
+              0.04
+            ]
+          }
+        }
+      }
+    },
+    "DustStorageSilo": {
+      "source": {
+        "file": "assets/base_expansion/Dustfall_DustStorageSilo_Source.glb",
+        "triangles": 10760,
+        "materials": 7,
+        "nodes": 17,
+        "bounds": [
+          13.16,
+          29.45,
+          25.6
+        ],
+        "components": [
+          "Silo_ClampingRing",
+          "Silo_DisplayText",
+          "Silo_FilterHousing",
+          "Silo_FilterRotorBlade",
+          "Silo_FilterTop",
+          "Silo_Foot",
+          "Silo_GlassChamber",
+          "Silo_LadderRung",
+          "Silo_RoofCap",
+          "Silo_SafetyBand",
+          "Silo_StatusGlow",
+          "Silo_StatusScreen",
+          "Silo_Strut",
+          "Silo_SupportLeg",
+          "Silo_TankCore",
+          "Silo_TransparentChamberMark",
+          "__ImportPivot"
+        ],
+        "meshBounds": {
+          "Silo_TankCore": {
+            "center": [
+              0.0,
+              10.0,
+              0.0
+            ],
+            "size": [
+              10.0,
+              10.0,
+              17.0
+            ]
+          },
+          "Silo_GlassChamber": {
+            "center": [
+              0.0,
+              10.4,
+              0.0
+            ],
+            "size": [
+              9.3,
+              9.3,
+              15.8
+            ]
+          },
+          "Silo_ClampingRing": {
+            "center": [
+              0.0,
+              10.5,
+              0.0
+            ],
+            "size": [
+              10.9,
+              27.9,
+              0.5
+            ]
+          },
+          "Silo_SafetyBand": {
+            "center": [
+              0.0,
+              10.78,
+              0.0
+            ],
+            "size": [
+              11.0,
+              28.0,
+              0.14
+            ]
+          },
+          "Silo_RoofCap": {
+            "center": [
+              0.0,
+              20.3,
+              0.0
+            ],
+            "size": [
+              9.6,
+              9.6,
+              1.6
+            ]
+          },
+          "Silo_FilterHousing": {
+            "center": [
+              0.0,
+              22.1,
+              0.0
+            ],
+            "size": [
+              4.8,
+              4.8,
+              2.4
+            ]
+          },
+          "Silo_FilterTop": {
+            "center": [
+              0.0,
+              23.5,
+              0.0
+            ],
+            "size": [
+              5.0,
+              5.0,
+              0.4
+            ]
+          },
+          "Silo_SupportLeg": {
+            "center": [
+              0.0,
+              8.0,
+              0.0
+            ],
+            "size": [
+              12.56,
+              0.96,
+              25.6
+            ]
+          },
+          "Silo_Foot": {
+            "center": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "size": [
+              13.16,
+              1.56,
+              12.1
+            ]
+          },
+          "Silo_Strut": {
+            "center": [
+              0.0,
+              13.0,
+              0.0
+            ],
+            "size": [
+              10.96069,
+              1.08375,
+              11.016
+            ]
+          },
+          "Silo_FilterRotorBlade": {
+            "center": [
+              0.0,
+              10.0,
+              0.0
+            ],
+            "size": [
+              9.84,
+              0.24,
+              15.1
+            ]
+          },
+          "Silo_LadderRung": {
+            "center": [
+              -5.9,
+              5.0,
+              -0.2
+            ],
+            "size": [
+              1.2,
+              3.73,
+              0.16
+            ]
+          },
+          "Silo_StatusScreen": {
+            "center": [
+              0.0,
+              13.0,
+              -5.08
+            ],
+            "size": [
+              2.7,
+              1.6,
+              0.18
+            ]
+          },
+          "Silo_StatusGlow": {
+            "center": [
+              0.0,
+              13.42,
+              -5.2
+            ],
+            "size": [
+              2.25,
+              0.18,
+              0.08
+            ]
+          },
+          "Silo_DisplayText": {
+            "center": [
+              0.0,
+              12.65,
+              -5.2
+            ],
+            "size": [
+              1.8,
+              0.16,
+              0.06
+            ]
+          },
+          "Silo_TransparentChamberMark": {
+            "center": [
+              2.3,
+              9.0,
+              -4.95
+            ],
+            "size": [
+              0.3,
+              8.08,
+              0.07
+            ]
+          },
+          "__ImportPivot": {
+            "center": [
+              0.0,
+              0.02,
+              0.0
+            ],
+            "size": [
+              0.04,
+              0.04,
+              0.04
+            ]
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/base_expansion/Dustfall_DustStorageSilo_GameReady.glb",
+        "triangles": 4200,
+        "materials": 7,
+        "nodes": 17,
+        "bounds": [
+          13.16,
+          29.45,
+          25.6
+        ],
+        "components": [
+          "Silo_ClampingRing",
+          "Silo_DisplayText",
+          "Silo_FilterHousing",
+          "Silo_FilterRotorBlade",
+          "Silo_FilterTop",
+          "Silo_Foot",
+          "Silo_GlassChamber",
+          "Silo_LadderRung",
+          "Silo_RoofCap",
+          "Silo_SafetyBand",
+          "Silo_StatusGlow",
+          "Silo_StatusScreen",
+          "Silo_Strut",
+          "Silo_SupportLeg",
+          "Silo_TankCore",
+          "Silo_TransparentChamberMark",
+          "__ImportPivot"
+        ],
+        "meshBounds": {
+          "Silo_TankCore": {
+            "center": [
+              0.0,
+              10.0,
+              0.0
+            ],
+            "size": [
+              10.0,
+              10.0,
+              17.0
+            ]
+          },
+          "Silo_GlassChamber": {
+            "center": [
+              0.0,
+              10.4,
+              0.0
+            ],
+            "size": [
+              9.3,
+              9.3,
+              15.8
+            ]
+          },
+          "Silo_ClampingRing": {
+            "center": [
+              0.0,
+              10.5,
+              0.0
+            ],
+            "size": [
+              10.9,
+              27.9,
+              0.5
+            ]
+          },
+          "Silo_SafetyBand": {
+            "center": [
+              0.0,
+              10.78,
+              0.0
+            ],
+            "size": [
+              11.0,
+              28.0,
+              0.14
+            ]
+          },
+          "Silo_RoofCap": {
+            "center": [
+              0.0,
+              20.3,
+              0.0
+            ],
+            "size": [
+              9.6,
+              9.6,
+              1.6
+            ]
+          },
+          "Silo_FilterHousing": {
+            "center": [
+              0.0,
+              22.1,
+              0.0
+            ],
+            "size": [
+              4.8,
+              4.8,
+              2.4
+            ]
+          },
+          "Silo_FilterTop": {
+            "center": [
+              0.0,
+              23.5,
+              0.0
+            ],
+            "size": [
+              5.0,
+              5.0,
+              0.4
+            ]
+          },
+          "Silo_SupportLeg": {
+            "center": [
+              0.0,
+              8.0,
+              0.0
+            ],
+            "size": [
+              12.56,
+              0.96,
+              25.6
+            ]
+          },
+          "Silo_Foot": {
+            "center": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "size": [
+              13.16,
+              1.56,
+              12.1
+            ]
+          },
+          "Silo_Strut": {
+            "center": [
+              0.0,
+              13.0,
+              0.0
+            ],
+            "size": [
+              10.96069,
+              1.08375,
+              11.016
+            ]
+          },
+          "Silo_FilterRotorBlade": {
+            "center": [
+              0.0,
+              10.0,
+              0.0
+            ],
+            "size": [
+              9.84,
+              0.24,
+              15.1
+            ]
+          },
+          "Silo_LadderRung": {
+            "center": [
+              -5.9,
+              5.0,
+              -0.2
+            ],
+            "size": [
+              1.2,
+              3.73,
+              0.16
+            ]
+          },
+          "Silo_StatusScreen": {
+            "center": [
+              0.0,
+              13.0,
+              -5.08
+            ],
+            "size": [
+              2.7,
+              1.6,
+              0.18
+            ]
+          },
+          "Silo_StatusGlow": {
+            "center": [
+              0.0,
+              13.42,
+              -5.2
+            ],
+            "size": [
+              2.25,
+              0.18,
+              0.08
+            ]
+          },
+          "Silo_DisplayText": {
+            "center": [
+              0.0,
+              12.65,
+              -5.2
+            ],
+            "size": [
+              1.8,
+              0.16,
+              0.06
+            ]
+          },
+          "Silo_TransparentChamberMark": {
+            "center": [
+              2.3,
+              9.0,
+              -4.95
+            ],
+            "size": [
+              0.3,
+              8.08,
+              0.07
+            ]
+          },
+          "__ImportPivot": {
+            "center": [
+              0.0,
+              0.02,
+              0.0
+            ],
+            "size": [
+              0.04,
+              0.04,
+              0.04
+            ]
+          }
+        }
+      }
+    },
+    "ResearchLaboratory": {
+      "source": {
+        "file": "assets/base_expansion/Dustfall_ResearchLaboratory_Source.glb",
+        "triangles": 3792,
+        "materials": 7,
+        "nodes": 36,
+        "bounds": [
+          27.8,
+          31.78,
+          23.01
+        ],
+        "components": [
+          "ResearchLab_Antenna",
+          "ResearchLab_AntennaBeacon",
+          "ResearchLab_ChamberRing",
+          "ResearchLab_CurvedBlueGlass",
+          "ResearchLab_CyanColumnRing",
+          "ResearchLab_Door",
+          "ResearchLab_DoorAccent",
+          "ResearchLab_DoorFrame",
+          "ResearchLab_DoorGlass",
+          "ResearchLab_DoorHeader",
+          "ResearchLab_ExteriorTrim",
+          "ResearchLab_Floor",
+          "ResearchLab_Foundation",
+          "ResearchLab_FrontLeft",
+          "ResearchLab_FrontRight",
+          "ResearchLab_HoloTable",
+          "ResearchLab_Hologram",
+          "ResearchLab_RearWall",
+          "ResearchLab_Roof",
+          "ResearchLab_RoofRib",
+          "ResearchLab_SampleChamber",
+          "ResearchLab_SampleStand",
+          "ResearchLab_SideWall",
+          "ResearchLab_Sign",
+          "ResearchLab_SignGlow",
+          "ResearchLab_StructuralColumn",
+          "ResearchLab_TableEmitter",
+          "ResearchLab_Terminal",
+          "ResearchLab_TerminalDisplay",
+          "ResearchLab_VentBase",
+          "ResearchLab_VentSlat",
+          "ResearchLab_WindowFrame",
+          "ResearchLab_WindowMullion",
+          "ResearchLab_WindowSill",
+          "ResearchLab_Workstation",
+          "__ImportPivot"
+        ],
+        "meshBounds": {
+          "ResearchLab_Foundation": {
+            "center": [
+              0.0,
+              0.5,
+              0.0
+            ],
+            "size": [
+              27.4,
+              27.4,
+              0.9
+            ]
+          },
+          "ResearchLab_Floor": {
+            "center": [
+              0.0,
+              1.12,
+              0.0
+            ],
+            "size": [
+              27.0,
+              0.55,
+              22.0
+            ]
+          },
+          "ResearchLab_RearWall": {
+            "center": [
+              0.0,
+              7.0,
+              10.5
+            ],
+            "size": [
+              27.0,
+              11.8,
+              1.05
+            ]
+          },
+          "ResearchLab_SideWall": {
+            "center": [
+              0.0,
+              7.0,
+              0.0
+            ],
+            "size": [
+              27.05,
+              11.8,
+              20.0
+            ]
+          },
+          "ResearchLab_FrontLeft": {
+            "center": [
+              -9.4,
+              7.0,
+              -10.5
+            ],
+            "size": [
+              8.2,
+              11.8,
+              1.05
+            ]
+          },
+          "ResearchLab_FrontRight": {
+            "center": [
+              9.4,
+              7.0,
+              -10.5
+            ],
+            "size": [
+              8.2,
+              11.8,
+              1.05
+            ]
+          },
+          "ResearchLab_DoorHeader": {
+            "center": [
+              0.0,
+              12.1,
+              -10.5
+            ],
+            "size": [
+              10.0,
+              1.4,
+              1.2
+            ]
+          },
+          "ResearchLab_ExteriorTrim": {
+            "center": [
+              0.0,
+              7.2,
+              10.6
+            ],
+            "size": [
+              27.4,
+              10.75,
+              1.25
+            ]
+          },
+          "ResearchLab_WindowFrame": {
+            "center": [
+              0.0,
+              7.6,
+              10.15
+            ],
+            "size": [
+              22.8,
+              6.4,
+              0.42
+            ]
+          },
+          "ResearchLab_CurvedBlueGlass": {
+            "center": [
+              0.0,
+              7.6,
+              9.9
+            ],
+            "size": [
+              22.15,
+              5.6,
+              0.16
+            ]
+          },
+          "ResearchLab_WindowMullion": {
+            "center": [
+              0.0,
+              7.6,
+              9.79
+            ],
+            "size": [
+              18.14,
+              5.5,
+              0.1
+            ]
+          },
+          "ResearchLab_WindowSill": {
+            "center": [
+              0.0,
+              4.35,
+              10.08
+            ],
+            "size": [
+              23.0,
+              0.22,
+              0.45
+            ]
+          },
+          "ResearchLab_DoorFrame": {
+            "center": [
+              0.0,
+              6.5,
+              -10.88
+            ],
+            "size": [
+              9.4,
+              10.8,
+              0.65
+            ]
+          },
+          "ResearchLab_Door": {
+            "center": [
+              0.0,
+              6.5,
+              -10.55
+            ],
+            "size": [
+              4.4,
+              8.7,
+              0.3
+            ]
+          },
+          "ResearchLab_DoorGlass": {
+            "center": [
+              0.0,
+              7.0,
+              -10.35
+            ],
+            "size": [
+              2.2,
+              5.8,
+              0.12
+            ]
+          },
+          "ResearchLab_DoorAccent": {
+            "center": [
+              1.75,
+              6.5,
+              -10.25
+            ],
+            "size": [
+              0.12,
+              7.0,
+              0.08
+            ]
+          },
+          "ResearchLab_HoloTable": {
+            "center": [
+              0.0,
+              2.1,
+              -1.0
+            ],
+            "size": [
+              7.0,
+              0.65,
+              4.5
+            ]
+          },
+          "ResearchLab_TableEmitter": {
+            "center": [
+              0.0,
+              2.55,
+              -1.0
+            ],
+            "size": [
+              2.4,
+              2.4,
+              0.25
+            ]
+          },
+          "ResearchLab_Hologram": {
+            "center": [
+              0.0,
+              4.0,
+              -1.0
+            ],
+            "size": [
+              5.0,
+              0.12,
+              3.0
+            ]
+          },
+          "ResearchLab_Workstation": {
+            "center": [
+              0.0,
+              2.0,
+              -5.0
+            ],
+            "size": [
+              21.0,
+              1.2,
+              1.6
+            ]
+          },
+          "ResearchLab_Terminal": {
+            "center": [
+              0.0,
+              3.1,
+              -5.7
+            ],
+            "size": [
+              20.4,
+              1.4,
+              0.16
+            ]
+          },
+          "ResearchLab_TerminalDisplay": {
+            "center": [
+              0.0,
+              3.15,
+              -5.82
+            ],
+            "size": [
+              20.0,
+              0.72,
+              0.08
+            ]
+          },
+          "ResearchLab_SampleChamber": {
+            "center": [
+              -9.0,
+              3.0,
+              -1.0
+            ],
+            "size": [
+              2.5,
+              2.5,
+              3.5
+            ]
+          },
+          "ResearchLab_SampleStand": {
+            "center": [
+              -9.0,
+              1.5,
+              -1.0
+            ],
+            "size": [
+              3.0,
+              3.0,
+              0.38
+            ]
+          },
+          "ResearchLab_ChamberRing": {
+            "center": [
+              -9.0,
+              3.1,
+              -1.0
+            ],
+            "size": [
+              2.8,
+              4.6,
+              0.18
+            ]
+          },
+          "ResearchLab_StructuralColumn": {
+            "center": [
+              0.0,
+              7.0,
+              0.0
+            ],
+            "size": [
+              22.84,
+              0.84,
+              12.0
+            ]
+          },
+          "ResearchLab_CyanColumnRing": {
+            "center": [
+              0.0,
+              11.0,
+              0.0
+            ],
+            "size": [
+              23.04,
+              1.04,
+              0.2
+            ]
+          },
+          "ResearchLab_Roof": {
+            "center": [
+              0.0,
+              13.2,
+              0.0
+            ],
+            "size": [
+              27.8,
+              1.1,
+              22.8
+            ]
+          },
+          "ResearchLab_RoofRib": {
+            "center": [
+              0.0,
+              13.85,
+              0.0
+            ],
+            "size": [
+              27.4,
+              0.22,
+              16.34
+            ]
+          },
+          "ResearchLab_VentBase": {
+            "center": [
+              0.0,
+              14.2,
+              -2.0
+            ],
+            "size": [
+              20.0,
+              1.2,
+              4.0
+            ]
+          },
+          "ResearchLab_VentSlat": {
+            "center": [
+              0.0,
+              14.9,
+              -2.0
+            ],
+            "size": [
+              19.3,
+              0.16,
+              2.22
+            ]
+          },
+          "ResearchLab_Antenna": {
+            "center": [
+              0.0,
+              16.0,
+              8.0
+            ],
+            "size": [
+              0.28,
+              0.28,
+              4.0
+            ]
+          },
+          "ResearchLab_AntennaBeacon": {
+            "center": [
+              0.0,
+              18.2,
+              8.0
+            ],
+            "size": [
+              0.76,
+              0.76,
+              0.5
+            ]
+          },
+          "ResearchLab_Sign": {
+            "center": [
+              0.0,
+              12.8,
+              11.35
+            ],
+            "size": [
+              8.0,
+              1.5,
+              0.3
+            ]
+          },
+          "ResearchLab_SignGlow": {
+            "center": [
+              0.0,
+              13.0,
+              11.55
+            ],
+            "size": [
+              6.5,
+              0.2,
+              0.12
+            ]
+          },
+          "__ImportPivot": {
+            "center": [
+              0.0,
+              0.02,
+              0.0
+            ],
+            "size": [
+              0.04,
+              0.04,
+              0.04
+            ]
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/base_expansion/Dustfall_ResearchLaboratory_GameReady.glb",
+        "triangles": 1872,
+        "materials": 7,
+        "nodes": 36,
+        "bounds": [
+          27.8,
+          31.78,
+          23.01
+        ],
+        "components": [
+          "ResearchLab_Antenna",
+          "ResearchLab_AntennaBeacon",
+          "ResearchLab_ChamberRing",
+          "ResearchLab_CurvedBlueGlass",
+          "ResearchLab_CyanColumnRing",
+          "ResearchLab_Door",
+          "ResearchLab_DoorAccent",
+          "ResearchLab_DoorFrame",
+          "ResearchLab_DoorGlass",
+          "ResearchLab_DoorHeader",
+          "ResearchLab_ExteriorTrim",
+          "ResearchLab_Floor",
+          "ResearchLab_Foundation",
+          "ResearchLab_FrontLeft",
+          "ResearchLab_FrontRight",
+          "ResearchLab_HoloTable",
+          "ResearchLab_Hologram",
+          "ResearchLab_RearWall",
+          "ResearchLab_Roof",
+          "ResearchLab_RoofRib",
+          "ResearchLab_SampleChamber",
+          "ResearchLab_SampleStand",
+          "ResearchLab_SideWall",
+          "ResearchLab_Sign",
+          "ResearchLab_SignGlow",
+          "ResearchLab_StructuralColumn",
+          "ResearchLab_TableEmitter",
+          "ResearchLab_Terminal",
+          "ResearchLab_TerminalDisplay",
+          "ResearchLab_VentBase",
+          "ResearchLab_VentSlat",
+          "ResearchLab_WindowFrame",
+          "ResearchLab_WindowMullion",
+          "ResearchLab_WindowSill",
+          "ResearchLab_Workstation",
+          "__ImportPivot"
+        ],
+        "meshBounds": {
+          "ResearchLab_Foundation": {
+            "center": [
+              0.0,
+              0.5,
+              0.0
+            ],
+            "size": [
+              27.4,
+              27.4,
+              0.9
+            ]
+          },
+          "ResearchLab_Floor": {
+            "center": [
+              0.0,
+              1.12,
+              0.0
+            ],
+            "size": [
+              27.0,
+              0.55,
+              22.0
+            ]
+          },
+          "ResearchLab_RearWall": {
+            "center": [
+              0.0,
+              7.0,
+              10.5
+            ],
+            "size": [
+              27.0,
+              11.8,
+              1.05
+            ]
+          },
+          "ResearchLab_SideWall": {
+            "center": [
+              0.0,
+              7.0,
+              0.0
+            ],
+            "size": [
+              27.05,
+              11.8,
+              20.0
+            ]
+          },
+          "ResearchLab_FrontLeft": {
+            "center": [
+              -9.4,
+              7.0,
+              -10.5
+            ],
+            "size": [
+              8.2,
+              11.8,
+              1.05
+            ]
+          },
+          "ResearchLab_FrontRight": {
+            "center": [
+              9.4,
+              7.0,
+              -10.5
+            ],
+            "size": [
+              8.2,
+              11.8,
+              1.05
+            ]
+          },
+          "ResearchLab_DoorHeader": {
+            "center": [
+              0.0,
+              12.1,
+              -10.5
+            ],
+            "size": [
+              10.0,
+              1.4,
+              1.2
+            ]
+          },
+          "ResearchLab_ExteriorTrim": {
+            "center": [
+              0.0,
+              7.2,
+              10.6
+            ],
+            "size": [
+              27.4,
+              10.75,
+              1.25
+            ]
+          },
+          "ResearchLab_WindowFrame": {
+            "center": [
+              0.0,
+              7.6,
+              10.15
+            ],
+            "size": [
+              22.8,
+              6.4,
+              0.42
+            ]
+          },
+          "ResearchLab_CurvedBlueGlass": {
+            "center": [
+              0.0,
+              7.6,
+              9.9
+            ],
+            "size": [
+              22.15,
+              5.6,
+              0.16
+            ]
+          },
+          "ResearchLab_WindowMullion": {
+            "center": [
+              0.0,
+              7.6,
+              9.79
+            ],
+            "size": [
+              18.14,
+              5.5,
+              0.1
+            ]
+          },
+          "ResearchLab_WindowSill": {
+            "center": [
+              0.0,
+              4.35,
+              10.08
+            ],
+            "size": [
+              23.0,
+              0.22,
+              0.45
+            ]
+          },
+          "ResearchLab_DoorFrame": {
+            "center": [
+              0.0,
+              6.5,
+              -10.88
+            ],
+            "size": [
+              9.4,
+              10.8,
+              0.65
+            ]
+          },
+          "ResearchLab_Door": {
+            "center": [
+              0.0,
+              6.5,
+              -10.55
+            ],
+            "size": [
+              4.4,
+              8.7,
+              0.3
+            ]
+          },
+          "ResearchLab_DoorGlass": {
+            "center": [
+              0.0,
+              7.0,
+              -10.35
+            ],
+            "size": [
+              2.2,
+              5.8,
+              0.12
+            ]
+          },
+          "ResearchLab_DoorAccent": {
+            "center": [
+              1.75,
+              6.5,
+              -10.25
+            ],
+            "size": [
+              0.12,
+              7.0,
+              0.08
+            ]
+          },
+          "ResearchLab_HoloTable": {
+            "center": [
+              0.0,
+              2.1,
+              -1.0
+            ],
+            "size": [
+              7.0,
+              0.65,
+              4.5
+            ]
+          },
+          "ResearchLab_TableEmitter": {
+            "center": [
+              0.0,
+              2.55,
+              -1.0
+            ],
+            "size": [
+              2.4,
+              2.4,
+              0.25
+            ]
+          },
+          "ResearchLab_Hologram": {
+            "center": [
+              0.0,
+              4.0,
+              -1.0
+            ],
+            "size": [
+              5.0,
+              0.12,
+              3.0
+            ]
+          },
+          "ResearchLab_Workstation": {
+            "center": [
+              0.0,
+              2.0,
+              -5.0
+            ],
+            "size": [
+              21.0,
+              1.2,
+              1.6
+            ]
+          },
+          "ResearchLab_Terminal": {
+            "center": [
+              0.0,
+              3.1,
+              -5.7
+            ],
+            "size": [
+              20.4,
+              1.4,
+              0.16
+            ]
+          },
+          "ResearchLab_TerminalDisplay": {
+            "center": [
+              0.0,
+              3.15,
+              -5.82
+            ],
+            "size": [
+              20.0,
+              0.72,
+              0.08
+            ]
+          },
+          "ResearchLab_SampleChamber": {
+            "center": [
+              -9.0,
+              3.0,
+              -1.0
+            ],
+            "size": [
+              2.5,
+              2.5,
+              3.5
+            ]
+          },
+          "ResearchLab_SampleStand": {
+            "center": [
+              -9.0,
+              1.5,
+              -1.0
+            ],
+            "size": [
+              3.0,
+              3.0,
+              0.38
+            ]
+          },
+          "ResearchLab_ChamberRing": {
+            "center": [
+              -9.0,
+              3.1,
+              -1.0
+            ],
+            "size": [
+              2.8,
+              4.6,
+              0.18
+            ]
+          },
+          "ResearchLab_StructuralColumn": {
+            "center": [
+              0.0,
+              7.0,
+              0.0
+            ],
+            "size": [
+              22.84,
+              0.84,
+              12.0
+            ]
+          },
+          "ResearchLab_CyanColumnRing": {
+            "center": [
+              0.0,
+              11.0,
+              0.0
+            ],
+            "size": [
+              23.04,
+              1.04,
+              0.2
+            ]
+          },
+          "ResearchLab_Roof": {
+            "center": [
+              0.0,
+              13.2,
+              0.0
+            ],
+            "size": [
+              27.8,
+              1.1,
+              22.8
+            ]
+          },
+          "ResearchLab_RoofRib": {
+            "center": [
+              0.0,
+              13.85,
+              0.0
+            ],
+            "size": [
+              27.4,
+              0.22,
+              16.34
+            ]
+          },
+          "ResearchLab_VentBase": {
+            "center": [
+              0.0,
+              14.2,
+              -2.0
+            ],
+            "size": [
+              20.0,
+              1.2,
+              4.0
+            ]
+          },
+          "ResearchLab_VentSlat": {
+            "center": [
+              0.0,
+              14.9,
+              -2.0
+            ],
+            "size": [
+              19.3,
+              0.16,
+              2.22
+            ]
+          },
+          "ResearchLab_Antenna": {
+            "center": [
+              0.0,
+              16.0,
+              8.0
+            ],
+            "size": [
+              0.28,
+              0.28,
+              4.0
+            ]
+          },
+          "ResearchLab_AntennaBeacon": {
+            "center": [
+              0.0,
+              18.2,
+              8.0
+            ],
+            "size": [
+              0.76,
+              0.76,
+              0.5
+            ]
+          },
+          "ResearchLab_Sign": {
+            "center": [
+              0.0,
+              12.8,
+              11.35
+            ],
+            "size": [
+              8.0,
+              1.5,
+              0.3
+            ]
+          },
+          "ResearchLab_SignGlow": {
+            "center": [
+              0.0,
+              13.0,
+              11.55
+            ],
+            "size": [
+              6.5,
+              0.2,
+              0.12
+            ]
+          },
+          "__ImportPivot": {
+            "center": [
+              0.0,
+              0.02,
+              0.0
+            ],
+            "size": [
+              0.04,
+              0.04,
+              0.04
+            ]
+          }
+        }
+      }
+    },
+    "DustProcessingFacility": {
+      "source": {
+        "file": "assets/base_expansion/Dustfall_DustProcessingFacility_Source.glb",
+        "triangles": 15888,
+        "materials": 7,
+        "nodes": 32,
+        "bounds": [
+          32.0,
+          34.64,
+          27.88
+        ],
+        "components": [
+          "Processing_Armor",
+          "Processing_CentrifugeGlass",
+          "Processing_CentrifugeRing",
+          "Processing_CentrifugeRotor",
+          "Processing_CentrifugeShell",
+          "Processing_ColumnMarker",
+          "Processing_ConveyorBase",
+          "Processing_ConveyorBelt",
+          "Processing_ConveyorRoller",
+          "Processing_ExhaustDuct",
+          "Processing_ExhaustLouver",
+          "Processing_FilterCore",
+          "Processing_FilterHousing",
+          "Processing_Floor",
+          "Processing_Foundation",
+          "Processing_Housing",
+          "Processing_IntakePipe",
+          "Processing_MainSign",
+          "Processing_OutputCap",
+          "Processing_OutputVessel",
+          "Processing_PipeCoupler",
+          "Processing_RingSafety",
+          "Processing_RoofRail",
+          "Processing_RoofStripe",
+          "Processing_RotorBlade",
+          "Processing_RotorHub",
+          "Processing_SignGlow",
+          "Processing_SupportColumn",
+          "Processing_Terminal",
+          "Processing_TerminalDisplay",
+          "Processing_TerminalOrangeTrim",
+          "__ImportPivot"
+        ],
+        "meshBounds": {
+          "Processing_Foundation": {
+            "center": [
+              0.0,
+              0.5,
+              0.0
+            ],
+            "size": [
+              32.0,
+              32.0,
+              0.9
+            ]
+          },
+          "Processing_Floor": {
+            "center": [
+              0.0,
+              1.05,
+              0.0
+            ],
+            "size": [
+              31.0,
+              0.6,
+              27.0
+            ]
+          },
+          "Processing_Housing": {
+            "center": [
+              0.0,
+              8.7,
+              0.0
+            ],
+            "size": [
+              31.0,
+              15.0,
+              21.0
+            ]
+          },
+          "Processing_Armor": {
+            "center": [
+              0.0,
+              9.3,
+              -0.3
+            ],
+            "size": [
+              30.25,
+              13.8,
+              20.2
+            ]
+          },
+          "Processing_RoofRail": {
+            "center": [
+              0.0,
+              14.0,
+              0.0
+            ],
+            "size": [
+              31.25,
+              5.42,
+              21.3
+            ]
+          },
+          "Processing_RoofStripe": {
+            "center": [
+              0.0,
+              14.3,
+              -9.5
+            ],
+            "size": [
+              31.0,
+              5.12,
+              2.2
+            ]
+          },
+          "Processing_CentrifugeShell": {
+            "center": [
+              0.0,
+              6.8,
+              0.0
+            ],
+            "size": [
+              12.4,
+              12.4,
+              11.0
+            ]
+          },
+          "Processing_CentrifugeGlass": {
+            "center": [
+              0.0,
+              7.3,
+              0.0
+            ],
+            "size": [
+              10.8,
+              10.8,
+              9.0
+            ]
+          },
+          "Processing_CentrifugeRotor": {
+            "center": [
+              0.0,
+              7.3,
+              0.0
+            ],
+            "size": [
+              9.0,
+              9.0,
+              0.8
+            ]
+          },
+          "Processing_RotorHub": {
+            "center": [
+              0.0,
+              7.3,
+              0.0
+            ],
+            "size": [
+              2.8,
+              2.8,
+              2.1
+            ]
+          },
+          "Processing_RotorBlade": {
+            "center": [
+              0.0,
+              7.3,
+              0.0
+            ],
+            "size": [
+              8.9,
+              0.24,
+              8.9
+            ]
+          },
+          "Processing_CentrifugeRing": {
+            "center": [
+              0.0,
+              7.15,
+              0.0
+            ],
+            "size": [
+              13.2,
+              23.3,
+              0.34
+            ]
+          },
+          "Processing_RingSafety": {
+            "center": [
+              0.0,
+              7.37,
+              0.0
+            ],
+            "size": [
+              13.44,
+              23.54,
+              0.13
+            ]
+          },
+          "Processing_IntakePipe": {
+            "center": [
+              0.0,
+              5.0,
+              0.0
+            ],
+            "size": [
+              20.6,
+              0.6,
+              20.0
+            ]
+          },
+          "Processing_PipeCoupler": {
+            "center": [
+              0.0,
+              2.0,
+              0.0
+            ],
+            "size": [
+              20.9,
+              0.9,
+              12.38
+            ]
+          },
+          "Processing_FilterHousing": {
+            "center": [
+              0.0,
+              6.0,
+              0.0
+            ],
+            "size": [
+              26.6,
+              2.2,
+              14.0
+            ]
+          },
+          "Processing_FilterCore": {
+            "center": [
+              0.0,
+              6.0,
+              0.0
+            ],
+            "size": [
+              25.96,
+              1.56,
+              13.2
+            ]
+          },
+          "Processing_OutputVessel": {
+            "center": [
+              0.0,
+              3.6,
+              9.0
+            ],
+            "size": [
+              30.0,
+              3.6,
+              5.0
+            ]
+          },
+          "Processing_OutputCap": {
+            "center": [
+              0.0,
+              6.3,
+              9.0
+            ],
+            "size": [
+              30.3,
+              3.9,
+              0.5
+            ]
+          },
+          "Processing_ConveyorBase": {
+            "center": [
+              0.0,
+              2.0,
+              -11.0
+            ],
+            "size": [
+              13.0,
+              1.1,
+              4.0
+            ]
+          },
+          "Processing_ConveyorBelt": {
+            "center": [
+              0.0,
+              2.65,
+              -11.0
+            ],
+            "size": [
+              11.0,
+              0.16,
+              3.0
+            ]
+          },
+          "Processing_ConveyorRoller": {
+            "center": [
+              0.0,
+              2.8,
+              -11.0
+            ],
+            "size": [
+              8.48,
+              3.0,
+              0.48
+            ]
+          },
+          "Processing_Terminal": {
+            "center": [
+              0.0,
+              3.2,
+              -14.0
+            ],
+            "size": [
+              6.0,
+              3.2,
+              0.5
+            ]
+          },
+          "Processing_TerminalDisplay": {
+            "center": [
+              0.0,
+              3.8,
+              -14.32
+            ],
+            "size": [
+              4.6,
+              1.6,
+              0.12
+            ]
+          },
+          "Processing_TerminalOrangeTrim": {
+            "center": [
+              0.0,
+              5.0,
+              -14.0
+            ],
+            "size": [
+              6.1,
+              0.2,
+              0.56
+            ]
+          },
+          "Processing_SupportColumn": {
+            "center": [
+              0.0,
+              5.5,
+              0.0
+            ],
+            "size": [
+              26.92,
+              0.92,
+              9.0
+            ]
+          },
+          "Processing_ColumnMarker": {
+            "center": [
+              0.0,
+              9.0,
+              0.0
+            ],
+            "size": [
+              27.14,
+              1.14,
+              0.28
+            ]
+          },
+          "Processing_ExhaustDuct": {
+            "center": [
+              0.0,
+              14.0,
+              -2.0
+            ],
+            "size": [
+              21.0,
+              1.4,
+              5.0
+            ]
+          },
+          "Processing_ExhaustLouver": {
+            "center": [
+              0.0,
+              14.8,
+              -1.5
+            ],
+            "size": [
+              20.5,
+              0.14,
+              3.2
+            ]
+          },
+          "Processing_MainSign": {
+            "center": [
+              0.0,
+              13.2,
+              10.8
+            ],
+            "size": [
+              8.0,
+              2.0,
+              0.3
+            ]
+          },
+          "Processing_SignGlow": {
+            "center": [
+              0.0,
+              13.5,
+              11.0
+            ],
+            "size": [
+              6.0,
+              0.18,
+              0.12
+            ]
+          },
+          "__ImportPivot": {
+            "center": [
+              0.0,
+              0.02,
+              0.0
+            ],
+            "size": [
+              0.04,
+              0.04,
+              0.04
+            ]
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/base_expansion/Dustfall_DustProcessingFacility_GameReady.glb",
+        "triangles": 6288,
+        "materials": 7,
+        "nodes": 32,
+        "bounds": [
+          32.0,
+          34.64,
+          27.88
+        ],
+        "components": [
+          "Processing_Armor",
+          "Processing_CentrifugeGlass",
+          "Processing_CentrifugeRing",
+          "Processing_CentrifugeRotor",
+          "Processing_CentrifugeShell",
+          "Processing_ColumnMarker",
+          "Processing_ConveyorBase",
+          "Processing_ConveyorBelt",
+          "Processing_ConveyorRoller",
+          "Processing_ExhaustDuct",
+          "Processing_ExhaustLouver",
+          "Processing_FilterCore",
+          "Processing_FilterHousing",
+          "Processing_Floor",
+          "Processing_Foundation",
+          "Processing_Housing",
+          "Processing_IntakePipe",
+          "Processing_MainSign",
+          "Processing_OutputCap",
+          "Processing_OutputVessel",
+          "Processing_PipeCoupler",
+          "Processing_RingSafety",
+          "Processing_RoofRail",
+          "Processing_RoofStripe",
+          "Processing_RotorBlade",
+          "Processing_RotorHub",
+          "Processing_SignGlow",
+          "Processing_SupportColumn",
+          "Processing_Terminal",
+          "Processing_TerminalDisplay",
+          "Processing_TerminalOrangeTrim",
+          "__ImportPivot"
+        ],
+        "meshBounds": {
+          "Processing_Foundation": {
+            "center": [
+              0.0,
+              0.5,
+              0.0
+            ],
+            "size": [
+              32.0,
+              32.0,
+              0.9
+            ]
+          },
+          "Processing_Floor": {
+            "center": [
+              0.0,
+              1.05,
+              0.0
+            ],
+            "size": [
+              31.0,
+              0.6,
+              27.0
+            ]
+          },
+          "Processing_Housing": {
+            "center": [
+              0.0,
+              8.7,
+              0.0
+            ],
+            "size": [
+              31.0,
+              15.0,
+              21.0
+            ]
+          },
+          "Processing_Armor": {
+            "center": [
+              0.0,
+              9.3,
+              -0.3
+            ],
+            "size": [
+              30.25,
+              13.8,
+              20.2
+            ]
+          },
+          "Processing_RoofRail": {
+            "center": [
+              0.0,
+              14.0,
+              0.0
+            ],
+            "size": [
+              31.25,
+              5.42,
+              21.3
+            ]
+          },
+          "Processing_RoofStripe": {
+            "center": [
+              0.0,
+              14.3,
+              -9.5
+            ],
+            "size": [
+              31.0,
+              5.12,
+              2.2
+            ]
+          },
+          "Processing_CentrifugeShell": {
+            "center": [
+              0.0,
+              6.8,
+              0.0
+            ],
+            "size": [
+              12.4,
+              12.4,
+              11.0
+            ]
+          },
+          "Processing_CentrifugeGlass": {
+            "center": [
+              0.0,
+              7.3,
+              0.0
+            ],
+            "size": [
+              10.8,
+              10.8,
+              9.0
+            ]
+          },
+          "Processing_CentrifugeRotor": {
+            "center": [
+              0.0,
+              7.3,
+              0.0
+            ],
+            "size": [
+              9.0,
+              9.0,
+              0.8
+            ]
+          },
+          "Processing_RotorHub": {
+            "center": [
+              0.0,
+              7.3,
+              0.0
+            ],
+            "size": [
+              2.8,
+              2.8,
+              2.1
+            ]
+          },
+          "Processing_RotorBlade": {
+            "center": [
+              0.0,
+              7.3,
+              0.0
+            ],
+            "size": [
+              8.9,
+              0.24,
+              8.9
+            ]
+          },
+          "Processing_CentrifugeRing": {
+            "center": [
+              0.0,
+              7.15,
+              0.0
+            ],
+            "size": [
+              13.2,
+              23.3,
+              0.34
+            ]
+          },
+          "Processing_RingSafety": {
+            "center": [
+              0.0,
+              7.37,
+              0.0
+            ],
+            "size": [
+              13.44,
+              23.54,
+              0.13
+            ]
+          },
+          "Processing_IntakePipe": {
+            "center": [
+              0.0,
+              5.0,
+              0.0
+            ],
+            "size": [
+              20.6,
+              0.6,
+              20.0
+            ]
+          },
+          "Processing_PipeCoupler": {
+            "center": [
+              0.0,
+              2.0,
+              0.0
+            ],
+            "size": [
+              20.9,
+              0.9,
+              12.38
+            ]
+          },
+          "Processing_FilterHousing": {
+            "center": [
+              0.0,
+              6.0,
+              0.0
+            ],
+            "size": [
+              26.6,
+              2.2,
+              14.0
+            ]
+          },
+          "Processing_FilterCore": {
+            "center": [
+              0.0,
+              6.0,
+              0.0
+            ],
+            "size": [
+              25.96,
+              1.56,
+              13.2
+            ]
+          },
+          "Processing_OutputVessel": {
+            "center": [
+              0.0,
+              3.6,
+              9.0
+            ],
+            "size": [
+              30.0,
+              3.6,
+              5.0
+            ]
+          },
+          "Processing_OutputCap": {
+            "center": [
+              0.0,
+              6.3,
+              9.0
+            ],
+            "size": [
+              30.3,
+              3.9,
+              0.5
+            ]
+          },
+          "Processing_ConveyorBase": {
+            "center": [
+              0.0,
+              2.0,
+              -11.0
+            ],
+            "size": [
+              13.0,
+              1.1,
+              4.0
+            ]
+          },
+          "Processing_ConveyorBelt": {
+            "center": [
+              0.0,
+              2.65,
+              -11.0
+            ],
+            "size": [
+              11.0,
+              0.16,
+              3.0
+            ]
+          },
+          "Processing_ConveyorRoller": {
+            "center": [
+              0.0,
+              2.8,
+              -11.0
+            ],
+            "size": [
+              8.48,
+              3.0,
+              0.48
+            ]
+          },
+          "Processing_Terminal": {
+            "center": [
+              0.0,
+              3.2,
+              -14.0
+            ],
+            "size": [
+              6.0,
+              3.2,
+              0.5
+            ]
+          },
+          "Processing_TerminalDisplay": {
+            "center": [
+              0.0,
+              3.8,
+              -14.32
+            ],
+            "size": [
+              4.6,
+              1.6,
+              0.12
+            ]
+          },
+          "Processing_TerminalOrangeTrim": {
+            "center": [
+              0.0,
+              5.0,
+              -14.0
+            ],
+            "size": [
+              6.1,
+              0.2,
+              0.56
+            ]
+          },
+          "Processing_SupportColumn": {
+            "center": [
+              0.0,
+              5.5,
+              0.0
+            ],
+            "size": [
+              26.92,
+              0.92,
+              9.0
+            ]
+          },
+          "Processing_ColumnMarker": {
+            "center": [
+              0.0,
+              9.0,
+              0.0
+            ],
+            "size": [
+              27.14,
+              1.14,
+              0.28
+            ]
+          },
+          "Processing_ExhaustDuct": {
+            "center": [
+              0.0,
+              14.0,
+              -2.0
+            ],
+            "size": [
+              21.0,
+              1.4,
+              5.0
+            ]
+          },
+          "Processing_ExhaustLouver": {
+            "center": [
+              0.0,
+              14.8,
+              -1.5
+            ],
+            "size": [
+              20.5,
+              0.14,
+              3.2
+            ]
+          },
+          "Processing_MainSign": {
+            "center": [
+              0.0,
+              13.2,
+              10.8
+            ],
+            "size": [
+              8.0,
+              2.0,
+              0.3
+            ]
+          },
+          "Processing_SignGlow": {
+            "center": [
+              0.0,
+              13.5,
+              11.0
+            ],
+            "size": [
+              6.0,
+              0.18,
+              0.12
+            ]
+          },
+          "__ImportPivot": {
+            "center": [
+              0.0,
+              0.02,
+              0.0
+            ],
+            "size": [
+              0.04,
+              0.04,
+              0.04
+            ]
+          }
+        }
+      }
+    }
+  }
+}

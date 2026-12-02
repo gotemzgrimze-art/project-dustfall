@@ -8,9 +8,11 @@ local Theme=require(script.Parent.LiquidGlassTheme)
 local Glass=require(script.Parent.GlassComponents)
 local Shop={}
 Shop.__index=Shop
+local CosmeticShop=require(script.Parent.CosmeticShop)
 
 function Shop.new(hud)
 	local self=setmetatable({hud=hud,catalog=Catalog.new(Market),generation=0,cards={},selectors={},seen={}},Shop)
+	self.cosmetics=CosmeticShop.new(self)
 	local player=Players.LocalPlayer
 	for _,name in {"PrismaticStatus","PrismaticActive","PrismaticOwned","EquippedVacuumId","EquipmentBusy","CoinsReady","Dust"} do
 		table.insert(hud.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
@@ -22,6 +24,10 @@ function Shop.new(hud)
 		if userId==player.UserId then self.promptBusy=false;self:refresh() end -- Never grants Coins.
 	end))
 	table.insert(hud.connections,Market.PromptGamePassPurchaseFinished:Connect(function(who,id)
+		if who==player and hud.selected=="Shop" and id~=Config.Prismatic.GamePassId and self.content then
+			self.cosmetics.forceRefresh=true
+			task.delay(.6,function() if self.content then self:switch(self.category or "FEATURED") end end)
+		end
 		if who==player and id==Config.Prismatic.GamePassId then
 			self.promptBusy=false
 			if self.refreshAccess then self.refreshAccess:FireServer() end -- Server rechecks even if cancelled.
@@ -61,6 +67,7 @@ end
 
 function Shop:clear()
 	self.generation+=1
+	self.cosmetics:clear()
 	if self.preview then self.visuals.destroy(self.preview);self.preview=nil end
 	if self.root then self.root:Destroy() end -- Also disconnects the pane's resize listener.
 	self.cards,self.selectors={},{ }
@@ -132,7 +139,9 @@ function Shop:refresh()
 	end
 end
 function Shop:switch(category)
+	self.category=category
 	self.generation+=1
+	self.cosmetics:clear()
 	local generation=self.generation
 	if self.preview then self.visuals.destroy(self.preview);self.preview=nil end
 	self.cards={}
@@ -199,6 +208,8 @@ function Shop:switch(category)
 			if generation~=self.generation then self.visuals.destroy(preview);return end
 			self.preview=preview
 		end)
+	elseif CosmeticShop and ({["FEATURED"]=true,["VACUUM SKINS"]=true,["VACUUM EFFECTS"]=true,["ROBOT SKINS"]=true,["BASE THEMES"]=true,["ASTRONAUT"]=true,["SUPPORTER"]=true})[category] then
+		self.cosmetics:render(category)
 	else
 		self:label(card("ComingSoon",116),"ComingSoon",category.."\nCOMING SOON\n"..(if category=="CODES" then "Code redemption is not enabled." else "Future items will appear here."),96,Theme.Colors.Secondary)
 	end
@@ -213,7 +224,7 @@ function Shop:render(parent)
 	self.root=root
 	local sidebar=Instance.new("ScrollingFrame")
 	sidebar.Name,sidebar.BackgroundTransparency="Categories",1
-	sidebar.BorderSizePixel,sidebar.ScrollBarThickness,sidebar.CanvasSize=0,1,UDim2.fromOffset(0,234)
+	sidebar.BorderSizePixel,sidebar.ScrollBarThickness,sidebar.CanvasSize=0,1,UDim2.fromOffset(0,11*58)
 	sidebar.Parent=root
 	self.status=Glass.text(root,"ShopStatus","",UDim2.new(),UDim2.new(),11,Theme.Colors.Secondary)
 	self.status.TextWrapped=true
@@ -223,7 +234,7 @@ function Shop:render(parent)
 	content.ScrollBarThickness,content.CanvasSize,content.AutomaticCanvasSize=3,UDim2.new(),Enum.AutomaticSize.Y
 	content.Parent=root
 	self.content=content
-	for index,name in {"COINS","PREMIUM VACUUMS","CODES","MORE"} do
+	for index,name in {"FEATURED","VACUUM SKINS","VACUUM EFFECTS","ROBOT SKINS","BASE THEMES","ASTRONAUT","SUPPORTER","COINS","PREMIUM VACUUMS","CODES","MORE"} do
 		local button,select=Glass.button(sidebar,name,name,UDim2.new(1,-4,0,48),UDim2.fromOffset(0,(index-1)*58))
 		button.TextSize,button.TextWrapped=11,true
 		self.selectors[name]=select
@@ -238,6 +249,6 @@ function Shop:render(parent)
 	local connection=parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 	root.Destroying:Once(function() connection:Disconnect() end)
 	resize()
-	self:switch("COINS")
+	self:switch("FEATURED")
 end
 return Shop

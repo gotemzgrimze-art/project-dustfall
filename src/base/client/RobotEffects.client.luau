@@ -68,6 +68,7 @@ local render=Run.RenderStepped:Connect(function(dt)
 		local activity=proxy:GetAttribute("Activity") or "IDLE"
 		local speed=proxy:GetAttribute("Speed") or 0
 		Visuals.update(entry.visual,entry.pose,dt,speed,(proxy:GetAttribute("Cargo") or 0)/Config.Capacity,activity)
+		Visuals.applySkin(entry.visual,proxy:GetAttribute("CosmeticRobotSkin"))
 		local garage=garageFor(proxy)
   local indicator=garage and garage:FindFirstChild("ChargingIndicator")
   if indicator then indicator.LocalTransparencyModifier=if activity=="CHARGING" then .15+.15*math.sin(os.clock()*2) else 0 end

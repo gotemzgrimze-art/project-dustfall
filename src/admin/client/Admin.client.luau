@@ -13,6 +13,7 @@ local function call(payload)
 end
 local capability=call({Command="Capability"})
 if not capability.ok or not capability.authorized then return end
+local CosmeticCatalog=require(Replicated.DustfallVacuum.CosmeticDefinitions)
 
 local existing=player.PlayerGui:FindFirstChild("DustfallOwnerAdmin")
 if existing then existing:Destroy() end
@@ -238,6 +239,19 @@ render=function(tab)
   button("VIEW EQUIPMENT STATUS","EquipmentStatus",{},function(result)
    if result.ok then message("Equipped: "..tostring(result.data.Equipped),true) end
   end)
+  local cosmetics=label("COSMETICS · ownership verified on server",Theme.Colors.Cyan)
+  button("VIEW COSMETIC INVENTORY","CosmeticStatus",{},function(result)
+   if not result.ok or selected~="Equipment" then return end
+   local owned={}
+   for _,item in result.data.Items or {} do if item.Owned then table.insert(owned,item.Id) end end
+   cosmetics.Text="OWNED COSMETICS: "..table.concat(owned,", ")
+  end)
+  local cosmeticId=field("Owned cosmetic ID, e.g. StarterMoon")
+  button("EQUIP OWNED COSMETIC","CosmeticEquip",function()
+   local item=CosmeticCatalog.ById[cosmeticId.Text]
+   return {Group=item and item.Group or "",Id=cosmeticId.Text}
+  end)
+  for _,group in CosmeticCatalog.Groups do button("RESET "..group:upper(),"CosmeticReset",{Group=group}) end
  elseif tab=="World" then
   label("SPHERICAL SURFACE TELEPORTS",Theme.Colors.White)
   for _,destination in {{"MOON BASE","Base"},{"STARTER GROUNDS","Starter"},{"DUST PLAINS","DustPlains"},{"CRATER FIELDS","CraterFields"},

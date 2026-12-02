@@ -15,7 +15,7 @@ tree=ast.parse((root/'tools/check_moon.py').read_text())
 prefix=next(ast.literal_eval(node.value) for node in tree.body if isinstance(node,ast.Assign)
             and any(isinstance(target,ast.Name) and target.id=='prefix' for target in node.targets))
 parts=[prefix,(root/'tools/gameplay_runtime.luau').read_text()]
-for folder,name in [('vacuum/shared','LevelConfig'),('vacuum/shared','ProgressionUnlocks'),
+for folder,name in [('vacuum/shared','LevelConfig'),('vacuum/shared','ProgressionUnlocks'),('vacuum/shared','CosmeticDefinitions'),
                     ('vacuum/shared','EquipmentDefinitions'),('moon/shared','PlanetConfig'),
                     ('moon/shared','PlanetSurfaceUtilities'),('moon/shared','PlanetRegionGenerator'),
                     ('base/shared','BaseConfig'),('events/shared','EventDefinitions'),
@@ -70,6 +70,8 @@ modules.LunarEventService={
 }
 modules.BaseConstructionService={plots={},adminBuild=function(_,id) return {Building=id} end}
 modules.RobotService={adminRefresh=function() return true end,adminRecall=function() return true end}
+modules.CosmeticService={snapshot=function() return {Items={{Id="StarterMoon",Owned=true}},Equipped={}} end,
+ equipOwned=function(_,group,id) if id=="StarterMoon" or id==nil then return {Equipped={[group]=id}} end;return nil,"NotOwned" end}
 modules.CleaningStatisticsService={summary=function() return {Regions={0,0,0,0,0},Totals={1,1,1,1,1}} end}
 ''')
 parts.append(f'modules.AdminCommandService=(function()\n{(root/"src/admin/server/AdminCommandService.luau").read_text()}\nend)()')
@@ -84,6 +86,7 @@ assert(query(intruder,'CoinsAdd',{Amount=100},'request-evil').code=='Unauthorize
 assert(query(intruder,'EventStart',{EventId='DustSurge'},'request-evil2').code=='Unauthorized')
 assert(query(intruder,'Teleport',{Destination='Starter'},'request-evil3').code=='Unauthorized')
 assert(query(intruder,'EquipmentGrant',{EquipmentId='MK5'},'request-evil4').code=='Unauthorized')
+assert(query(intruder,'CosmeticEquip',{Group='VacuumSkin',Id='StarterMoon'},'request-evil5').code=='Unauthorized')
 assert(balances[intruder]==0 and eventStarts==0 and not equipment[intruder].MK5)
 assert(not query(owner,'CoinsAdd',{Amount=math.huge},'request-inf').ok)
 assert(not query(owner,'CoinsAdd',{Amount=-1},'request-negative').ok)

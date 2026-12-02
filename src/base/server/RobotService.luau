@@ -76,6 +76,10 @@ local function create(record)
 	local proxy=Instance.new("Model")
 	proxy.Name="Robot_"..record.owner.UserId
 	proxy:SetAttribute("OwnerUserId",record.owner.UserId)
+	proxy:SetAttribute("CosmeticRobotSkin",record.owner:GetAttribute("CosmeticActiveRobotSkin"))
+	record.skinConnection=record.owner:GetAttributeChangedSignal("CosmeticActiveRobotSkin"):Connect(function()
+		if proxy.Parent then proxy:SetAttribute("CosmeticRobotSkin",record.owner:GetAttribute("CosmeticActiveRobotSkin")) end
+	end)
 	proxy:SetAttribute("RobotId","R1")
 	proxy:SetAttribute("BaseName","Base_"..record.owner.UserId)
 	proxy.Parent=container
@@ -221,7 +225,7 @@ function Service.request(player,action)
 end
 function Service.remove(player)
 	local record=Service.records[player]
-	if record then record.cancelled=true;if record.proxy then record.proxy:Destroy() end end
+	if record then record.cancelled=true;if record.skinConnection then record.skinConnection:Disconnect() end;if record.proxy then record.proxy:Destroy() end end
 	Service.records[player],jobs[player],last[player]=nil,nil,nil
 end
 function Service.step(dt)

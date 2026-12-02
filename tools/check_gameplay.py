@@ -27,11 +27,11 @@ module('base/shared','RobotDefinitions')
 module('base/shared','RobotState')
 for name in ('PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight'):
     module('moon/shared',name)
-for name in ('BaseConfig','BaseRules','BaseRecipes'):
+for name in ('BaseConfig','BaseRules','BaseRecipes','BaseExpansionRecipes'):
     module('base/shared',name)
 for name in ('DustConfig','DustGrid','MapConfig','CleaningSurfaceIndex','CleaningState','DustState','DustPlanner','DustSurface'):
     module('dust/shared',name)
-for name in ('EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','MissionTerminalRecipe','EquipmentShopModel','VacuumShopRecipe','VacuumConfig','CollectionBudget','EconomyConfig'):
+for name in ('CosmeticDefinitions','EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','MissionTerminalRecipe','EquipmentShopModel','VacuumShopRecipe','VacuumConfig','CollectionBudget','EconomyConfig'):
     module('vacuum/shared',name)
 for path in sorted((root/'src/vacuum/shared').glob('MK*Geometry_*.luau')):
     module('vacuum/shared',path.stem)
@@ -41,7 +41,7 @@ module('dust/server','DustService')
 module('dust/client','DustVisualIndex')
 module('dust/client','DustBackend')
 module('dust/client','DustRenderer')
-for name in ('VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService'):
+for name in ('VacuumInventory','CoinLedger','EconomyService','CosmeticPassConfig','CosmeticService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService'):
     module('vacuum/server',name)
 module('vacuum/client','VacuumVisuals')
 module('moon/client','HUDModel')
@@ -54,7 +54,8 @@ module('vacuum/server','VacuumShopTerminal')
 module('vacuum/server','MissionTerminal')
 module('base/shared','RobotRecipes')
 module('base/server','StudioMeshImport')
-for name in ('RobotGarage','RobotNavigation','RobotMachine','RobotService','BaseConstructionService'):module('base/server',name)
+module('events/shared','EventDefinitions')
+for name in ('RobotGarage','RobotNavigation','RobotMachine','RobotService','BaseExpansionService','BaseConstructionService'):module('base/server',name)
 base_client=(root/'src/base/client/Base.client.luau').read_text()
 parts.append(f'local function startBaseClient()\n{base_client}\nend')
 parts.append(r'''
@@ -201,6 +202,7 @@ for index=1,4 do
  advance(2.1)
 end
 assert(plot.purchased.DustCollectorBuilt and plot.pad~=nil and plot.definition.Id=="Garage")
+assert(plot.expansion and plot.expansion.pad and plot.expansion.definition.Id=="Solar")
 local prompt=plot.model:FindFirstChild("SellDust",true)
 assert(prompt and prompt.KeyboardKeyCode==Enum.KeyCode.E and prompt.HoldDuration==0 and prompt.Enabled)
 rootA.CFrame=prompt.Parent.CFrame*CFrame.new(0,0,-3)
@@ -298,6 +300,17 @@ service.remove(a); service.add(a); advance(.01)
 plot=service.plots[a]
 assert(plot.model:GetAttribute("DustCollectorBuilt") and plot.pad~=nil and plot.definition.Id=="Garage")
 assert(#notices.messages==tweenCount,"Restoring must not replay purchase/assembly notifications")
+assert(plot.expansion and plot.expansion.definition.Id=="Solar" and plot.expansion.pad)
+local solarPrice=modules.BaseConfig.Buildings[5].Price
+assert(solarPrice==500 and modules.BaseConfig.Buildings[5].MinLevel==5)
+modules.EconomyService.collectXP(a,modules.LevelConfig.threshold(5)-a:GetAttribute("TotalXP"))
+assert(modules.EconomyService.adminAction(a,"solar-pad-test-1","CoinsAdd",solarPrice))
+local beforeSolar=a:GetAttribute("Coins")
+service.buy(plot,plot.expansion);service.buy(plot,plot.expansion);advance(3.2)
+assert(plot.purchased.SolarBuilt and a:GetAttribute("Coins")==beforeSolar-solarPrice)
+assert(plot.definition.Id=="Garage" and plot.pad and plot.expansion.definition.Id=="DustSilo")
+assert(store.records.player_1.base.purchased.SolarBuilt)
+print("PASS: independent spherical expansion pad buys Solar once at Level 5 without hiding the Garage pad; Dust Silo becomes next expansion")
 
 -- Eligible fixture isolates spherical gameplay from the new region gates.
 modules.EconomyService.collectXP(a,modules.LevelConfig.threshold(35)-a:GetAttribute("TotalXP"))

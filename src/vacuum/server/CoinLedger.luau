@@ -9,12 +9,26 @@ local Levels=require(game:GetService("ReplicatedStorage").DustfallVacuum.LevelCo
 local RobotState=require(game:GetService("ReplicatedStorage").DustfallBase.RobotState)
 local Robots=require(game:GetService("ReplicatedStorage").DustfallBase.RobotDefinitions)
 local Cleaning=require(game:GetService("ReplicatedStorage").DustfallDust.CleaningState)
+local BaseConfig=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
+local Cosmetics=require(game:GetService("ReplicatedStorage").DustfallVacuum.CosmeticDefinitions)
 local Ledger={}
 assert(Config.DUST_TO_COIN_RATE==1,"This economy requires exactly 1 Dust = 1 Coin")
 
 local function integer(value)
 	return type(value)=="number" and value==value and value>=0 and value%1==0 and value<=Config.MaxCoins
 end
+
+local function processingState(source)
+	if source==nil then return {version=1,nextIndex=1,active=nil,progress=0,claimed=false,nextAcceptAt=0,completed=0,operations={},operationOrder={}} end
+	assert(type(source)=="table" and source.version==1 and integer(source.nextIndex) and source.nextIndex>=1
+		and (source.active==nil or type(source.active)=="string") and integer(source.progress)
+		and type(source.claimed)=="boolean" and integer(source.nextAcceptAt) and integer(source.completed)
+		and type(source.operations)=="table" and type(source.operationOrder)=="table","Invalid saved processing contract data")
+	local state=table.clone(source)
+	state.operations=table.clone(source.operations);state.operationOrder=table.clone(source.operationOrder)
+	return state
+end
+Ledger.processingState=processingState
 
 local function read(value)
 	if value==nil then return {schemaVersion=1,Coins=0,saleSequence=0,saleAmount=0} end
@@ -25,9 +39,46 @@ local function read(value)
 	record.saleSequence=record.saleSequence or 0
 	record.saleAmount=record.saleAmount or 0
 	assert(integer(record.saleSequence) and integer(record.saleAmount),"Invalid transaction sequence")
+	record.processing=processingState(record.processing)
 	if record.sessionId~=nil then
 		assert(type(record.sessionId)=="string" and integer(record.leaseUntil),"Invalid saved session lock")
 	end
+	return record
+end
+
+function Ledger.processingAction(value,session,owner,action,contractId,operationId,now)
+	local record=read(value)
+	if record.sessionId~=session then return nil,"SessionLost" end
+	if type(operationId)~="string" or #operationId<8 or #operationId>96 then return nil,"InvalidOperation" end
+	local base=Ledger.base(record,owner)
+	if not base.purchased.ProcessingFacilityBuilt then return nil,"FacilityRequired" end
+	local state=processingState(record.processing)
+	local prior=state.operations[operationId]
+	local fingerprint=action..":"..tostring(contractId or "")
+	if prior then
+		if prior~=fingerprint then return nil,"OperationMismatch" end
+		return record
+	end
+	if action=="Accept" then
+		if state.active then return nil,"ContractActive" end
+		if now<state.nextAcceptAt then return nil,"Cooldown" end
+		local expected=BaseConfig.ProcessingContracts[state.nextIndex]
+		if not expected or expected.Id~=contractId then return nil,"UnavailableContract" end
+		state.active=expected.Id;state.progress=0;state.claimed=false
+	elseif action=="Claim" then
+		local definition
+		for _,candidate in BaseConfig.ProcessingContracts do if candidate.Id==contractId then definition=candidate;break end end
+		if not definition or state.active~=contractId or state.claimed or state.progress<definition.Required then return nil,"Incomplete" end
+		if record.Coins>Config.MaxCoins-definition.Reward then return nil,"CoinsOverflow" end
+		record.Coins+=definition.Reward
+		state.claimed=true;state.completed+=1;state.active=nil;state.progress=0
+		state.nextIndex=state.nextIndex%#BaseConfig.ProcessingContracts+1
+		state.nextAcceptAt=now+BaseConfig.ProcessingCooldownSeconds
+	else return nil,"InvalidAction" end
+	state.operations[operationId]=fingerprint
+	table.insert(state.operationOrder,operationId)
+	if #state.operationOrder>64 then state.operations[table.remove(state.operationOrder,1)]=nil end
+	record.processing=state;record.leaseUntil=now+Config.LeaseSeconds
 	return record
 end
 
@@ -112,6 +163,28 @@ function Ledger.equipment(value)
 	local equipped=if source and owned[source.equipped] then source.equipped else Equipment.Starter
 	local preferred=if source and Equipment.ById[source.preferred] then source.preferred else equipped
 	return {version=1,owned=owned,equipped=equipped,preferred=preferred}
+end
+
+function Ledger.cosmetics(value)
+	local source=value.cosmetics
+	if source==nil then return {version=1,equipped={}} end
+	assert(type(source)=="table" and source.version==1 and type(source.equipped)=="table","Invalid saved cosmetics")
+	local equipped={}
+	for _,group in Cosmetics.Groups do
+		local id=source.equipped[group]
+		if type(id)=="string" and Cosmetics.ById[id] and Cosmetics.ById[id].Group==group then equipped[group]=id end
+	end
+	return {version=1,equipped=equipped}
+end
+function Ledger.cosmeticEquip(value,session,group,id,now)
+	local record=read(value)
+	if record.sessionId~=session then return nil,"SessionLost" end
+	if type(group)~="string" or (id~=nil and (type(id)~="string" or not Cosmetics.ById[id] or Cosmetics.ById[id].Group~=group)) then return nil,"InvalidCosmetic" end
+	local known=false;for _,candidate in Cosmetics.Groups do if candidate==group then known=true;break end end
+	if not known then return nil,"InvalidGroup" end
+	local state=Ledger.cosmetics(record);state.equipped[group]=id
+	record.cosmetics=state;record.leaseUntil=now+Config.LeaseSeconds
+	return record
 end
 
 function Ledger.equip(value,session,id,buy,now)
@@ -226,6 +299,7 @@ function Ledger.claim(value,session,now,owner)
 	record.inventory=Ledger.inventory(record)
 	record.tutorial=Ledger.tutorial(record.tutorial)
 	record.equipment=Ledger.equipment(record)
+	record.cosmetics=Ledger.cosmetics(record)
 	record.missions=MissionState.read(record.missions)
 	record.progression=Levels.read(record.progression)
  -- Existing established profiles predate onboarding. Preserve their gameplay
@@ -427,6 +501,12 @@ function Ledger.sell(value,session,sequence,dust,now,missionId)
 		record.Coins+=amount
 		record.saleSequence,record.saleAmount=sequence,dust
 		record.tutorial=Ledger.tutorialEvent(record.tutorial,"Sell",0,false)
+		local contract=processingState(record.processing)
+		if contract.active and not contract.claimed then
+			local definition
+			for _,candidate in BaseConfig.ProcessingContracts do if candidate.Id==contract.active then definition=candidate;break end end
+			if definition then contract.progress=math.min(definition.Required,contract.progress+dust);record.processing=contract end
+		end
 		if missionId~=nil then
 			local state=MissionState.read(record.missions)
 			if state.active==missionId then record.missions=MissionState.advance(state,"Sell",dust,missionId) end

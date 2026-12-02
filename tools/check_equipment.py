@@ -25,12 +25,12 @@ module('base/shared','RobotDefinitions')
 module('base/shared','RobotState')
 for directory,names in [('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
     ('base/shared',['BaseConfig','BaseRules','BaseRecipes']),('dust/shared',['DustConfig','DustGrid','MapConfig','CleaningSurfaceIndex','CleaningState','DustState','DustPlanner','DustSurface']),
-    ('vacuum/shared',['EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','EquipmentShopModel','VacuumShopRecipe','VacuumConfig','CollectionBudget','EconomyConfig'])]:
+    ('vacuum/shared',['CosmeticDefinitions','EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','EquipmentShopModel','VacuumShopRecipe','VacuumConfig','CollectionBudget','EconomyConfig'])]:
     for name in names: module(directory,name)
 for path in sorted((root/'src/vacuum/shared').glob('MK*Geometry_*.luau')): module('vacuum/shared',path.stem)
 for tier in range(1,6): module('vacuum/shared',f'MK{tier}Geometry')
 for directory,names in [('dust/server',['DustService']),('dust/client',['DustVisualIndex','DustBackend','DustRenderer']),
-    ('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService']),
+    ('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','CosmeticPassConfig','CosmeticService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService']),
     ('vacuum/client',['VacuumVisuals']),('base/server',['BasePlacementUtils','BaseModelFactory']),('vacuum/server',['VacuumShopTerminal'])]:
     for name in names: module(directory,name)
 parts.append(r'''

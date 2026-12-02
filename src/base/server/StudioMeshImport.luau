@@ -57,4 +57,35 @@ function Import.components(recipe)
 	print("Prepared template meshes in ServerStorage/DustfallBaseAssets. Save this place.")
 end
 
+function Import.expansion(modelName,recipe)
+	assert(type(modelName)=="string" and type(recipe)=="table" and recipe.Model==modelName,"Invalid expansion import manifest")
+	local meshes=Import.selection(recipe.Components)
+	local root=game:GetService("Selection"):Get()[1]
+	local sourcePivot=root:GetPivot()
+	local assets=game:GetService("ServerStorage"):FindFirstChild("DustfallBaseAssets") or Instance.new("Folder")
+	assets.Name="DustfallBaseAssets"
+	assert(not assets:FindFirstChild(modelName),"Back up or remove the existing expansion template first: "..modelName)
+	local model=Instance.new("Model");model.Name=modelName
+	local pivotMesh=meshes.__ImportPivot
+	assert(pivotMesh,"Imported GLB is missing its origin pivot marker")
+	local pivotFrame=sourcePivot:ToObjectSpace(pivotMesh.CFrame)
+	for component,mesh in meshes do
+		if component=="__ImportPivot" then continue end
+		local part=mesh:Clone();part.Name=component
+		local bounds=recipe.Bounds[component]
+		assert(bounds,"No manifest bounds for "..component)
+		part.Size=Vector3.new(table.unpack(bounds.size))
+		part.CFrame=sourcePivot:ToObjectSpace(mesh.CFrame)
+		part.Anchored,part.CanCollide,part.CanTouch,part.CanQuery=true,false,false,false
+		if component:find("Cyan") or component:find("SignGlow") then part.Material=Enum.Material.Neon end
+		part.Parent=model
+	end
+	local pivot=Instance.new("Part");pivot.Name="ImportPivot";pivot.Size=Vector3.new(.1,.1,.1);pivot.Transparency=1
+	pivot.Anchored=true;pivot.CanCollide=false;pivot.CanTouch=false;pivot.CanQuery=false;pivot.CFrame=pivotFrame;pivot.Parent=model
+	model.PrimaryPart=pivot
+	model:SetAttribute("ImportedGameReady",true);model:SetAttribute("AssetSource",recipe.File or "assets/base_expansion")
+	model.Parent=assets
+	print("Prepared "..modelName.." under ServerStorage/DustfallBaseAssets; fallback stays active until this template exists.")
+end
+
 return Import

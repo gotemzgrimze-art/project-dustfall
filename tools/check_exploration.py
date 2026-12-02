@@ -19,11 +19,11 @@ def entry(folder,name):
     parts.append('do local function entry()\n'+(root/f'src/{folder}/{name}.luau').read_text()+'\nend\nentry() end')
 for folder,names in [('vacuum/shared',['LevelConfig','ProgressionUnlocks']),('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
  ('dust/shared',['DustConfig','DustGrid','MapConfig','CleaningSurfaceIndex','CleaningState','SurfaceCoordinates','MapLandmarks','DustState','DustPlanner','DustSurface']),
- ('base/shared',['RobotDefinitions','RobotState','BaseConfig']),('vacuum/shared',['EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','VacuumConfig','EconomyConfig','CollectionBudget'])]:
+ ('base/shared',['RobotDefinitions','RobotState','BaseConfig']),('vacuum/shared',['CosmeticDefinitions','EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','VacuumConfig','EconomyConfig','CollectionBudget'])]:
     for name in names:module(folder,name)
 for path in sorted((root/'src/vacuum/shared').glob('MK1Geometry_*.luau')):module('vacuum/shared',path.stem)
 module('vacuum/shared','MK1Geometry')
-for folder,names in [('dust/server',['DustService']),('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService']),('dust/server',['CleaningStatisticsService'])]:
+for folder,names in [('dust/server',['DustService']),('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','CosmeticPassConfig','CosmeticService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService']),('dust/server',['CleaningStatisticsService'])]:
     for name in names:module(folder,name)
 parts.append(r'''
 local State,Index,Ledger=modules.CleaningState,modules.CleaningSurfaceIndex,modules.CoinLedger

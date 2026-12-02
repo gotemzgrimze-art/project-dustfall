@@ -8,6 +8,8 @@ local Authorization=require(script.Parent.AdminAuthorization)
 local Economy=require(Servers.VacuumRuntime.EconomyService)
 local Inventory=require(Servers.VacuumRuntime.VacuumInventory)
 local Equipment=require(Servers.VacuumRuntime.EquipmentService)
+local Cosmetics=require(Servers.VacuumRuntime.CosmeticService)
+local CosmeticDefinitions=require(Replicated.DustfallVacuum.CosmeticDefinitions)
 local EquipmentDefinitions=require(Replicated.DustfallVacuum.EquipmentDefinitions)
 local Levels=require(Replicated.DustfallVacuum.LevelConfig)
 local Events=require(Servers.EventRuntime.LunarEventService)
@@ -121,6 +123,16 @@ register("EquipmentStatus","Read",noArgs,false,function(player)
  for _,item in EquipmentDefinitions.Ordered do table.insert(result.Definitions,{Id=item.Id,Name=item.Name,Capacity=item.Capacity,Rate=item.Rate,Radius=item.Radius}) end
  return result
 end)
+register("CosmeticStatus","Read",noArgs,false,function(player) return Cosmetics.snapshot(player) end)
+register("CosmeticEquip","Equipment",function(args)
+ return shape(args,{Group=true,Id=true}) and type(args.Id)=="string" and type(args.Group)=="string"
+  and CosmeticDefinitions.ById[args.Id]~=nil and CosmeticDefinitions.ById[args.Id].Group==args.Group
+end,false,function(player,args) return Cosmetics.equipOwned(player,args.Group,args.Id) end)
+register("CosmeticReset","Equipment",function(args)
+ if not shape(args,{Group=true}) or type(args.Group)~="string" then return false end
+ for _,group in CosmeticDefinitions.Groups do if group==args.Group then return true end end
+ return false
+end,false,function(player,args) return Cosmetics.equipOwned(player,args.Group,nil) end)
 register("EquipmentGrant","Equipment",equipmentArg,true,function(player,args,opId)
  return Economy.adminAction(player,opId,"VacuumGrant",args.EquipmentId)
 end)

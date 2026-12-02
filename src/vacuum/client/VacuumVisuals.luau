@@ -4,6 +4,24 @@ local Definitions=require(Replicated.DustfallVacuum.EquipmentDefinitions)
 local Visuals={}
 local sources={}
 local unavailable=false
+local SKINS={
+	SilverCleaner={shell={190,204,214},frame={75,94,108},accent={93,212,208},status={93,212,208}},
+	PrismaticCyclone={shell={239,243,246},frame={30,36,46},accent={93,212,208},status={180,130,255}},
+	BlackTitanium={shell={48,55,64},frame={31,36,44},accent={108,129,142},status={93,212,208}},
+	GoldenLunar={shell={238,238,229},frame={113,91,53},accent={218,176,100},status={255,214,121}},
+	FrozenCrystal={shell={213,229,237},frame={102,145,165},accent={170,227,244},status={174,235,250}},
+	Meteorite={shell={69,74,79},frame={44,48,54},accent={232,132,70},status={255,159,87}},
+	SupporterAccent={shell={232,237,240},frame={50,78,100},accent={246,184,93},status={93,212,208}},
+}
+local function skinColor(name,skin,original)
+	if name=="DustFill" then return original end
+	local slot=if name:find("White") or name:find("Armor") then "shell"
+		elseif name:find("Navy") or name:find("Titanium") or name:find("Motor") or name:find("Mechanical") then "frame"
+		elseif name:find("Orange") or name:find("Safety") or name:find("Accent") then "accent"
+		elseif name=="StatusLights" or name:find("RGB") then "status" else nil
+	if not slot then return original end
+	local rgb=skin[slot];return Color3.fromRGB(rgb[1],rgb[2],rgb[3])
+end
 
 local function discardUnused()
 	if not unavailable then return end
@@ -213,12 +231,23 @@ function Visuals.update(model,dt,ratio,suction)
 	local handle=tool:FindFirstChild("Handle")
 	if not handle then return end
 	local active=if suction~=nil then suction else tool:GetAttribute("SuctionActive")==true
+	local skinId=tool:GetAttribute("CosmeticSkinId")
+	if model.appliedSkin~=skinId then
+		model.appliedSkin=skinId
+		local skin=SKINS[skinId]
+		for _,record in model.records do
+			local data=record.data
+			if not record.originalColor then record.originalColor=if data.color then Color3.fromRGB(data.color[1],data.color[2],data.color[3]) else record.part.Color end
+			local original=record.originalColor
+			record.part.Color=if skin then skinColor(data.name,skin,original) else original
+		end
+	end
 	local smoothing=1-math.exp(-dt*12)
 	model.spin=(model.spin or 0)+((if active then definition(tool).Effects.TurbineSpeed else 0)-(model.spin or 0))*smoothing
 	model.fill=(model.fill or ratio)+(ratio-(model.fill or ratio))*smoothing
 	model.trigger=(model.trigger or 0)+((if active then -.16 else 0)-(model.trigger or 0))*smoothing
 	model.angle=(model.angle+dt*model.spin)%(math.pi*2)
-	local rgb=definition(tool).Effects.RGB
+	local rgb=definition(tool).Effects.RGB or skinId=="PrismaticCyclone"
 	model.rgbClock=(model.rgbClock or 0)+dt*(if active then .16 else .08)
 	model.rgbPower=(model.rgbPower or 0)+((if active then 1 else 0)-(model.rgbPower or 0))*smoothing
 	model.rgbElapsed=(model.rgbElapsed or 0)+dt

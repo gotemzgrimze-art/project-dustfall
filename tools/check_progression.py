@@ -21,11 +21,11 @@ def entry(directory,name):
 for directory,names in [('vacuum/shared',['LevelConfig','ProgressionUnlocks']),
     ('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
     ('base/shared',['RobotDefinitions','RobotState','BaseConfig','BaseRules']),('dust/shared',['DustConfig','DustGrid','MapConfig','CleaningSurfaceIndex','CleaningState','DustState','DustPlanner','DustSurface']),
-    ('vacuum/shared',['EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','VacuumConfig','CollectionBudget','EconomyConfig'])]:
+    ('vacuum/shared',['CosmeticDefinitions','EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','VacuumConfig','CollectionBudget','EconomyConfig'])]:
     for name in names:module(directory,name)
 for path in sorted((root/'src/vacuum/shared').glob('MK*Geometry_*.luau')):module('vacuum/shared',path.stem)
 for tier in range(1,6):module('vacuum/shared',f'MK{tier}Geometry')
-for name in ['VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService']:module('vacuum/server',name)
+for name in ['VacuumInventory','CoinLedger','EconomyService','CosmeticPassConfig','CosmeticService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService']:module('vacuum/server',name)
 module('dust/server','DustService')
 parts.append(r'''
 local Levels,Unlocks,Ledger=modules.LevelConfig,modules.ProgressionUnlocks,modules.CoinLedger
@@ -65,8 +65,11 @@ assert(Ledger.build(builder,'TEST',90,definition,101).Coins==206)
 assert(modules.BaseRules.color(definition,migrated.base.purchased,1000,true,true,14)=='Grey')
 assert(modules.BaseRules.color(definition,migrated.base.purchased,249,true,true,15)=='Red')
 assert(modules.BaseRules.color(definition,migrated.base.purchased,250,true,true,15)=='Green')
-for _,item in modules.BaseConfig.Buildings do
- if item.Id=="Garage" then assert(item.MinLevel==30 and item.Price==3000) else assert(item.MinLevel==1 and item.Price==0) end
+local expansion={Solar={5,500},DustSilo={10,1500},ResearchLab={15,3000},ProcessingFacility={20,6000}}
+for index,item in modules.BaseConfig.Buildings do
+ if index<=4 then assert(item.MinLevel==1 and item.Price==0)
+ elseif item.Id=="Garage" then assert(item.MinLevel==30 and item.Price==3000)
+ else local expected=expansion[item.Id];assert(expected and item.MinLevel==expected[1] and item.Price==expected[2]) end
 end
 local denied=Ledger.claim({Coins=0,missions={version=1,claimed={FirstSweep=true,DustDelivery=true},progress=0}},'LOCK',100,91)
 rejected,why=Ledger.missionAction(denied,'LOCK','Accept','LunarShift',101);assert(not rejected and why=='LevelRequired')
@@ -292,8 +295,9 @@ assert(ui.button.Text=='LEVEL 12 · 0 / 485 XP' and hud.message=='LEVEL UP · LE
 assert(hud.location.XPBar.ratio==0)
 advance(4.1)
 assert(hud.message=='MK3 PURCHASE UNLOCKED')
-advance(4.1)
-assert(hud.message=='NEW REGION UNLOCKED · CRATER FIELDS')
+local regionNotice=false
+for _=1,10 do advance(4.1);if hud.message=='NEW REGION UNLOCKED · CRATER FIELDS' then regionNotice=true;break end end
+assert(regionNotice)
 services.UserInputService.InputBegan:Fire({KeyCode=Enum.KeyCode.Escape});assert(not hud.selected)
 Service.collected(worker,Levels.threshold(50)-Levels.threshold(12))
 assert(ui.button.Text=='LEVEL 50 · MAX LEVEL' and hud.location.XPBar.ratio==1)

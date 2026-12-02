@@ -3,6 +3,12 @@ local Replicated=game:GetService("ReplicatedStorage")
 local Recipes=require(script.Parent.RobotRecipes)
 local Config=require(script.Parent.RobotDefinitions).R1
 local Factory={}
+local SKINS={
+	CyberSweeper={White={65,82,99},Navy={35,57,78},Orange={93,212,208},Cyan={93,212,208}},
+	GoldenExplorer={White={239,239,230},Navy={95,91,82},Orange={218,176,100},Cyan={255,218,146}},
+	ArcticRover={White={221,237,243},Navy={94,138,161},Orange={180,221,236},Cyan={174,235,250}},
+	LegendaryExplorer={White={234,237,239},Navy={63,57,85},Orange={218,176,100},Cyan={185,153,255}},
+}
 local function component(parent,name)
 	local templates=Replicated:FindFirstChild("DustfallRobotAssets")
 	local source=templates and templates:FindFirstChild(name)
@@ -71,6 +77,19 @@ function Factory.create(parent)
  local visual={model=model,body=body,wheels=wheels,sensor=sensor,fan=fan,fill=fill,status=status,brand=brand,spin=0,sensorSpin=0,fanSpin=0}
 	Factory.update(visual,CFrame.identity,0,0,0,"IDLE")
 	return visual
+end
+function Factory.applySkin(visual,id)
+	if visual.skinId==id then return end
+	visual.skinId=id
+	visual.originalColors=visual.originalColors or {}
+	local palette=SKINS[id]
+	for _,part in visual.model:GetDescendants() do
+		if not part:IsA("BasePart") or part==visual.fill or part==visual.status then continue end
+		if not visual.originalColors[part] then visual.originalColors[part]=part.Color end
+		local slot=part.Name:match("__(%a+)") or part.Name:match("^(%a+)_") or part.Name
+		local rgb=palette and palette[slot]
+		part.Color=if rgb then Color3.fromRGB(rgb[1],rgb[2],rgb[3]) else visual.originalColors[part]
+	end
 end
 function Factory.update(visual,pose,dt,speed,ratio,state)
 	visual.spin+=speed*dt/Config.WheelRadius

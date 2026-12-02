@@ -40,6 +40,7 @@ assert(T.take(event,site,patch,10)==0 and event.cleaned==10)
 print("PASS: 17 data definitions, level eligibility, rarity normalization, repeat exclusion and legendary selection; temporary dust bounded and expired")
 modules.EconomyConfig={DUST_TO_COIN_RATE=1,MaxCoins=9000000000000,LeaseSeconds=120}
 modules.EquipmentDefinitions={}
+modules.CosmeticDefinitions={Groups={"VacuumSkin","VacuumEffect","RobotSkin","BaseTheme","Astronaut"},ById={}}
 modules.MonetizationConfig={}
 modules.MissionDefinitions={}
 modules.MissionState={}

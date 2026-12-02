@@ -6,6 +6,7 @@ local Config={
 	FloorSize=Vector3.new(30,1,26),
 	FoundationClearance=1.4,
 	PadOffset=Vector3.new(-10,0,-20),
+	ExpansionPadOffset=Vector3.new(-28,0,-23),
 	PadRadius=2.35,
 	PollSeconds=.05,
 	ConstructionSeconds=2,
@@ -18,6 +19,10 @@ local Config={
 		{Id="Walls",Name="WALLS",Price=0,Prerequisites={"FloorBuilt"},Model="Walls",SaveKey="WallsBuilt",Position=Vector3.zero,Animation="Slide",Message="WALLS CONSTRUCTED"},
 		{Id="Roof",Name="ROOF",Price=0,Prerequisites={"WallsBuilt"},Model="Roof",SaveKey="RoofBuilt",Position=Vector3.zero,Animation="Lower",Message="ROOF COMPLETE"},
 		{Id="Collector",Name="DUST COLLECTOR",Price=0,Prerequisites={"RoofBuilt"},Model="Collector",SaveKey="DustCollectorBuilt",Position=Vector3.new(8,0,5),Animation="Rise",Message="DUST COLLECTOR ONLINE"},
+		{Id="Solar",Name="SOLAR POWER STATION",Lane="Expansion",Price=500,Prerequisites={"FloorBuilt","WallsBuilt","RoofBuilt","DustCollectorBuilt"},Model="SolarPowerStation",SaveKey="SolarBuilt",Position=Vector3.new(-27,0,0),Animation="SolarDeploy",Message="SOLAR POWER ONLINE"},
+		{Id="DustSilo",Name="DUST STORAGE SILO",Lane="Expansion",Price=1500,Prerequisites={"SolarBuilt"},Model="DustStorageSilo",SaveKey="DustSiloBuilt",Position=Vector3.new(27,0,0),Animation="SiloAssemble",Message="DUST STORAGE SILO ONLINE"},
+		{Id="ResearchLab",Name="LUNAR RESEARCH LABORATORY",Lane="Expansion",Price=3000,Prerequisites={"SolarBuilt","DustSiloBuilt"},Model="ResearchLaboratory",SaveKey="ResearchLabBuilt",Position=Vector3.new(-34,0,30),Animation="LabAssemble",Message="RESEARCH LABORATORY ONLINE"},
+		{Id="ProcessingFacility",Name="DUST PROCESSING FACILITY",Lane="Expansion",Price=6000,Prerequisites={"ResearchLabBuilt"},Model="DustProcessingFacility",SaveKey="ProcessingFacilityBuilt",Position=Vector3.new(34,0,30),Animation="ProcessingAssemble",Message="DUST PROCESSING ONLINE"},
 		{Id="Garage",Name="ROBOT GARAGE",Price=3000,Prerequisites={"DustCollectorBuilt"},Model="Garage",SaveKey="GarageBuilt",Position=Vector3.zero,Animation="Garage",Message="ROBOT GARAGE ONLINE"},
 	},
 	-- Deliberately not live pads: add models/functions before enabling paid content.
@@ -28,6 +33,16 @@ local Config={
 		{Id="Factory",Price=5000,Prerequisites={"DustCollectorBuilt"}},
 	},
 }
+
+Config.ProcessingContracts={
+	{Id="Process250",Name="REGOLITH BATCH I",Required=250,Reward=100},
+	{Id="Process600",Name="REGOLITH BATCH II",Required=600,Reward=250},
+	{Id="Process1200",Name="REGOLITH BATCH III",Required=1200,Reward=500},
+}
+Config.ProcessingCooldownSeconds=600
+Config.SiloCapacityBonus=1.30
+Config.SiloCapacityRounding="Ceil"
+Config.ExpansionTerminals={Research="DISCOVERY ARCHIVE",Processing="DUST PROCESSING CONTRACTS"}
 
 for _,group in {Config.Buildings,Config.FutureBuildings} do
 	for _,item in group do item.MinLevel=Unlocks.required("Buildings",item.Id) end

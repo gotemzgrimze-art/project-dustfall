@@ -12,6 +12,7 @@ local Equipment=require(script.Parent.EquipmentService)
 local Entitlements=require(script.Parent.PassEntitlementService)
 local Missions=require(script.Parent.MissionService)
 local Progression=require(script.Parent.ProgressionService)
+local Cosmetics=require(script.Parent.CosmeticService)
 local eventRuntime=game:GetService("ServerScriptService").EventRuntime
 local Events=if eventRuntime then require(eventRuntime.LunarEventService) else {start=function() end,collect=function() return 0,nil end}
 local Planet=require(Replicated.DustfallMoon.PlanetConfig)
@@ -38,6 +39,7 @@ end
 Sell.start()
 Missions.start()
 Progression.start()
+Cosmetics.start()
 Events.start()
 
 local function stop(state)
@@ -64,6 +66,8 @@ local function spawn(player,character,autoEquip)
 	if old then stop(old); Model.releasePose(old); if old.tool then old.tool:Destroy() end end
 	local definition=Equipment.selected(player)
 	local tool,nozzle=Model.create(definition)
+	tool:SetAttribute("CosmeticSkinId",player:GetAttribute("CosmeticActiveVacuumSkin"))
+	tool:SetAttribute("CosmeticEffectId",player:GetAttribute("CosmeticActiveVacuumEffect"))
 	local state={tool=tool,nozzle=nozzle,definition=definition,active=false,tokens=0,lastIntent=0,lastPacket=-math.huge}
 	states[player]=state
 	tool.Unequipped:Connect(function() stop(state); Model.releasePose(state) end)
@@ -81,6 +85,12 @@ end)
 local function added(player)
 	if initialized[player] or player.Parent~=Players then return end
 	initialized[player]=true
+	player:GetAttributeChangedSignal("CosmeticActiveVacuumSkin"):Connect(function()
+		local state=states[player];if state and state.tool then state.tool:SetAttribute("CosmeticSkinId",player:GetAttribute("CosmeticActiveVacuumSkin")) end
+	end)
+	player:GetAttributeChangedSignal("CosmeticActiveVacuumEffect"):Connect(function()
+		local state=states[player];if state and state.tool then state.tool:SetAttribute("CosmeticEffectId",player:GetAttribute("CosmeticActiveVacuumEffect")) end
+	end)
 	Inventory.add(player)
 	player:SetAttribute("EquippedVacuumId","MK1")
 	player:SetAttribute("VacuumOwned_MK1",true)

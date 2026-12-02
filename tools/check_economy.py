@@ -22,7 +22,7 @@ local vectorFrame=CFrame.new
 CFrame.new=function(x,y,z) return vectorFrame(if type(x)=="number" then vec(x,y or 0,z or 0) else x) end
 ''']
 for name, folder, directory in [('PlanetConfig','moon','shared'),('PlanetSurfaceUtilities','moon','shared'),('PlanetRegionGenerator','moon','shared'),('DustConfig','dust','shared'),('DustGrid','dust','shared'),('MapConfig','dust','shared'),('CleaningSurfaceIndex','dust','shared'),('CleaningState','dust','shared'),('ProgressionUnlocks','vacuum','shared'),('LevelConfig','vacuum','shared'),('RobotDefinitions','base','shared'),('RobotState','base','shared'),('BaseConfig','base','shared'), ('BaseRules','base','shared'),
-                        ('EquipmentDefinitions','vacuum','shared'), ('MonetizationConfig','vacuum','shared'), ('MissionDefinitions','vacuum','shared'), ('MissionState','vacuum','shared'), ('VacuumConfig','vacuum','shared'), ('EconomyConfig','vacuum','shared'),
+                        ('CosmeticDefinitions','vacuum','shared'), ('EquipmentDefinitions','vacuum','shared'), ('MonetizationConfig','vacuum','shared'), ('MissionDefinitions','vacuum','shared'), ('MissionState','vacuum','shared'), ('VacuumConfig','vacuum','shared'), ('EconomyConfig','vacuum','shared'),
                         ('CoinLedger','vacuum','server'), ('VacuumInventory','vacuum','server')]:
     source = (root/f'src/{folder}/{directory}/{name}.luau').read_text()
     parts.append(f'modules["{name}"]=(function()\n{source}\nend)()')
@@ -96,6 +96,14 @@ for index,item in definitions.Ordered do
  assert(item.Price==expected[1] and item.Capacity==expected[2] and item.Rate==expected[3] and item.Radius==expected[4])
 end
 print("PASS: five exact equipment definitions, starter migration, unknown-ID filtering, fixed-price atomic/idempotent purchase, ownership validation and equipped selection round-trip")
+local cosmetic=Ledger.claim({Coins=15,cosmetics={version=1,equipped={VacuumSkin="RemovedFutureSkin",Astronaut="ResearcherAccents"}}},"COS",100)
+assert(cosmetic.Coins==15 and cosmetic.cosmetics.equipped.VacuumSkin==nil and cosmetic.cosmetics.equipped.Astronaut=="ResearcherAccents")
+local selected=Ledger.cosmeticEquip(cosmetic,"COS","VacuumSkin","StarterMoon",101)
+assert(selected and selected.cosmetics.equipped.VacuumSkin=="StarterMoon" and selected.Coins==15)
+assert(Ledger.cosmeticEquip(selected,"COS","VacuumSkin","UnknownSkin",101)==nil)
+assert(Ledger.cosmeticEquip(selected,"OTHER","VacuumSkin","StarterMoon",101)==nil)
+assert(Ledger.claim(Ledger.release(selected,"COS"),"COS2",102).cosmetics.equipped.VacuumSkin=="StarterMoon")
+print("PASS: cosmetic selection migration, unknown-ID removal, lease-checked equip, rejected spoofed ID and durable round-trip")
 
 local clockTime=0
 local queue={}
@@ -252,7 +260,7 @@ local rejected,why
 fakeTask.spawn(function() rejected,why=Economy.build(newcomer,"Roof") end); runFor(0)
 assert(rejected==nil and why=="Prerequisite")
 for _,definition in BaseConfig.Buildings do
- if definition.Id=="Garage" then continue end -- Paid garage is verified in check_robots.
+ if definition.Id~="Floor" and definition.Id~="Walls" and definition.Id~="Roof" and definition.Id~="Collector" then continue end
  assert(definition.Price==0 and Rules.available(definition,state.purchased))
  assert(Rules.color(definition,state.purchased,0,true,true)=="Green")
  if definition.Id=="Floor" then
@@ -266,6 +274,14 @@ for _,definition in BaseConfig.Buildings do
  assert(newcomer.attrs.Coins==0)
 end
 assert(records.player_3.base.purchased.DustCollectorBuilt)
+-- Expansion purchase definitions are server authoritative and preserve progression order.
+local expectedExpansion={Solar={5,500,"DustCollectorBuilt"},DustSilo={10,1500,"SolarBuilt"},ResearchLab={15,3000,"SolarBuilt"},ProcessingFacility={20,6000,"ResearchLabBuilt"}}
+for id,expected in expectedExpansion do
+ local definition
+ for _,candidate in BaseConfig.Buildings do if candidate.Id==id then definition=candidate end end
+ assert(definition and definition.MinLevel==expected[1] and definition.Price==expected[2])
+ assert(table.find(definition.Prerequisites,expected[3]),"Missing expansion prerequisite "..id)
+end
 local paid={Id="Storage",Price=250,SaveKey="StorageBuilt",Prerequisites={"DustCollectorBuilt"}}
 local profile=Ledger.claim({Coins=249,base=state},"PAY",100)
 assert(Rules.color(paid,state.purchased,249,true,true)=="Red")
@@ -303,6 +319,27 @@ end
 local corrupt={version=1,ownerId=3,purchased={FloorBuilt="yes"},levels={},expansions={}}
 assert(not pcall(Ledger.base,{base=corrupt},3))
 print("PASS: all four requested selling examples execute through production inventory/selling/persistence; malformed saved construction flags are rejected")
+
+-- Processing contracts advance only in the same committed sale transaction.
+local contractProfile=Ledger.claim({Coins=0,base={version=1,ownerId=404,purchased={ProcessingFacilityBuilt=true},levels={},expansions={}}},"CONTRACT",100,404)
+contractProfile=Ledger.inventoryProgress(contractProfile,"CONTRACT",{version=1,collected=100,sold=0})
+contractProfile=Ledger.sell(contractProfile,"CONTRACT",1,100,101)
+assert(Ledger.processingState(contractProfile.processing).progress==0,"Pre-accept sale counted")
+local state=Ledger.processingAction(contractProfile,"CONTRACT",404,"Accept","Process250","accept-op-001",102)
+assert(state.processing.active=="Process250" and state.processing.progress==0)
+state=Ledger.inventoryProgress(state,"CONTRACT",{version=1,collected=350,sold=100})
+state=Ledger.sell(state,"CONTRACT",2,250,103)
+assert(Ledger.processingState(state.processing).progress==250 and state.Coins==350)
+local paid=Ledger.processingAction(state,"CONTRACT",404,"Claim","Process250","claim-op-001",104)
+assert(paid.Coins==450 and paid.processing.active==nil and paid.processing.completed==1)
+assert(Ledger.processingAction(paid,"CONTRACT",404,"Claim","Process250","claim-op-001",105).Coins==450,"Claim retry duplicated payout")
+local repeated,repeatReason=Ledger.processingAction(paid,"CONTRACT",404,"Claim","Process250","claim-op-002",105)
+assert(not repeated and repeatReason=="Incomplete")
+local cooldown,cooldownReason=Ledger.processingAction(paid,"CONTRACT",404,"Accept","Process600","accept-op-002",105)
+assert(not cooldown and cooldownReason=="Cooldown")
+local rejoined=Ledger.claim(Ledger.release(paid,"CONTRACT"),"CONTRACT-2",paid.leaseUntil+1,404)
+assert(Ledger.processingState(rejoined.processing).completed==1 and rejoined.Coins==450)
+print("PASS: expansion requirements, only post-acceptance committed sales advance contracts, claim retries are idempotent, cooldown and rejoin state persist")
 local shopper=player(200)
 records.player_200={Coins=500,LegacyResearch={level=4},progression={version=1,totalXP=235,collectionXP=235}}
 Inventory.add(shopper); fakeTask.spawn(Economy.open,shopper); runFor(0)

@@ -1,5 +1,6 @@
 local Shared=game:GetService("ReplicatedStorage").DustfallBase
 local Recipes=require(Shared.BaseRecipes)
+local ExpansionRecipes=require(Shared.BaseExpansionRecipes)
 local Factory={}
 local function frame(position,rotation)
 	return CFrame.new(table.unpack(position))*CFrame.fromEulerAnglesXYZ(math.rad(rotation[1]),math.rad(rotation[2]),math.rad(rotation[3]))
@@ -68,8 +69,9 @@ end
 function Factory.stage(parent,definition,cf)
 	local model=Instance.new("Model")
 	model.Name=definition.Id
-	for _,entry in Recipes.assemblies[definition.Model] do
-		local component=Factory.component(model,entry.component,cf*frame(entry.position,entry.rotation),entry.order)
+	local recipes=if Recipes.assemblies[definition.Model] then Recipes else ExpansionRecipes
+	for _,entry in recipes.assemblies[definition.Model] do
+		local component=Factory.component(model,entry.component,cf*frame(entry.position,entry.rotation),entry.order,recipes)
 		if entry.component=="SlidingDoor" then component:SetAttribute("DoorSide",if entry.position[1]<0 then -1 else 1) end
 	end
 	if definition.Id=="Floor" then
@@ -92,7 +94,24 @@ function Factory.stage(parent,definition,cf)
 			local y=13.5-2*(x/15)^2
 			Factory.collider(model,Vector3.new(7.6,.65,26),cf*CFrame.new(x,y,0)*CFrame.Angles(0,0,math.atan(-4*x/225)))
 		end
-	elseif definition.Id=="Collector" then Factory.collider(model,Vector3.new(6,8,4),cf*CFrame.new(0,4.5,0)) end
+	elseif definition.Id=="Collector" then Factory.collider(model,Vector3.new(6,8,4),cf*CFrame.new(0,4.5,0))
+	elseif definition.Id=="Solar" then
+		Factory.collider(model,Vector3.new(12,.8,10),cf*CFrame.new(0,.4,0),"SolarFoundationCollision")
+		Factory.collider(model,Vector3.new(3,7,3),cf*CFrame.new(0,4,0),"PowerTowerCollision")
+	elseif definition.Id=="DustSilo" then
+		Factory.collider(model,Vector3.new(11,1,11),cf*CFrame.new(0,.5,0),"SiloFoundationCollision")
+		local tank=Factory.collider(model,Vector3.new(9,18,9),cf*CFrame.new(0,10,0),"SiloTankCollision");tank.Shape=Enum.PartType.Cylinder
+	elseif definition.Id=="ResearchLab" or definition.Id=="ProcessingFacility" then
+		local width,depth,height
+		if definition.Id=="ResearchLab" then width,depth,height=25,20,12 else width,depth,height=29,25,15 end
+		Factory.collider(model,Vector3.new(width,1,depth),cf*CFrame.new(0,.5,0),"ExpansionFloorCollision")
+		local wallY=height/2+1
+		for _,side in {-1,1} do Factory.collider(model,Vector3.new(1,height,depth),cf*CFrame.new(side*(width/2),wallY,0),"ExpansionSideCollision") end
+		Factory.collider(model,Vector3.new(width,height,1),cf*CFrame.new(0,wallY,depth/2),"ExpansionRearCollision")
+		local jamb=(width/2-4.5)/2
+		for _,side in {-1,1} do Factory.collider(model,Vector3.new(jamb,height,1),cf*CFrame.new(side*(4.5+jamb/2),wallY,-depth/2),"ExpansionDoorJambCollision") end
+		Factory.collider(model,Vector3.new(width,1,depth),cf*CFrame.new(0,height+1,0),"ExpansionRoofCollision")
+	end
 	model.Parent=parent
 	return model
 end

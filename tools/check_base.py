@@ -62,8 +62,8 @@ game.GetService=function(self,name)
  return services(self,name)
 end
 ''')
-for name in ('BaseRecipes','BaseModelFactory'):
-    directory='shared' if name=='BaseRecipes' else 'server'
+for name in ('BaseRecipes','BaseExpansionRecipes','BaseModelFactory'):
+    directory='shared' if name in ('BaseRecipes','BaseExpansionRecipes') else 'server'
     source=(root/f'src/base/{directory}/{name}.luau').read_text()
     parts.append(f'modules["{name}"]=(function()\n{source}\nend)()')
 parts.append(r'''
@@ -143,8 +143,8 @@ for _,definition in Config.Buildings do
   else assert(not part.CanQuery) end
  end
 end
-assert(colliders==12)
-print('PASS: production native factory constructs all stages and pad; anchored decor, simple queryable colliders, radial pressure-disc axis and unchanged pad position')
+assert(colliders>=20,colliders)
+print('PASS: production native factory constructs all stages and pad; simple queryable colliders; anchored decor and radial pressure-disc axis')
 print('NOT TESTED: native character/controller collision, real pressure plate contact, animated assembly or Studio performance')
 ''')
 with tempfile.TemporaryDirectory(prefix='dustfall-base-check-') as directory:

@@ -26,12 +26,12 @@ module('base/shared','RobotDefinitions')
 module('base/shared','RobotState')
 for directory,names in [('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
     ('base/shared',['BaseConfig','BaseRules']),('dust/shared',['DustConfig','DustGrid','MapConfig','CleaningSurfaceIndex','CleaningState','DustState','DustPlanner','DustSurface']),
-    ('vacuum/shared',['EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','VacuumConfig','CollectionBudget','EconomyConfig'])]:
+    ('vacuum/shared',['CosmeticDefinitions','EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','VacuumConfig','CollectionBudget','EconomyConfig'])]:
     for name in names: module(directory,name)
 for pattern in ('MK1Geometry_*.luau','PrismaticGeometry_*.luau'):
     for path in sorted((root/'src/vacuum/shared').glob(pattern)): module('vacuum/shared',path.stem)
 for name in ('MK1Geometry','PrismaticGeometry'):module('vacuum/shared',name)
-for directory,names in [('dust/server',['DustService']),('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','VacuumModel','PassEntitlementService','EquipmentService','ReceiptService','MissionService','ProgressionService']),
+for directory,names in [('dust/server',['DustService']),('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','CosmeticPassConfig','CosmeticService','SellService','VacuumModel','PassEntitlementService','EquipmentService','ReceiptService','MissionService','ProgressionService']),
     ('vacuum/client',['VacuumVisuals']),('moon/client',['MarketplaceCatalog'])]:
     for name in names:module(directory,name)
 parts.append(r'''
@@ -225,11 +225,13 @@ hud.shop={viewport=function(_,parent)
  local world=Instance.new("WorldModel");world.Parent=parent;return world
 end}
 ''')
+module('moon/client','CosmeticShop')
 module('moon/client','MonetizationShop')
 parts.append(r'''
 hud.store=modules.MonetizationShop.new(hud);advance(.1)
 local body=Instance.new("Frame");body.AbsoluteSize=vec(480,340,0);body.Parent=hud.menu
 hud.store:render(body);advance(.1)
+hud.store:switch("COINS");advance(.1)
 assert(#hud.store.cards==3)
 for index,record in hud.store.cards do assert(record.button.Text=="UNAVAILABLE" and not record.button.Active) end
 local prompts=#Market.prompts

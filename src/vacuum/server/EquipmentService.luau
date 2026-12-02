@@ -4,9 +4,19 @@ local Definitions=require(Shared.EquipmentDefinitions)
 local Economy=require(script.Parent.EconomyService)
 local Inventory=require(script.Parent.VacuumInventory)
 local Entitlements=require(script.Parent.PassEntitlementService)
+local BaseConfig=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
 local Service={}
 local selected,jobs,lastRequest,shops={},{},{},{}
 local result,apply
+local function effectiveCapacity(player,baseCapacity)
+	local base=Economy.base(player)
+	return if base and base.purchased.DustSiloBuilt then math.ceil(baseCapacity*BaseConfig.SiloCapacityBonus) else baseCapacity
+end
+function Service.refreshCapacity(player)
+	local definition=Service.selected(player)
+	if not definition then return false end
+	return Inventory.revokeCapacity(player,effectiveCapacity(player,definition.Capacity))
+end
 
 function Service.selected(player) return Definitions.ById[selected[player] or Definitions.Starter] end
 function Service.registerShop(player,anchor) shops[player]=anchor end
@@ -27,7 +37,7 @@ function Service.restore(player)
  if player.Parent~=Players or not Economy.ready(player) then return end
  -- A revoked/expired premium preference may leave saved dust over capacity.
  -- Preserve it in the single inventory and block collection until sold.
- if not Inventory.revokeCapacity(player,definition.Capacity) then return end
+ if not Inventory.revokeCapacity(player,effectiveCapacity(player,definition.Capacity)) then return end
  selected[player]=definition.Id
 	player:SetAttribute("EquippedVacuumId",definition.Id)
 	apply(player,definition,false)
@@ -50,7 +60,7 @@ function Service.request(player,action,id)
 	if definition.Premium then
 		if buying then reject("PassRequired");return end
 		if selected[player]==id and Entitlements.allowed(player) then reject("Equipped");return end
-		local ok,reason=Inventory.beginEquipment(player,definition.Capacity)
+		local ok,reason=Inventory.beginEquipment(player,effectiveCapacity(player,definition.Capacity))
 		if not ok then reject(reason);return end
 		local job={}
 		jobs[player]=job
@@ -69,7 +79,7 @@ function Service.request(player,action,id)
 			player:SetAttribute("EquipmentBusy",false)
 			if not active then Inventory.cancelEquipment(player);reject("PassRequired");return end
 			selected[player]=id
-			Inventory.finishEquipment(player,definition.Capacity)
+			Inventory.finishEquipment(player,effectiveCapacity(player,definition.Capacity))
 			player:SetAttribute("EquippedVacuumId",id)
 			apply(player,definition,true)
 			result:FireClient(player,"Equipped",id)
@@ -85,7 +95,7 @@ function Service.request(player,action,id)
 	if buying and Economy.progression(player).level<definition.MinLevel then reject("LevelRequired");return end
 	if not buying and not saved.owned[id] then reject("NotOwned"); return end
 	if not buying then
-		local ok,reason=Inventory.beginEquipment(player,definition.Capacity)
+		local ok,reason=Inventory.beginEquipment(player,effectiveCapacity(player,definition.Capacity))
 		if not ok then reject(reason); return end
 	end
 	local job={}
@@ -99,7 +109,7 @@ function Service.request(player,action,id)
 				if jobs[player]~=job or player.Parent~=Players then return end
 				if not buying then
 					selected[player]=id
-					Inventory.finishEquipment(player,definition.Capacity)
+					Inventory.finishEquipment(player,effectiveCapacity(player,definition.Capacity))
 					player:SetAttribute("EquippedVacuumId",id)
 					apply(player,definition,true)
 				end
@@ -130,14 +140,14 @@ function Service.adminEquip(player,id)
  if jobs[player] or not Economy.ready(player) then return nil,"Busy" end
  local saved=Economy.equipment(player)
  if not saved or not saved.owned[id] then return nil,"NotOwned" end
- local ok,reason=Inventory.beginEquipment(player,definition.Capacity)
+ local ok,reason=Inventory.beginEquipment(player,effectiveCapacity(player,definition.Capacity))
  if not ok then return nil,reason end
  local job={};jobs[player]=job
  local changed,changeReason=Economy.changeEquipment(player,id,false)
  jobs[player]=nil
  if not changed then Inventory.cancelEquipment(player);return nil,changeReason end
  selected[player]=id
- Inventory.finishEquipment(player,definition.Capacity)
+ Inventory.finishEquipment(player,effectiveCapacity(player,definition.Capacity))
  player:SetAttribute("EquippedVacuumId",id)
  apply(player,definition,true)
  return {Equipped=id}
@@ -167,7 +177,7 @@ function Service.start(callback)
 			if not Entitlements.revoked(player) or jobs[player] or not Economy.ready(player) then continue end
 			local saved=Economy.equipment(player)
 			local fallback=Definitions.ById[saved.equipped] or Definitions.ById.MK1
-			if not Inventory.revokeCapacity(player,fallback.Capacity) then continue end
+			if not Inventory.revokeCapacity(player,effectiveCapacity(player,fallback.Capacity)) then continue end
 			selected[player]=fallback.Id
 			player:SetAttribute("EquippedVacuumId",fallback.Id)
 			apply(player,fallback,true)

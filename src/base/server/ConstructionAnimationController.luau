@@ -9,8 +9,16 @@ function Animation.play(model,frame,mode)
 	for index,part in parts do
 		local target,alpha,collision,query=part.CFrame,part.Transparency,part.CanCollide,part.CanQuery
 		finishes[part]={target,alpha,collision,query}
-		local offset=if mode=="Garage" and (part:GetAttribute("AssemblyOrder") or 0)>=4 then Vector3.new(0,4,0) elseif mode=="Lower" then Vector3.new(0,5,0) elseif mode=="Slide" then Vector3.new(0,-3,-2) else Vector3.new(0,-2,0)
-		part.CFrame=target+frame:VectorToWorldSpace(offset)
+		local offset=if mode=="Garage" and (part:GetAttribute("AssemblyOrder") or 0)>=4 then Vector3.new(0,4,0)
+			elseif mode=="Lower" then Vector3.new(0,5,0) elseif mode=="Slide" then Vector3.new(0,-3,-2)
+			elseif mode=="SolarDeploy" and part.Name:find("SolarPanel") then Vector3.new(0,-8,0)
+			elseif mode=="SiloAssemble" and (part.Name:find("Silo_Glass") or part.Name:find("Silo_Tank") or part.Name:find("Silo_Filter")) then Vector3.new(0,-12,0)
+			elseif mode=="LabAssemble" and part.Name:find("ResearchLab_Door") then Vector3.new(0,-8,0)
+			elseif mode=="ProcessingAssemble" and part.Name:find("Processing_Centrifuge") then Vector3.new(0,-6,0)
+			else Vector3.new(0,-2,0)
+		local initial=target+frame:VectorToWorldSpace(offset)
+		if mode=="SolarDeploy" and part.Name:find("SolarPanel") then initial=initial*CFrame.Angles(0,0,if part.Name:find("Left") then math.rad(-58) else math.rad(58)) end
+		part.CFrame=initial
 		part.Transparency=1
 		part.CanCollide,part.CanQuery=false,false
 		-- A bounded stagger keeps even detailed assemblies near two seconds.

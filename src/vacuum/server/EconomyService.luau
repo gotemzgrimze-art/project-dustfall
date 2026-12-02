@@ -22,7 +22,7 @@ type Account={session:string,ready:boolean,busy:boolean,expires:number,status:st
  missions:{version:number,active:string?,progress:number,claimed:{[string]:boolean}}?,
  robots:any,robotDirty:boolean?,cleaning:any,cleaningDirty:boolean?,tutorial:any,tutorialDirty:boolean?,
  equipment:{version:number,equipped:string,owned:{[string]:boolean}}?,base:any,
- events:any,pendingEventRewards:{[string]:{instanceId:string,eventId:string,tier:string,coins:number,xp:number}}?}
+	events:any,processing:any,cosmetics:any,pendingEventRewards:{[string]:{instanceId:string,eventId:string,tier:string,coins:number,xp:number}}?}
 local accounts: {[any]: Account} = {}
 -- Player objects distinguish sessions; weak keys avoid retaining departed players
 -- once callers and the engine no longer reference them.
@@ -57,6 +57,16 @@ local function publish(player,account)
 		end
 		for unlock,owned in account.events.unlocks do
 			if owned then player:SetAttribute("EventUnlock_"..unlock,true) end
+		end
+	end
+	if account.processing then
+		player:SetAttribute("ProcessingContractId",account.processing.active)
+		player:SetAttribute("ProcessingContractProgress",account.processing.progress)
+		player:SetAttribute("ProcessingContractReady",account.processing.active~=nil)
+	end
+	if account.cosmetics then
+		for _,group in require(game:GetService("ReplicatedStorage").DustfallVacuum.CosmeticDefinitions).Groups do
+			player:SetAttribute("Cosmetic"..group,account.cosmetics.equipped[group])
 		end
 	end
 	if account.equipment then
@@ -233,6 +243,8 @@ function Economy.open(player)
 			account.base=Ledger.base(result,player.UserId)
 			account.equipment=Ledger.equipment(result)
 			account.events=Ledger.events(result.events)
+			account.processing=Ledger.processingState(result.processing)
+			account.cosmetics=Ledger.cosmetics(result)
 			Inventory.restore(player,Ledger.inventory(result))
    account.inventoryReady=true
    account.savedInventoryRevision=select(2,Inventory.snapshot(player))
@@ -262,6 +274,40 @@ end
 function Economy.events(player)
  local account=accounts[player]
  return if Economy.ready(player) then Ledger.events(account.events) else nil
+end
+function Economy.processing(player)
+	local account=accounts[player]
+	return if Economy.ready(player) then Ledger.processingState(account.processing) else nil
+end
+function Economy.cosmetics(player)
+	local account=accounts[player]
+	return if Economy.ready(player) then Ledger.cosmetics({cosmetics=account.cosmetics}) else nil
+end
+function Economy.cosmeticEquip(player,group,id)
+	if not Economy.ready(player) then return nil,"Unavailable" end
+	local account=accounts[player]
+	local result,reason=update(player,account,function(old)
+		return Ledger.cosmeticEquip(old,account.session,group,id,os.time())
+	end)
+	if not result then return nil,reason end
+	account.cosmetics=Ledger.cosmetics(result);account.expires=result.leaseUntil
+	publish(player,account)
+	return Economy.cosmetics(player)
+end
+function Economy.processingAction(player,action,contractId,operationId)
+	if not Economy.ready(player) then return nil,"Unavailable" end
+	local account=accounts[player]
+	local result,reason=update(player,account,function(old)
+		return Ledger.processingAction(old,account.session,player.UserId,action,contractId,operationId,os.time())
+	end)
+	if not result then
+		if reason=="SessionLost" then account.ready=false;publish(player,account) end
+		return nil,reason
+	end
+	account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+	account.processing=Ledger.processingState(result.processing)
+	publish(player,account)
+	return Economy.processing(player)
 end
 -- Non-yielding handoff from a server-confirmed event objective. A normal
 -- PlayerRemoving/BindToClose save includes queued grants even when the reward
@@ -517,6 +563,7 @@ function Economy.commit(player,transaction)
 	end)
 	if result then
 		account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+		account.processing=Ledger.processingState(result.processing)
 		account.ready,account.status=true,"Ready"
 		publish(player,account)
 		return result.Coins

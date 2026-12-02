@@ -10,9 +10,11 @@ local Vacuum=game:GetService("ServerScriptService").VacuumRuntime
 local Economy=require(Vacuum.EconomyService)
 local Sell=require(Vacuum.SellService)
 local Shop=require(Vacuum.VacuumShopTerminal)
+local Equipment=require(Vacuum.EquipmentService)
 local MissionTerminal=require(Vacuum.MissionTerminal)
 local Dust=require(game:GetService("ServerScriptService").DustRuntime.DustService)
 local Garage=require(script.Parent.RobotGarage)
+local Expansion=require(script.Parent.BaseExpansionService)
 local Robots=require(script.Parent.RobotService)
 local Tween=game:GetService("TweenService")
 local Service={plots={}}
@@ -74,7 +76,8 @@ local function collector(plot,model,cf)
 end
 
 local function construct(plot,definition,animate)
-	local cf=plot.frame*CFrame.new(definition.Position)
+	local expansion=definition.Id=="Solar" or definition.Id=="DustSilo" or definition.Id=="ResearchLab" or definition.Id=="ProcessingFacility"
+	local cf=if expansion then Placement.ground(plot.frame,definition.Position) else plot.frame*CFrame.new(definition.Position)
 	local garage
 	local model
 	if definition.Id=="Garage" then
@@ -82,11 +85,15 @@ local function construct(plot,definition,animate)
 		Dust.clearFootprint(cf,24,20,plot.owner)
 		Dust.clearFootprint(cf*CFrame.new(0,0,-13),12,10,plot.owner)
 	else model=Factory.stage(plot.model,definition,cf) end
+	if expansion then Expansion.attach(plot,definition,cf) end
 	if animate then Animation.play(model,plot.frame,definition.Animation) end
 	if plot.cancelled then return end
 	if garage then Robots.register(plot.owner,garage);plot.garage=garage end
 	if definition.Id=="Floor" then foundation(plot,model) end
 	if definition.Id=="Collector" then collector(plot,model,cf) end
+	if definition.Id=="Solar" then plot.model:SetAttribute("BasePowerOnline",true) end
+	if definition.Id=="DustSilo" then Equipment.refreshCapacity(plot.owner) end
+	if definition.Id=="ResearchLab" or definition.Id=="ProcessingFacility" then model:SetAttribute("PowerOnline",plot.model:GetAttribute("BasePowerOnline")==true) end
 	if definition.Id=="Walls" then
 		plot.doors={}
 		for _,door in model:GetChildren() do
@@ -105,32 +112,37 @@ local function construct(plot,definition,animate)
 end
 
 local function nextPad(plot)
-	if plot.pad then plot.pad:Destroy(); plot.pad=nil end
-	plot.definition=nil
-	for _,definition in Config.Buildings do
-		if Rules.available(definition,plot.purchased) then
-			plot.definition=definition
-			plot.pad,plot.surface=Factory.pad(plot.model,plot.padFrame,plot.owner,definition)
-			plot.entry={armed=false}
-			return
+	local function select(lane,expansion)
+		if lane.pad then lane.pad:Destroy();lane.pad=nil end
+		lane.definition=nil;lane.surface=nil
+		for _,definition in Config.Buildings do
+			if (definition.Lane=="Expansion")==expansion and Rules.available(definition,plot.purchased) then
+				lane.definition=definition
+				lane.pad,lane.surface=Factory.pad(plot.model,lane.padFrame,plot.owner,definition)
+				lane.entry={armed=false}
+				return
+			end
 		end
 	end
+	select(plot,false)
+	select(plot.expansion,true)
 end
 
-function Service.buy(plot)
-	local definition=plot.definition
+function Service.buy(plot,lane)
+	lane=lane or plot
+	local definition=lane.definition
 	if plot.busy or plot.cancelled or not definition or not Rules.available(definition,plot.purchased) or not Economy.ready(plot.owner) then return end
 	if Economy.progression(plot.owner).level<definition.MinLevel then return end
 	if definition.Price>(plot.owner:GetAttribute("Coins") or 0) then return end
 	plot.busy=true
-	plot.pad:SetAttribute("Busy",true)
+	lane.pad:SetAttribute("Busy",true)
 	task.spawn(function()
 		while not plot.cancelled do
 			local base,reason=Economy.build(plot.owner,definition.Id)
 			if plot.cancelled then return end
 			if base then
 				plot.purchased=base.purchased
-				plot.pad:Destroy(); plot.pad=nil
+				lane.pad:Destroy();lane.pad=nil
 				if definition.Id=="Floor" then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42,plot.owner) end
 				local ok,message=pcall(construct,plot,definition,true)
 				if not ok then warn("Dustfall base assembly: "..tostring(message)); notify(plot,"Construction saved · rejoin to restore"); return end
@@ -143,7 +155,7 @@ function Service.buy(plot)
 			if reason=="SessionLost" or reason=="Closed" then notify(plot,"Base session unavailable · rejoin"); return end
 			if reason=="InsufficientCoins" or reason=="Prerequisite" or reason=="LevelRequired" then
 				plot.busy=false
-				plot.pad:SetAttribute("Busy",false)
+				lane.pad:SetAttribute("Busy",false)
 				notify(plot,"Construction unavailable")
 				return
 			end
@@ -168,6 +180,7 @@ function Service.adminBuild(player,id,opId)
  local base=Economy.base(player)
  plot.purchased=base.purchased
  if plot.pad then plot.pad:Destroy();plot.pad=nil end
+ if plot.expansion.pad then plot.expansion.pad:Destroy();plot.expansion.pad=nil end
  if id=="Floor" then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42,player) end
  local ok,message=pcall(construct,plot,definition,true)
  plot.busy=false
@@ -192,12 +205,14 @@ function Service.add(player)
 		plot.purchased=base.purchased
 		plot.frame=Placement.frame(slot)
 		plot.padFrame=Placement.ground(plot.frame,Config.PadOffset)
+		plot.expansion={owner=player,padFrame=Placement.ground(plot.frame,Config.ExpansionPadOffset)}
 		plot.model=Instance.new("Model")
 		plot.model.Name="Base_"..player.UserId
 		plot.model:SetAttribute("OwnerUserId",player.UserId)
 		plot.model:SetAttribute("OwnerName",player.DisplayName)
 		plot.model:SetAttribute("PlotSlot",slot)
 		plot.model.Parent=container
+		plot.expansion.model=plot.model
 		player:SetAttribute("BasePlotSlot",slot)
 		-- The outdoor workstation is reachable even before the free floor is built.
 		local shopFrame=Placement.ground(plot.frame,Vector3.new(10,0,-25))
@@ -207,6 +222,7 @@ function Service.add(player)
 		Dust.clearFootprint(missionFrame,9,8,plot.owner)
 		MissionTerminal.create(plot.model,missionFrame,player)
 		Dust.clearFootprint(plot.padFrame,7,7,plot.owner)
+		Dust.clearFootprint(plot.expansion.padFrame,7,7,plot.owner)
 		if base.purchased.FloorBuilt then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42,plot.owner) end
 		for _,definition in Config.Buildings do
 			if base.purchased[definition.SaveKey]==true then construct(plot,definition,false) end
@@ -219,6 +235,8 @@ function Service.remove(player)
 	if not plot then return end
 	plot.cancelled=true
 	Robots.remove(player)
+	if plot.siloUpdater then plot.siloUpdater:Disconnect();plot.siloUpdater=nil end
+	Expansion.remove(player)
 	if plot.model then plot.model:Destroy() end
 	slots[plot.slot],Service.plots[player]=nil,nil
 end
@@ -229,9 +247,11 @@ function Service.step(dt)
 	if updateDoors then doorClock=0 end
 	for _,plot in Service.plots do
 		if not plot.model then continue end
-		if plot.pad and not plot.busy then
-			local eligible=Economy.ready(plot.owner) and Economy.progression(plot.owner).level>=plot.definition.MinLevel
-			if Pads.step(plot,eligible) then Service.buy(plot) end
+		for _,lane in {plot,plot.expansion} do
+			if lane.pad and not plot.busy then
+				local eligible=Economy.ready(plot.owner) and Economy.progression(plot.owner).level>=lane.definition.MinLevel
+				if Pads.step(lane,eligible) then Service.buy(plot,lane) end
+			end
 		end
 		if not updateDoors or not plot.doors then continue end
 		local center=plot.frame:PointToWorldSpace(Vector3.new(0,4,-13))
@@ -254,5 +274,5 @@ function Service.step(dt)
 		end
 	end
 end
-function Service.start(folder,remote) container,notices=folder,remote;Robots.start() end
+function Service.start(folder,remote) container,notices=folder,remote;Expansion.start(folder);Robots.start() end
 return Service

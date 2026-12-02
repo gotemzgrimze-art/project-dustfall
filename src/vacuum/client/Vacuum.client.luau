@@ -125,6 +125,32 @@ local function effects(tool)
 	return emitter,audio(loopId,true),audio(item.Sound.StartId,false),audio(item.Sound.StopId,false),inlet
 end
 
+local function applyCosmeticEffect(model,id)
+	local emitter=model.emitter
+	if not emitter or model.effectId==id then return end
+	model.effectId=id
+	local equipment=Definitions.ById[model.tool:GetAttribute("EquipmentId")] or Definitions.ById.MK1
+	local rate=math.min(24,equipment.Effects.ParticleRate)
+	if id=="GoldenStardust" then
+		emitter.Color=ColorSequence.new(Color3.fromRGB(246,184,93))
+		emitter.Rate=math.min(rate,12)
+	elseif id=="MeteorSparks" or id=="MeteorTrail" then
+		emitter.Color=ColorSequence.new(Color3.fromRGB(244,137,71))
+		emitter.Rate=math.min(rate,10)
+	elseif id=="RainbowCyclone" then
+		emitter.Color=ColorSequence.new({
+			ColorSequenceKeypoint.new(0,Color3.fromRGB(255,105,145)),
+			ColorSequenceKeypoint.new(.33,Color3.fromRGB(104,226,244)),
+			ColorSequenceKeypoint.new(.66,Color3.fromRGB(181,129,255)),
+			ColorSequenceKeypoint.new(1,Color3.fromRGB(255,184,93)),
+		})
+		emitter.Rate=rate
+	else
+		emitter.Color=ColorSequence.new(Color3.fromRGB(93,212,208))
+		emitter.Rate=rate
+	end
+end
+
 local elapsed=0
 RunService.Heartbeat:Connect(function(dt)
 	elapsed+=dt
@@ -180,6 +206,7 @@ RunService.PreSimulation:Connect(function(dt)
 		local active=tool:GetAttribute("SuctionActive")==true
 		if record.owner==player then active=active and held and ratio<1 and not player:GetAttribute("SellingDust") end
 		Visuals.update(record.model,dt,ratio,active)
+		applyCosmeticEffect(record.model,tool:GetAttribute("CosmeticEffectId"))
 		if record.model.emitter then record.model.emitter.Enabled=active end
 		if active~=record.model.wasActive then
 			local oneShot=if active then record.model.startSound else record.model.stopSound

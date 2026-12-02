@@ -17,9 +17,9 @@ def module(directory,name):
     parts.append(f'modules["{name}"]=(function()\n'+(root/f'src/{directory}/{name}.luau').read_text()+'\nend)()')
 def entry(directory,name):
     parts.append('do local function entry()\n'+(root/f'src/{directory}/{name}.luau').read_text()+'\nend\nentry() end')
-for directory,names in [('vacuum/shared',['LevelConfig','ProgressionUnlocks','EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','MissionTerminalRecipe','VacuumShopRecipe','VacuumConfig','EconomyConfig']),
+for directory,names in [('vacuum/shared',['LevelConfig','ProgressionUnlocks','CosmeticDefinitions','EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','MissionTerminalRecipe','VacuumShopRecipe','VacuumConfig','EconomyConfig']),
  ('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
- ('base/shared',['RobotDefinitions','RobotState','RobotRecipes','RobotVisualFactory','BaseConfig','BaseRules','BaseRecipes']),
+ ('base/shared',['RobotDefinitions','RobotState','RobotRecipes','RobotVisualFactory','BaseConfig','BaseRules','BaseRecipes','BaseExpansionRecipes']),
  ('dust/shared',['DustConfig','DustGrid','MapConfig','CleaningSurfaceIndex','CleaningState','SurfaceCoordinates','MapLandmarks','DustState','DustPlanner','DustSurface']),
  ('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','SellService','ProgressionService']),
  ('dust/server',['DustService']),('base/server',['BasePlacementUtils','BaseModelFactory','ConstructionAnimationController','PurchasePadController','RobotGarage','RobotNavigation','RobotMachine','RobotService'])]:
@@ -27,12 +27,15 @@ for directory,names in [('vacuum/shared',['LevelConfig','ProgressionUnlocks','Eq
 # Existing terminals are independently exercised in their own integration suites.
 # Use the real services here too, with their ordinary dependencies.
 for name in ['PassEntitlementService','EquipmentService','MissionService','VacuumShopTerminal','MissionTerminal']:module('vacuum/server',name)
+module('events/shared','EventDefinitions')
+module('base/server','BaseExpansionService')
 module('base/server','BaseConstructionService')
 module('dust/server','CleaningStatisticsService')
 parts.append(r'''
 local Ledger,Levels,Config=modules.CoinLedger,modules.LevelConfig,modules.RobotDefinitions.R1
 local Definitions,State,Rules=modules.RobotDefinitions,modules.RobotState,modules.BaseRules
-local garageDef=modules.BaseConfig.Buildings[5]
+local garageDef
+for _,building in modules.BaseConfig.Buildings do if building.Id=='Garage' then garageDef=building end end
 assert(garageDef.Id=='Garage' and garageDef.Price==3000 and garageDef.MinLevel==30)
 local tutorial={FloorBuilt=true,WallsBuilt=true,RoofBuilt=true,DustCollectorBuilt=true}
 local function profile(level,coins,garage)
@@ -123,6 +126,8 @@ local Base,Robots=modules.BaseConstructionService,modules.RobotService
 local notices=Instance.new('RemoteEvent');Base.start(bases,notices);Base.add(a);advance(.05)
 local plot=Base.plots[a]
 assert(plot.definition.Id=='Garage' and not a:GetAttribute('GarageBuilt'))
+assert(plot.expansion and plot.expansion.definition.Id=='Solar' and plot.expansion.pad,
+ 'The expansion lane must coexist with the original Garage pad')
 -- Visitors cannot substitute for an owner at the actual grounded pad entry.
 rootA.CFrame=plot.padFrame*CFrame.new(10,3,0)
 rootB.CFrame=plot.padFrame*CFrame.new(0,3,0);rootB:SetAttribute('Grounded',true)
@@ -130,6 +135,8 @@ Base.step(.05);advance(.05);assert(not a:GetAttribute('GarageBuilt'))
 rootA.CFrame=plot.padFrame*CFrame.new(5,3,0);rootA:SetAttribute('Grounded',true);Base.step(.05)
 rootA.CFrame=plot.padFrame*CFrame.new(0,3,0);Base.step(.05);advance(3.3)
 assert(a:GetAttribute('GarageBuilt') and a:GetAttribute('Coins')==4000 and plot.pad==nil,'garage '..tostring(a:GetAttribute('GarageBuilt'))..' coins '..tostring(a:GetAttribute('Coins'))..' armed '..tostring(plot.entry.armed)..' busy '..tostring(plot.busy)..' warnings '..table.concat(warnings,' | '))
+assert(plot.expansion and plot.expansion.definition.Id=='Solar' and plot.expansion.pad,
+ 'Building the Garage must leave the expansion lane available')
 local record=Robots.records[a]
 assert(record and not record.robot)
 assert(record.garage.frame.UpVector:Dot((record.garage.frame.Position-modules.PlanetConfig.Center).Unit)>.999)
