@@ -21,7 +21,8 @@ type Account={session:string,ready:boolean,busy:boolean,expires:number,status:st
  progression:{version:number,totalXP:number,collectionXP:number}?,
  missions:{version:number,active:string?,progress:number,claimed:{[string]:boolean}}?,
  robots:any,robotDirty:boolean?,cleaning:any,cleaningDirty:boolean?,tutorial:any,tutorialDirty:boolean?,
- equipment:{version:number,equipped:string,owned:{[string]:boolean}}?,base:any}
+ equipment:{version:number,equipped:string,owned:{[string]:boolean}}?,base:any,
+ events:any,pendingEventRewards:{[string]:{instanceId:string,eventId:string,tier:string,coins:number,xp:number}}?}
 local accounts: {[any]: Account} = {}
 -- Player objects distinguish sessions; weak keys avoid retaining departed players
 -- once callers and the engine no longer reference them.
@@ -262,6 +263,22 @@ function Economy.events(player)
  local account=accounts[player]
  return if Economy.ready(player) then Ledger.events(account.events) else nil
 end
+-- Non-yielding handoff from a server-confirmed event objective. A normal
+-- PlayerRemoving/BindToClose save includes queued grants even when the reward
+-- worker has not reached UpdateAsync yet.
+function Economy.queueEventReward(player,instanceId,eventId,tier,coins,xp)
+ if not Economy.ready(player) then return false end
+ local account=accounts[player]
+ account.pendingEventRewards=account.pendingEventRewards or {}
+ local key=instanceId..":"..tier
+ local previous=account.pendingEventRewards[key]
+ if previous then
+  assert(previous.eventId==eventId and previous.coins==coins and previous.xp==xp,"Event reward retry changed")
+ else
+  account.pendingEventRewards[key]={instanceId=instanceId,eventId=eventId,tier=tier,coins=coins,xp=xp}
+ end
+ return true
+end
 function Economy.eventReward(player,instanceId,eventId,tier,coins,xp)
  if not Economy.ready(player) then return nil,"Unavailable" end
  local account=accounts[player]
@@ -274,6 +291,7 @@ function Economy.eventReward(player,instanceId,eventId,tier,coins,xp)
  end
  account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
  account.events=Ledger.events(result.events)
+ if account.pendingEventRewards then account.pendingEventRewards[instanceId..":"..tier]=nil end
  publish(player,account)
  return true
 end
@@ -513,7 +531,15 @@ function Economy.close(player)
  while account.busy and os.clock()<account.closeDeadline do task.wait(.1) end
  local result,reason
  if not account.busy and os.clock()<account.closeDeadline then
-  result,reason=update(player,account,function(old) return Ledger.release(old,account.session) end)
+  local queued=table.clone(account.pendingEventRewards or {})
+  result,reason=update(player,account,function(old)
+   for _,grant in queued do
+    local merged,message=Ledger.eventReward(old,account.session,grant.instanceId,grant.eventId,grant.tier,grant.coins,grant.xp,os.time())
+    if not merged then return nil,message end
+    old=merged
+   end
+   return Ledger.release(old,account.session)
+  end)
  end
  if not result then
   warn("Dustfall final save NOT confirmed for "..player.UserId..": "..tostring(reason or "Deadline"))

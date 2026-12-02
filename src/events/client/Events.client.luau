@@ -1,10 +1,13 @@
 local Players=game:GetService("Players")
 local Replicated=game:GetService("ReplicatedStorage")
+local TweenService=game:GetService("TweenService")
+local Debris=game:GetService("Debris")
 local player=Players.LocalPlayer
 local moonRuntime=player:WaitForChild("PlayerScripts"):WaitForChild("MoonRuntime")
 local Glass=require(moonRuntime:WaitForChild("GlassComponents"))
 local Theme=require(moonRuntime:WaitForChild("LiquidGlassTheme"))
 local Regions=require(Replicated.DustfallMoon.PlanetRegionGenerator)
+local Planet=require(Replicated.DustfallMoon.PlanetConfig)
 local remote=Replicated:WaitForChild("DustfallEvents"):WaitForChild("EventState")
 local gui=player:WaitForChild("PlayerGui"):WaitForChild("MoonExplorationHUD")
 local root=gui:WaitForChild("SafeArea")
@@ -24,6 +27,56 @@ collapse.TextSize=13
 local state
 local folded=false
 local color={Common=Color3.fromRGB(96,195,177),Uncommon=Color3.fromRGB(91,162,230),Rare=Color3.fromRGB(184,116,230),Legendary=Theme.Colors.Coins}
+local presentedId
+local function surfaceAxes(position)
+ local up=(position-Planet.Center).Unit
+ local tangent=up:Cross(Vector3.yAxis)
+ if tangent.Magnitude<.1 then tangent=up:Cross(Vector3.xAxis) end
+ return up,tangent.Unit
+end
+local function effectPart(position,size,tint)
+ local piece=Instance.new("Part")
+ piece.Shape=Enum.PartType.Ball;piece.Size=size;piece.Position=position
+ piece.Material=Enum.Material.Neon;piece.Color=tint;piece.Transparency=.35
+ piece.Anchored=true;piece.CanCollide=false;piece.CanTouch=false;piece.CanQuery=false;piece.CastShadow=false
+ piece.Parent=workspace
+ return piece
+end
+local function pulse(position,tint,diameter)
+ local up,tangent=surfaceAxes(position)
+ local ring=effectPart(position+up*.45,Vector3.new(2,.12,2),tint)
+ ring.CFrame=CFrame.fromMatrix(ring.Position,tangent,up)
+ TweenService:Create(ring,TweenInfo.new(1.2,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
+  {Size=Vector3.new(diameter,.12,diameter),Transparency=1}):Play()
+ Debris:AddItem(ring,1.3)
+end
+local function arrival(position,tint,pod)
+ local up,tangent=surfaceAxes(position)
+ local start=position+up*(if pod then 19 else 25)+tangent*9
+ local piece=effectPart(start,if pod then Vector3.new(2.4,3.1,2.4) else Vector3.new(1.5,1.5,1.5),tint)
+ local front=Instance.new("Attachment");front.Position=Vector3.new(0,0,.5);front.Parent=piece
+ local back=Instance.new("Attachment");back.Position=Vector3.new(0,0,-.5);back.Parent=piece
+ local trail=Instance.new("Trail")
+ trail.Attachment0=front;trail.Attachment1=back;trail.Lifetime=.27;trail.MinLength=.1
+ trail.Color=ColorSequence.new(tint);trail.Transparency=NumberSequence.new(.25)
+ trail.Parent=piece
+ TweenService:Create(piece,TweenInfo.new(1.25,Enum.EasingStyle.Quad,Enum.EasingDirection.In),
+  {Position=position+up*1.5,Transparency=.7}):Play()
+ Debris:AddItem(piece,1.35)
+ task.delay(1.2,function() pulse(position,tint,if pod then 8 else 11) end)
+end
+local function presentArrival(incoming)
+ local id=incoming.EventId
+ local impact=id=="GoldenMicrometeor" or id=="FragmentShower" or id=="GreatMeteorStorm"
+ local drop=id=="SupplyPod" or id=="MiningSatellite"
+ for _,site in incoming.Sites or {} do
+  if impact then arrival(site.Position,color[incoming.Rarity] or Theme.Colors.Coins,false)
+  elseif drop then arrival(site.Position,Theme.Colors.Warning,true)
+  elseif id=="LunarAnomaly" or id=="EclipseAnomaly" or id=="ElectrostaticBloom" or id=="GhostSignal" then
+   pulse(site.Position,color[incoming.Rarity] or Theme.Colors.Cyan,10)
+  end
+ end
+end
 local function active()
  return state and (state.Phase=="WARNING" or state.Phase=="ACTIVE" or state.Phase=="REWARD_PENDING")
 end
@@ -40,7 +93,7 @@ local function render()
  local remaining=math.max(0,(if state.Phase=="WARNING" then state.StartsAt else state.EndsAt or 0)-workspace:GetServerTimeNow())
  timer.Text=if state.Phase=="REWARD_PENDING" then "SAVING REWARD…" else (if state.Phase=="WARNING" then "STARTS " else "ENDS ")..string.format("%d:%02d",math.floor(remaining/60),math.floor(remaining)%60)
  local recovered=state.Recovered or 0
- detail.Text=state.Rarity:upper().." · "..Regions.Definitions[state.Region].Name:upper()
+ detail.Text=state.Rarity:upper().." · "..(state.RegionName or Regions.Definitions[state.Region].Name):upper()
  local cleared=0
  for _,site in state.Sites or {} do if site.Remaining==0 then cleared+=1 end end
  local action=if state.Objective=="Clean" then "CLEAN" elseif state.Objective=="Recover" then "RECOVER" else "CLEAN + E"
@@ -73,6 +126,7 @@ remote.OnClientEvent:Connect(function(incoming)
  elseif incoming.Phase=="ACTIVE" then
   local hud=require(moonRuntime.LiquidGlassHUD).get()
   hud:notifyBase("LUNAR EVENT ACTIVE · "..incoming.Name:upper())
+  if presentedId~=incoming.Id then presentedId=incoming.Id;presentArrival(incoming) end
  elseif incoming.Phase=="EXPIRED" then
   local hud=require(moonRuntime.LiquidGlassHUD).get()
   hud:notifyBase("LUNAR EVENT EXPIRED · "..incoming.Name:upper())

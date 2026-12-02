@@ -3706,7 +3706,8 @@ local function view(state)
  end
  local sites={}
  for _,site in state.sites do table.insert(sites,{Id=site.id,Position=site.position,Region=site.region,Remaining=site.remaining,Total=site.total,Recovered=site.recovered}) end
- return {Phase=state.phase,Id=state.id,EventId=d.Id,Name=d.Name,Rarity=d.Rarity,Region=d.Region,Objective=d.Objective,
+ return {Phase=state.phase,Id=state.id,EventId=d.Id,Name=d.Name,Rarity=d.Rarity,Region=d.Region,
+  RegionName=if d.Rarity=="Legendary" then "Moon-wide" else Regions.Definitions[d.Region].Name,Objective=d.Objective,
   EndsAt=state.endsAt,StartsAt=state.startsAt,Coins=coins,XP=xp,Total=d.Dust,
   Cleaned=state.cleaned,Recovered=state.recovered,RequiredSites=if d.Objective=="Interact" then 1 else d.Sites,Position=state.position,Sites=sites}
 end
@@ -3856,6 +3857,10 @@ end
 local objective
 local function grant(state,tier,coins,xp,finish)
  if state.grants[tier] or state.pending[tier] then return end
+ if not Economy.queueEventReward(state.player,state.id,state.definition.Id,tier,coins,xp) then
+  if state.player.Parent==Players then task.delay(15,function() if states[state.player]==state then grant(state,tier,coins,xp,finish) end end) end
+  return
+ end
  state.pending[tier]=true
  task.spawn(function()
   local ok=false
@@ -3926,6 +3931,17 @@ local function canRecover(state,site)
  local sequential=state.definition.Id=="GhostSignal" or state.definition.Id=="LunarAnomaly" or state.definition.Rarity=="Legendary"
  if sequential then for i=1,site.index-1 do if not state.sites[i].recovered then return false end end end
  return true
+end
+local function interactionAction(definition,index)
+ local id=definition.Id
+ if id=="SupplyPod" then return "OPEN POD" end
+ if id=="ResearchProbe" or id=="LostRover" then return "RESTORE" end
+ if id=="MiningSatellite" or id=="GhostSignal" then return "ACTIVATE" end
+ if id=="SilverVein" then return "COLLECT" end
+ if id=="LunarAnomaly" then return if index==definition.Sites then "RESEARCH" else "SCAN" end
+ if id=="EclipseAnomaly" then return if index==definition.Sites then "STABILIZE" else "SCAN" end
+ if id=="GreatMeteorStorm" and index==definition.Sites then return "ACTIVATE" end
+ return "RECOVER"
 end
 local function interact(state,site,player)
  if states[player]~=state or state.phase~="ACTIVE" or player~=state.player or site.remaining>0 or site.recovered then return end
@@ -4006,11 +4022,17 @@ local function create(player,definition)
   siteModel:SetAttribute("Remaining",site.remaining)
   if definition.Objective=="Recover" or definition.Objective=="Interact" and index==1 then
    local prompt=Instance.new("ProximityPrompt")
-   prompt.Name="EventInteraction";prompt.ActionText=if definition.Objective=="Recover" then "RECOVER" else "ACTIVATE"
+   prompt.Name="EventInteraction";prompt.ActionText=interactionAction(definition,index)
    prompt.ObjectText=definition.Name;prompt.KeyboardKeyCode=Enum.KeyCode.E;prompt.MaxActivationDistance=10
    prompt.RequiresLineOfSight=true;prompt.Enabled=false;prompt.Parent=core
    prompt.Triggered:Connect(function(actor) interact(state,site,actor) end)
    site.prompt=prompt
+  end
+  -- The warning is a navigation announcement. Its physical dust and prop
+  -- appear only when the event actually becomes active.
+  site.hidden={}
+  for _,piece in siteModel:GetDescendants() do
+   if piece:IsA("BasePart") then site.hidden[piece]=piece.Transparency;piece.Transparency=1 end
   end
  end
  state.position=state.sites[1].position
@@ -4069,6 +4091,8 @@ function Service.start()
      if state.phase=="WARNING" and os.time()>=state.startsAt then
       state.phase="ACTIVE";state.endsAt=os.time()+state.definition.Duration
       for _,site in state.sites do
+      for piece,transparency in site.hidden or {} do if piece.Parent then piece.Transparency=transparency end end
+      site.hidden=nil
        site.particles.Enabled=true
        if site.light then site.light.Enabled=true end
       end
@@ -5095,7 +5119,8 @@ type Account={session:string,ready:boolean,busy:boolean,expires:number,status:st
  progression:{version:number,totalXP:number,collectionXP:number}?,
  missions:{version:number,active:string?,progress:number,claimed:{[string]:boolean}}?,
  robots:any,robotDirty:boolean?,cleaning:any,cleaningDirty:boolean?,tutorial:any,tutorialDirty:boolean?,
- equipment:{version:number,equipped:string,owned:{[string]:boolean}}?,base:any}
+ equipment:{version:number,equipped:string,owned:{[string]:boolean}}?,base:any,
+ events:any,pendingEventRewards:{[string]:{instanceId:string,eventId:string,tier:string,coins:number,xp:number}}?}
 local accounts: {[any]: Account} = {}
 -- Player objects distinguish sessions; weak keys avoid retaining departed players
 -- once callers and the engine no longer reference them.
@@ -5336,6 +5361,22 @@ function Economy.events(player)
  local account=accounts[player]
  return if Economy.ready(player) then Ledger.events(account.events) else nil
 end
+-- Non-yielding handoff from a server-confirmed event objective. A normal
+-- PlayerRemoving/BindToClose save includes queued grants even when the reward
+-- worker has not reached UpdateAsync yet.
+function Economy.queueEventReward(player,instanceId,eventId,tier,coins,xp)
+ if not Economy.ready(player) then return false end
+ local account=accounts[player]
+ account.pendingEventRewards=account.pendingEventRewards or {}
+ local key=instanceId..":"..tier
+ local previous=account.pendingEventRewards[key]
+ if previous then
+  assert(previous.eventId==eventId and previous.coins==coins and previous.xp==xp,"Event reward retry changed")
+ else
+  account.pendingEventRewards[key]={instanceId=instanceId,eventId=eventId,tier=tier,coins=coins,xp=xp}
+ end
+ return true
+end
 function Economy.eventReward(player,instanceId,eventId,tier,coins,xp)
  if not Economy.ready(player) then return nil,"Unavailable" end
  local account=accounts[player]
@@ -5348,6 +5389,7 @@ function Economy.eventReward(player,instanceId,eventId,tier,coins,xp)
  end
  account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
  account.events=Ledger.events(result.events)
+ if account.pendingEventRewards then account.pendingEventRewards[instanceId..":"..tier]=nil end
  publish(player,account)
  return true
 end
@@ -5587,7 +5629,15 @@ function Economy.close(player)
  while account.busy and os.clock()<account.closeDeadline do task.wait(.1) end
  local result,reason
  if not account.busy and os.clock()<account.closeDeadline then
-  result,reason=update(player,account,function(old) return Ledger.release(old,account.session) end)
+  local queued=table.clone(account.pendingEventRewards or {})
+  result,reason=update(player,account,function(old)
+   for _,grant in queued do
+    local merged,message=Ledger.eventReward(old,account.session,grant.instanceId,grant.eventId,grant.tier,grant.coins,grant.xp,os.time())
+    if not merged then return nil,message end
+    old=merged
+   end
+   return Ledger.release(old,account.session)
+  end)
  end
  if not result then
   warn("Dustfall final save NOT confirmed for "..player.UserId..": "..tostring(reason or "Deadline"))
@@ -7405,11 +7455,14 @@ return Index
             <string name="Name">Events</string>
             <string name="Source"><![CDATA[local Players=game:GetService("Players")
 local Replicated=game:GetService("ReplicatedStorage")
+local TweenService=game:GetService("TweenService")
+local Debris=game:GetService("Debris")
 local player=Players.LocalPlayer
 local moonRuntime=player:WaitForChild("PlayerScripts"):WaitForChild("MoonRuntime")
 local Glass=require(moonRuntime:WaitForChild("GlassComponents"))
 local Theme=require(moonRuntime:WaitForChild("LiquidGlassTheme"))
 local Regions=require(Replicated.DustfallMoon.PlanetRegionGenerator)
+local Planet=require(Replicated.DustfallMoon.PlanetConfig)
 local remote=Replicated:WaitForChild("DustfallEvents"):WaitForChild("EventState")
 local gui=player:WaitForChild("PlayerGui"):WaitForChild("MoonExplorationHUD")
 local root=gui:WaitForChild("SafeArea")
@@ -7429,6 +7482,56 @@ collapse.TextSize=13
 local state
 local folded=false
 local color={Common=Color3.fromRGB(96,195,177),Uncommon=Color3.fromRGB(91,162,230),Rare=Color3.fromRGB(184,116,230),Legendary=Theme.Colors.Coins}
+local presentedId
+local function surfaceAxes(position)
+ local up=(position-Planet.Center).Unit
+ local tangent=up:Cross(Vector3.yAxis)
+ if tangent.Magnitude<.1 then tangent=up:Cross(Vector3.xAxis) end
+ return up,tangent.Unit
+end
+local function effectPart(position,size,tint)
+ local piece=Instance.new("Part")
+ piece.Shape=Enum.PartType.Ball;piece.Size=size;piece.Position=position
+ piece.Material=Enum.Material.Neon;piece.Color=tint;piece.Transparency=.35
+ piece.Anchored=true;piece.CanCollide=false;piece.CanTouch=false;piece.CanQuery=false;piece.CastShadow=false
+ piece.Parent=workspace
+ return piece
+end
+local function pulse(position,tint,diameter)
+ local up,tangent=surfaceAxes(position)
+ local ring=effectPart(position+up*.45,Vector3.new(2,.12,2),tint)
+ ring.CFrame=CFrame.fromMatrix(ring.Position,tangent,up)
+ TweenService:Create(ring,TweenInfo.new(1.2,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
+  {Size=Vector3.new(diameter,.12,diameter),Transparency=1}):Play()
+ Debris:AddItem(ring,1.3)
+end
+local function arrival(position,tint,pod)
+ local up,tangent=surfaceAxes(position)
+ local start=position+up*(if pod then 19 else 25)+tangent*9
+ local piece=effectPart(start,if pod then Vector3.new(2.4,3.1,2.4) else Vector3.new(1.5,1.5,1.5),tint)
+ local front=Instance.new("Attachment");front.Position=Vector3.new(0,0,.5);front.Parent=piece
+ local back=Instance.new("Attachment");back.Position=Vector3.new(0,0,-.5);back.Parent=piece
+ local trail=Instance.new("Trail")
+ trail.Attachment0=front;trail.Attachment1=back;trail.Lifetime=.27;trail.MinLength=.1
+ trail.Color=ColorSequence.new(tint);trail.Transparency=NumberSequence.new(.25)
+ trail.Parent=piece
+ TweenService:Create(piece,TweenInfo.new(1.25,Enum.EasingStyle.Quad,Enum.EasingDirection.In),
+  {Position=position+up*1.5,Transparency=.7}):Play()
+ Debris:AddItem(piece,1.35)
+ task.delay(1.2,function() pulse(position,tint,if pod then 8 else 11) end)
+end
+local function presentArrival(incoming)
+ local id=incoming.EventId
+ local impact=id=="GoldenMicrometeor" or id=="FragmentShower" or id=="GreatMeteorStorm"
+ local drop=id=="SupplyPod" or id=="MiningSatellite"
+ for _,site in incoming.Sites or {} do
+  if impact then arrival(site.Position,color[incoming.Rarity] or Theme.Colors.Coins,false)
+  elseif drop then arrival(site.Position,Theme.Colors.Warning,true)
+  elseif id=="LunarAnomaly" or id=="EclipseAnomaly" or id=="ElectrostaticBloom" or id=="GhostSignal" then
+   pulse(site.Position,color[incoming.Rarity] or Theme.Colors.Cyan,10)
+  end
+ end
+end
 local function active()
  return state and (state.Phase=="WARNING" or state.Phase=="ACTIVE" or state.Phase=="REWARD_PENDING")
 end
@@ -7445,7 +7548,7 @@ local function render()
  local remaining=math.max(0,(if state.Phase=="WARNING" then state.StartsAt else state.EndsAt or 0)-workspace:GetServerTimeNow())
  timer.Text=if state.Phase=="REWARD_PENDING" then "SAVING REWARD…" else (if state.Phase=="WARNING" then "STARTS " else "ENDS ")..string.format("%d:%02d",math.floor(remaining/60),math.floor(remaining)%60)
  local recovered=state.Recovered or 0
- detail.Text=state.Rarity:upper().." · "..Regions.Definitions[state.Region].Name:upper()
+ detail.Text=state.Rarity:upper().." · "..(state.RegionName or Regions.Definitions[state.Region].Name):upper()
  local cleared=0
  for _,site in state.Sites or {} do if site.Remaining==0 then cleared+=1 end end
  local action=if state.Objective=="Clean" then "CLEAN" elseif state.Objective=="Recover" then "RECOVER" else "CLEAN + E"
@@ -7478,6 +7581,7 @@ remote.OnClientEvent:Connect(function(incoming)
  elseif incoming.Phase=="ACTIVE" then
   local hud=require(moonRuntime.LiquidGlassHUD).get()
   hud:notifyBase("LUNAR EVENT ACTIVE · "..incoming.Name:upper())
+  if presentedId~=incoming.Id then presentedId=incoming.Id;presentArrival(incoming) end
  elseif incoming.Phase=="EXPIRED" then
   local hud=require(moonRuntime.LiquidGlassHUD).get()
   hud:notifyBase("LUNAR EVENT EXPIRED · "..incoming.Name:upper())

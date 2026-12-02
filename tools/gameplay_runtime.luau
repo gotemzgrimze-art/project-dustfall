@@ -208,7 +208,7 @@ function Players:GetPlayerByUserId(id)
 	return nil
 end
 local Replicated=Instance.new("Folder")
-for _,namespace in {"DustfallMoon","DustfallDust","DustfallVacuum","DustfallBase"} do
+for _,namespace in {"DustfallMoon","DustfallDust","DustfallVacuum","DustfallBase","DustfallEvents"} do
 	local folder=Instance.new("Folder"); folder.Name=namespace; folder.Parent=Replicated
 	setmetatable(folder.properties,{__index=function(_,name) return if modules[name]~=nil then name else nil end})
 end

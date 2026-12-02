@@ -21,9 +21,6 @@ for folder,name in [('moon/shared','PlanetConfig'),('moon/shared','PlanetSurface
                     ('events/shared','EventDustState')]:
     parts.append(f'modules["{name}"]=(function()\n{(root/f"src/{folder}/{name}.luau").read_text()}\nend)()')
 parts.append('''
-local eventShared=Instance.new("Folder")
-eventShared.Name="DustfallEvents";eventShared.Parent=Replicated
-setmetatable(eventShared.properties,{__index=function(_,name) return if modules[name]~=nil then name else nil end})
 UDim={new=function(...) return {...} end}
 local seed=0
 Random={new=function() return {
@@ -39,6 +36,7 @@ local grants={}
 modules.EconomyService={
  ready=function(player) return player:GetAttribute("Ready")==true end,
  progression=function(player) return {level=player:GetAttribute("PlayerLevel") or 1} end,
+ queueEventReward=function(player) return player:GetAttribute("Ready")==true end,
  eventReward=function(player,id,eventId,tier,coins,xp)
   assert(player:GetAttribute("Ready") and id=="event-instance-0001" and eventId=="DustSurge")
   assert(not grants[tier],"Duplicate event reward")
@@ -59,10 +57,18 @@ assert(service.snapshot(a).Phase=="WAITING" and #workspace.DustfallEventWorld:Ge
 advance(2)
 local warning=service.snapshot(a)
 assert(warning.Phase=="WARNING" and warning.EventId=="DustSurge" and #workspace.DustfallEventWorld:GetChildren()==1)
+for _,piece in workspace.DustfallEventWorld:GetDescendants() do
+ if piece:IsA("BasePart") then assert(piece.Transparency==1,"Warning exposed inactive physical event dust") end
+end
 assert(service.collect(a,root.Position,root.Position,2.5,10,Vector3.yAxis)==0,"Warning dust must be inactive")
 advance(60)
 assert(service.snapshot(a).Phase=="ACTIVE")
 local eventModel=workspace.DustfallEventWorld:GetChildren()[1]
+local visible=false
+for _,piece in eventModel:GetDescendants() do
+ if piece.Name=="EventDust" and piece.Transparency<1 then visible=true end
+end
+assert(visible,"Event dust did not become visible on activation")
 local steps=0
 while service.snapshot(a).Phase=="ACTIVE" and service.snapshot(a).Cleaned<100 do
  local found=false

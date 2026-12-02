@@ -43,7 +43,8 @@ local function view(state)
  end
  local sites={}
  for _,site in state.sites do table.insert(sites,{Id=site.id,Position=site.position,Region=site.region,Remaining=site.remaining,Total=site.total,Recovered=site.recovered}) end
- return {Phase=state.phase,Id=state.id,EventId=d.Id,Name=d.Name,Rarity=d.Rarity,Region=d.Region,Objective=d.Objective,
+ return {Phase=state.phase,Id=state.id,EventId=d.Id,Name=d.Name,Rarity=d.Rarity,Region=d.Region,
+  RegionName=if d.Rarity=="Legendary" then "Moon-wide" else Regions.Definitions[d.Region].Name,Objective=d.Objective,
   EndsAt=state.endsAt,StartsAt=state.startsAt,Coins=coins,XP=xp,Total=d.Dust,
   Cleaned=state.cleaned,Recovered=state.recovered,RequiredSites=if d.Objective=="Interact" then 1 else d.Sites,Position=state.position,Sites=sites}
 end
@@ -193,6 +194,10 @@ end
 local objective
 local function grant(state,tier,coins,xp,finish)
  if state.grants[tier] or state.pending[tier] then return end
+ if not Economy.queueEventReward(state.player,state.id,state.definition.Id,tier,coins,xp) then
+  if state.player.Parent==Players then task.delay(15,function() if states[state.player]==state then grant(state,tier,coins,xp,finish) end end) end
+  return
+ end
  state.pending[tier]=true
  task.spawn(function()
   local ok=false
@@ -263,6 +268,17 @@ local function canRecover(state,site)
  local sequential=state.definition.Id=="GhostSignal" or state.definition.Id=="LunarAnomaly" or state.definition.Rarity=="Legendary"
  if sequential then for i=1,site.index-1 do if not state.sites[i].recovered then return false end end end
  return true
+end
+local function interactionAction(definition,index)
+ local id=definition.Id
+ if id=="SupplyPod" then return "OPEN POD" end
+ if id=="ResearchProbe" or id=="LostRover" then return "RESTORE" end
+ if id=="MiningSatellite" or id=="GhostSignal" then return "ACTIVATE" end
+ if id=="SilverVein" then return "COLLECT" end
+ if id=="LunarAnomaly" then return if index==definition.Sites then "RESEARCH" else "SCAN" end
+ if id=="EclipseAnomaly" then return if index==definition.Sites then "STABILIZE" else "SCAN" end
+ if id=="GreatMeteorStorm" and index==definition.Sites then return "ACTIVATE" end
+ return "RECOVER"
 end
 local function interact(state,site,player)
  if states[player]~=state or state.phase~="ACTIVE" or player~=state.player or site.remaining>0 or site.recovered then return end
@@ -343,11 +359,17 @@ local function create(player,definition)
   siteModel:SetAttribute("Remaining",site.remaining)
   if definition.Objective=="Recover" or definition.Objective=="Interact" and index==1 then
    local prompt=Instance.new("ProximityPrompt")
-   prompt.Name="EventInteraction";prompt.ActionText=if definition.Objective=="Recover" then "RECOVER" else "ACTIVATE"
+   prompt.Name="EventInteraction";prompt.ActionText=interactionAction(definition,index)
    prompt.ObjectText=definition.Name;prompt.KeyboardKeyCode=Enum.KeyCode.E;prompt.MaxActivationDistance=10
    prompt.RequiresLineOfSight=true;prompt.Enabled=false;prompt.Parent=core
    prompt.Triggered:Connect(function(actor) interact(state,site,actor) end)
    site.prompt=prompt
+  end
+  -- The warning is a navigation announcement. Its physical dust and prop
+  -- appear only when the event actually becomes active.
+  site.hidden={}
+  for _,piece in siteModel:GetDescendants() do
+   if piece:IsA("BasePart") then site.hidden[piece]=piece.Transparency;piece.Transparency=1 end
   end
  end
  state.position=state.sites[1].position
@@ -406,6 +428,8 @@ function Service.start()
      if state.phase=="WARNING" and os.time()>=state.startsAt then
       state.phase="ACTIVE";state.endsAt=os.time()+state.definition.Duration
       for _,site in state.sites do
+      for piece,transparency in site.hidden or {} do if piece.Parent then piece.Transparency=transparency end end
+      site.hidden=nil
        site.particles.Enabled=true
        if site.light then site.light.Enabled=true end
       end

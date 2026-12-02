@@ -19,7 +19,8 @@ def entry(folder,name):
     parts.append('do local function entry()\n'+(root/f'src/{folder}/{name}.luau').read_text()+'\nend\nentry() end')
 for folder,names in [('vacuum/shared',['LevelConfig','ProgressionUnlocks']),('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
  ('dust/shared',['DustConfig','DustGrid','MapConfig','CleaningSurfaceIndex','CleaningState','SurfaceCoordinates','MapLandmarks','DustState','DustPlanner','DustSurface']),
- ('base/shared',['RobotDefinitions','RobotState','BaseConfig']),('vacuum/shared',['EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','VacuumConfig','EconomyConfig','CollectionBudget'])]:
+ ('base/shared',['RobotDefinitions','RobotState','BaseConfig']),('vacuum/shared',['EquipmentDefinitions','MonetizationConfig','MissionDefinitions','MissionState','VacuumConfig','EconomyConfig','CollectionBudget']),
+ ('events/shared',['EventDefinitions'])]:
     for name in names:module(folder,name)
 for kind in ['MK1','MK3','Prismatic']:
  for path in sorted((root/'src/vacuum/shared').glob(kind+'Geometry_*.luau')):module('vacuum/shared',path.stem)
@@ -211,11 +212,25 @@ Sell.request(denied);advance(.1)
 assert(denied:GetAttribute('Dust')==0 and denied:GetAttribute('Coins')==100)
 print('PASS: preferred premium reload rechecks current pass/trial entitlement, saved premium-owned flags confer nothing, denied entitlement preserves overfull dust for a legitimate 1:1 sale')
 
+-- A confirmed event grant uses the live profile, updates visible balances and
+-- cannot pay again when its durable instance/tier identifier is retried.
+local rewarded,rewardedRoot=newPlayer(1008,5)
+Players.PlayerAdded:Fire(rewarded);advance(.5)
+assert(Economy.queueEventReward(rewarded,'event-instance-live-1008','SupplyPod','Complete',200,100))
+assert(Economy.eventReward(rewarded,'event-instance-live-1008','SupplyPod','Complete',200,100))
+assert(rewarded:GetAttribute('Coins')==205 and rewarded:GetAttribute('TotalXP')==100)
+assert(Economy.eventReward(rewarded,'event-instance-live-1008','SupplyPod','Complete',200,100))
+assert(rewarded:GetAttribute('Coins')==205 and rewarded:GetAttribute('TotalXP')==100)
+assert(store.records.player_1008.events.completed.SupplyPod==1)
+assert(Economy.close(rewarded)==true)
+print('PASS: live event reward changes Coins/XP once, clears pending grant, survives close and rejects replay credit')
+
 -- Exhausted final-save retries must log failure, preserve the last durable
 -- profile and leave its lease intact instead of advertising success.
 local doomed,doomedRoot=newPlayer(1005,77)
 Players.PlayerAdded:Fire(doomed);advance(.5)
 collect(doomed,vec(.35,1,.24),2)
+assert(Economy.queueEventReward(doomed,'event-instance-close-1005','DustSurge','Complete',100,50))
 function store:UpdateAsync(key,transform)
  if key=='player_1005' then error('Injected prolonged final-save outage') end
  return update(self,key,transform)
@@ -243,10 +258,12 @@ store.UpdateAsync=update
 advance(Config.SaveRetrySeconds+1)
 assert(store.records.player_1005.sessionId==nil and store.records.player_1005.inventory.collected==2)
 assert(State.surface(store.records.player_1005.cleaning).units==2)
-assert(store.records.player_1005.progression.collectionXP==2 and store.records.player_1005.Coins==77)
+assert(store.records.player_1005.progression.collectionXP==2 and store.records.player_1005.progression.totalXP==52)
+assert(store.records.player_1005.Coins==177)
+assert(store.records.player_1005.events.grants['event-instance-close-1005:Complete'])
 assert(Economy.close(doomed)==true,'Confirmed background retry result was not retained')
 assert(finalResult==false and concurrentResult==false,'Later success changed an earlier attempt result')
-print('PASS: overlapping/repeated failed closes return the same false result, run one bounded save batch, retain frozen inventory/XP/masks, and recover through one confirmed retry')
+print('PASS: overlapping/repeated failed closes return false, retain frozen inventory/XP/masks and queued event rewards, then commit each queued reward once during confirmed retry')
 
 -- Normal shutdown waits for all profiles concurrently and includes unbanked cargo.
 local endPlayer,endRoot=newPlayer(1002,17)

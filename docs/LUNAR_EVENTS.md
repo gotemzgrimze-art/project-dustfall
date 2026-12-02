@@ -6,7 +6,7 @@ The Rojo game now has one server scheduler under `src/events/server/LunarEventSe
 
 The vacuum server checks temporary `EventDust` before permanent dust, using its existing nozzle, capacity and collection rate. One tick credits one resource layer. Successful event removal fills the same inventory and awards normal collection XP. It never calls the permanent dust confirmation path, so Clean Score, permanent masks, region percentages and restoration milestones are unchanged. Robots remain on the permanent dust service.
 
-Rewards use `EconomyService.eventReward` and `CoinLedger.eventReward`. Coins, XP, unlocks and a per-instance grant key commit in the same player profile update. Completed objects wait for a confirmed grant; an unavailable DataStore keeps the event in `REWARD_PENDING` and retries while the player remains connected. Active event deposits do not persist across sessions.
+Rewards use `EconomyService.eventReward` and `CoinLedger.eventReward`. Coins, XP, unlocks and a per-instance grant key commit in the same player profile update. A confirmed objective queues its grant immediately in the live account, so a normal PlayerRemoving or BindToClose save includes it even if the asynchronous reward worker has not started. Failed final saves retain the frozen account and queue for retry. Completed objects wait for a confirmed grant; an unavailable DataStore keeps the event in `REWARD_PENDING` and retries while the player remains connected. Active event deposits do not persist across sessions. An abrupt process crash before any profile update can still lose a just-completed session event; this is not a cross-key durable event journal.
 
 ## Event content
 
@@ -30,7 +30,7 @@ Rewards use `EconomyService.eventReward` and `CoinLedger.eventReward`. Coins, XP
 | Great Meteor Storm | Moon-wide, Level 12 | Legendary | Clean/recover 3 regional sites, then central core; tier at 3 | 4,500–7,500 / 1,800–3,000 |
 | Lunar Eclipse Anomaly | Moon-wide, Level 35 | Legendary | Clean/scan 5 regional sites, then central beacon; tier at 5 | 7,000–10,000 / 2,800–4,000 |
 
-The generic objective engine is connected for all 17 rows, including tier deltas and saved first-time unlock records. Detailed narrative animations such as pod descent, restored rover driving, localized tremors, sky meteors and eclipse lighting are not implemented. No event audio IDs are configured. These presentation elements must be completed before calling the event update fully polished.
+The generic objective engine is connected for all 17 rows, including tier deltas and saved first-time unlock records. Physical sites remain hidden during the warning and appear when the event activates. The client shows short, noncolliding arrival streaks for meteors, pod/satellite drops, and surface pulses for signal/anomaly events. These are brief presentation cues, not full object animations. Detailed narrative animations such as a pod shell opening, a restored rover driving, localized tremors, sky-wide meteors and eclipse lighting are not implemented. No event audio IDs are configured. These presentation elements must be completed before calling the event update fully polished.
 
 ## 3D assets and manual Studio import
 
