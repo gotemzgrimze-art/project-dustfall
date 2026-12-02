@@ -83,7 +83,7 @@ function Controller:tick()
 		local markers={}
 		for index,marker in self.markers do
 			if index>Config.MarkerLimit-2 then break end
-			table.insert(markers,{Id=marker.Id,Name=marker.Name,Position=marker.Position,Symbol=({Base="B",Site="B",Shop="V",Collector="C",Garage="R",Missions="M"})[marker.Kind]})
+			table.insert(markers,{Id=marker.Id,Name=marker.Name,Position=marker.Position,Rarity=marker.Rarity,Symbol=({Base="B",Site="B",Shop="V",Collector="C",Garage="R",Missions="M",Event="✦"})[marker.Kind]})
 		end
 		local root=Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 		if root then table.insert(markers,{Id="Player",Name="Player",Position=root.Position,Symbol="P"}) end

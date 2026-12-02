@@ -8,7 +8,8 @@
       "DustfallMoon": { "$path": "src/moon/shared" },
       "DustfallDust": { "$path": "src/dust/shared" },
       "DustfallVacuum": { "$path": "src/vacuum/shared" },
-      "DustfallBase": { "$path": "src/base/shared" }
+      "DustfallBase": { "$path": "src/base/shared" },
+      "DustfallEvents": { "$path": "src/events/shared" }
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
@@ -16,7 +17,8 @@
         "MoonRuntime": { "$path": "src/moon/client" },
         "DustRuntime": { "$path": "src/dust/client" },
         "VacuumRuntime": { "$path": "src/vacuum/client" },
-        "BaseRuntime": { "$path": "src/base/client" }
+        "BaseRuntime": { "$path": "src/base/client" },
+        "EventRuntime": { "$path": "src/events/client" }
       }
     },
     "ServerScriptService": {
@@ -25,7 +27,8 @@
       "MoonRuntime": { "$path": "src/moon/server" },
       "DustRuntime": { "$path": "src/dust/server" },
       "VacuumRuntime": { "$path": "src/vacuum/server" },
-      "BaseRuntime": { "$path": "src/base/server" }
+      "BaseRuntime": { "$path": "src/base/server" },
+      "EventRuntime": { "$path": "src/events/server" }
     }
   }
 }

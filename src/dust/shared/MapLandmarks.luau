@@ -3,8 +3,7 @@ local Landmarks={}
 function Landmarks.list(player)
 	local result={}
 	local bases=workspace:FindFirstChild("DustfallBases")
-	if not bases then return result end
-	for _,base in bases:GetChildren() do
+	if bases then for _,base in bases:GetChildren() do
 		local mine=base:GetAttribute("OwnerUserId")==player.UserId
 		local owner=base:GetAttribute("OwnerName") or "Lunar"
 		local function add(kind,title,name)
@@ -20,6 +19,21 @@ function Landmarks.list(player)
 			add("Garage","Robot Garage","RobotControl")
 		end
 	end
+	end
+	local eventWorld=workspace:FindFirstChild("DustfallEventWorld")
+	if eventWorld then for _,event in eventWorld:GetChildren() do
+		if event:GetAttribute("OwnerUserId")==player.UserId then
+			for _,site in event:GetChildren() do
+				local core=site:FindFirstChild("EventCore")
+				local objective=event:GetAttribute("Objective")
+				local pending=(site:GetAttribute("Remaining") or 0)>0 or objective=="Recover" or objective=="Interact" and site:GetAttribute("SiteIndex")==1
+				if core and core:IsA("BasePart") and pending and not site:GetAttribute("Recovered") then
+					table.insert(result,{Id=site.Name..event.Name,Kind="Event",Name=(event:GetAttribute("EventName") or "Lunar Event").." · "..site.Name,
+						Position=core.Position,Mine=true,Rarity=event:GetAttribute("Rarity")})
+				end
+			end
+		end
+	end end
 	table.sort(result,function(a,b)
 		if a.Mine~=b.Mine then return a.Mine end
 		return a.Id<b.Id

@@ -1,0 +1,1965 @@
+{
+  "pipeline": "tools/build_base.py geometry and PBR materials",
+  "models": {
+    "SupplyPod": {
+      "source": {
+        "file": "assets/events/Dustfall_SupplyPod_Source.glb",
+        "triangles": 9600,
+        "parts": 22,
+        "meshes": [
+          "SupplyPod__Navy",
+          "SupplyPod__White",
+          "SupplyPod__Orange",
+          "SupplyPod__Dark",
+          "SupplyPod__Cyan"
+        ],
+        "bounds": {
+          "SupplyPod__Navy": {
+            "center": [
+              0.0,
+              1.5412968144273291,
+              0.0
+            ],
+            "size": [
+              3.7,
+              3.037406371145342,
+              3.7
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "SupplyPod__White": {
+            "center": [
+              0.0,
+              1.6199999999999999,
+              0.0
+            ],
+            "size": [
+              3.2,
+              2.86,
+              3.2
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "SupplyPod__Orange": {
+            "center": [
+              0.0,
+              1.94,
+              0.0
+            ],
+            "size": [
+              3.52,
+              3.3200000000000003,
+              3.52
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "SupplyPod__Dark": {
+            "center": [
+              0.0,
+              1.105,
+              -0.44999999999999996
+            ],
+            "size": [
+              1.6,
+              2.17,
+              1.5
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "SupplyPod__Cyan": {
+            "center": [
+              0.0,
+              1.8199999999999998,
+              -1.17
+            ],
+            "size": [
+              0.85,
+              0.44999999999999996,
+              0.06000000000000005
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/events/Dustfall_SupplyPod_GameReady.glb",
+        "triangles": 2368,
+        "parts": 22,
+        "meshes": [
+          "SupplyPod__Navy",
+          "SupplyPod__White",
+          "SupplyPod__Orange",
+          "SupplyPod__Dark",
+          "SupplyPod__Cyan"
+        ],
+        "bounds": {
+          "SupplyPod__Navy": {
+            "center": [
+              0.0,
+              1.5416357636967226,
+              0.0
+            ],
+            "size": [
+              3.7,
+              3.036728472606555,
+              3.7
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "SupplyPod__White": {
+            "center": [
+              0.0,
+              1.6199999999999999,
+              0.0
+            ],
+            "size": [
+              3.2,
+              2.86,
+              3.2
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "SupplyPod__Orange": {
+            "center": [
+              0.0,
+              1.9453589838486225,
+              0.0
+            ],
+            "size": [
+              3.52,
+              3.309282032302755,
+              3.52
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "SupplyPod__Dark": {
+            "center": [
+              0.0,
+              1.105,
+              -0.44999999999999996
+            ],
+            "size": [
+              1.6,
+              2.17,
+              1.5
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "SupplyPod__Cyan": {
+            "center": [
+              0.0,
+              1.8199999999999998,
+              -1.17
+            ],
+            "size": [
+              0.85,
+              0.44999999999999996,
+              0.06000000000000005
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          }
+        }
+      }
+    },
+    "GoldenMeteor": {
+      "source": {
+        "file": "assets/events/Dustfall_GoldenMeteor_Source.glb",
+        "triangles": 6720,
+        "parts": 11,
+        "meshes": [
+          "GoldenMeteor__Dark",
+          "GoldenMeteor__Metal",
+          "GoldenMeteor__Orange",
+          "GoldenMeteor__Navy"
+        ],
+        "bounds": {
+          "GoldenMeteor__Dark": {
+            "center": [
+              0.0,
+              0.08,
+              0.0
+            ],
+            "size": [
+              3.1,
+              0.1800000000000002,
+              3.1
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "GoldenMeteor__Metal": {
+            "center": [
+              0.0,
+              0.95,
+              0.0
+            ],
+            "size": [
+              2.36,
+              1.5000000000000004,
+              2.36
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          },
+          "GoldenMeteor__Orange": {
+            "center": [
+              0.0,
+              1.3872399897402445,
+              0.0
+            ],
+            "size": [
+              2.763470251844726,
+              1.6755200205195113,
+              2.617563425606431
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "GoldenMeteor__Navy": {
+            "center": [
+              0.0,
+              1.3468471562903608,
+              0.0
+            ],
+            "size": [
+              2.7800773308467335,
+              1.5062217457702087,
+              2.7199999999999998
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/events/Dustfall_GoldenMeteor_GameReady.glb",
+        "triangles": 1440,
+        "parts": 11,
+        "meshes": [
+          "GoldenMeteor__Dark",
+          "GoldenMeteor__Metal",
+          "GoldenMeteor__Orange",
+          "GoldenMeteor__Navy"
+        ],
+        "bounds": {
+          "GoldenMeteor__Dark": {
+            "center": [
+              0.0,
+              0.08,
+              0.0
+            ],
+            "size": [
+              3.1,
+              0.1800000000000002,
+              3.1
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "GoldenMeteor__Metal": {
+            "center": [
+              0.0,
+              0.95,
+              0.0
+            ],
+            "size": [
+              2.36,
+              1.5000000000000004,
+              2.36
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          },
+          "GoldenMeteor__Orange": {
+            "center": [
+              0.0,
+              1.387494521939369,
+              0.0
+            ],
+            "size": [
+              2.757461708434182,
+              1.675010956121262,
+              2.5961147927870045
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "GoldenMeteor__Navy": {
+            "center": [
+              1.1102230246251565e-16,
+              1.347272271710732,
+              0.0
+            ],
+            "size": [
+              2.779714547866898,
+              1.5053715149294662,
+              2.7199999999999998
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          }
+        }
+      }
+    },
+    "ResearchProbe": {
+      "source": {
+        "file": "assets/events/Dustfall_ResearchProbe_Source.glb",
+        "triangles": 8320,
+        "parts": 21,
+        "meshes": [
+          "ResearchProbe__Navy",
+          "ResearchProbe__White",
+          "ResearchProbe__Orange",
+          "ResearchProbe__Dark",
+          "ResearchProbe__Cyan",
+          "ResearchProbe__Metal"
+        ],
+        "bounds": {
+          "ResearchProbe__Navy": {
+            "center": [
+              0.0,
+              0.6474999999999999,
+              0.0
+            ],
+            "size": [
+              6.6000000000000005,
+              1.235,
+              3.7
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "ResearchProbe__White": {
+            "center": [
+              0.0,
+              0.9949999999999999,
+              0.0
+            ],
+            "size": [
+              3.2,
+              1.6099999999999999,
+              3.2
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "ResearchProbe__Orange": {
+            "center": [
+              0.0,
+              0.36,
+              0.0
+            ],
+            "size": [
+              3.52,
+              0.16000000000000003,
+              3.52
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "ResearchProbe__Dark": {
+            "center": [
+              0.0,
+              1.0825,
+              -0.22250000000000003
+            ],
+            "size": [
+              6.300000000000001,
+              0.885,
+              1.495
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "ResearchProbe__Cyan": {
+            "center": [
+              0.0,
+              2.4597367760084796,
+              0.0675
+            ],
+            "size": [
+              4.45,
+              2.549473552016959,
+              2.1849999999999996
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          },
+          "ResearchProbe__Metal": {
+            "center": [
+              0.65,
+              2.4,
+              0.45
+            ],
+            "size": [
+              0.28,
+              2.0,
+              0.28000000000000014
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/events/Dustfall_ResearchProbe_GameReady.glb",
+        "triangles": 1920,
+        "parts": 21,
+        "meshes": [
+          "ResearchProbe__Navy",
+          "ResearchProbe__White",
+          "ResearchProbe__Orange",
+          "ResearchProbe__Dark",
+          "ResearchProbe__Cyan",
+          "ResearchProbe__Metal"
+        ],
+        "bounds": {
+          "ResearchProbe__Navy": {
+            "center": [
+              0.0,
+              0.6474999999999999,
+              0.0
+            ],
+            "size": [
+              6.6000000000000005,
+              1.235,
+              3.7
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "ResearchProbe__White": {
+            "center": [
+              0.0,
+              0.9949999999999999,
+              0.0
+            ],
+            "size": [
+              3.2,
+              1.6099999999999999,
+              3.2
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "ResearchProbe__Orange": {
+            "center": [
+              0.0,
+              0.36,
+              0.0
+            ],
+            "size": [
+              3.52,
+              0.13856406460551018,
+              3.52
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "ResearchProbe__Dark": {
+            "center": [
+              0.0,
+              1.0825,
+              -0.22250000000000003
+            ],
+            "size": [
+              6.300000000000001,
+              0.885,
+              1.495
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "ResearchProbe__Cyan": {
+            "center": [
+              0.0,
+              2.4597367760084796,
+              0.0675
+            ],
+            "size": [
+              4.45,
+              2.549473552016959,
+              2.1849999999999996
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          },
+          "ResearchProbe__Metal": {
+            "center": [
+              0.65,
+              2.4,
+              0.45
+            ],
+            "size": [
+              0.28,
+              2.0,
+              0.28000000000000014
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          }
+        }
+      }
+    },
+    "SilverVein": {
+      "source": {
+        "file": "assets/events/Dustfall_SilverVein_Source.glb",
+        "triangles": 24576,
+        "parts": 19,
+        "meshes": [
+          "SilverVein__Dark",
+          "SilverVein__Metal",
+          "SilverVein__Cyan"
+        ],
+        "bounds": {
+          "SilverVein__Dark": {
+            "center": [
+              0.0,
+              0.03,
+              0.0
+            ],
+            "size": [
+              3.6,
+              0.18000000000000022,
+              3.6
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "SilverVein__Metal": {
+            "center": [
+              -0.04140584566640426,
+              0.8283781190300692,
+              0.17755028879358947
+            ],
+            "size": [
+              3.267205837629196,
+              1.5911397653097499,
+              3.2874751838784952
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          },
+          "SilverVein__Cyan": {
+            "center": [
+              0.012178288673916238,
+              0.65,
+              0.13929809855506803
+            ],
+            "size": [
+              3.07980940882391,
+              0.3387528821759416,
+              3.1060710537984506
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/events/Dustfall_SilverVein_GameReady.glb",
+        "triangles": 4736,
+        "parts": 19,
+        "meshes": [
+          "SilverVein__Dark",
+          "SilverVein__Metal",
+          "SilverVein__Cyan"
+        ],
+        "bounds": {
+          "SilverVein__Dark": {
+            "center": [
+              0.0,
+              0.03,
+              0.0
+            ],
+            "size": [
+              3.6,
+              0.18000000000000022,
+              3.6
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "SilverVein__Metal": {
+            "center": [
+              -0.04131723292862888,
+              0.828422395800183,
+              0.17755028879358947
+            ],
+            "size": [
+              3.2658323401936795,
+              1.5902763682925307,
+              3.2874751838784952
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          },
+          "SilverVein__Cyan": {
+            "center": [
+              0.012178288673916127,
+              0.65,
+              0.13929809855506803
+            ],
+            "size": [
+              3.073499923191416,
+              0.3387528821759416,
+              3.1060710537984506
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          }
+        }
+      }
+    },
+    "LostRover": {
+      "source": {
+        "file": "assets/events/Dustfall_LostRover_Source.glb",
+        "triangles": 9312,
+        "parts": 16,
+        "meshes": [
+          "LostRover__Navy",
+          "LostRover__White",
+          "LostRover__Orange",
+          "LostRover__Dark",
+          "LostRover__Cyan",
+          "LostRover__Metal"
+        ],
+        "bounds": {
+          "LostRover__Navy": {
+            "center": [
+              0.0,
+              1.1,
+              0.0
+            ],
+            "size": [
+              3.5,
+              0.7000000000000001,
+              2.0
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "LostRover__White": {
+            "center": [
+              0.0,
+              1.9499999999999997,
+              0.0
+            ],
+            "size": [
+              3.05,
+              1.3399999999999996,
+              1.75
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "LostRover__Orange": {
+            "center": [
+              0.0,
+              1.5,
+              -1.03
+            ],
+            "size": [
+              2.5,
+              0.1299999999999999,
+              0.1200000000000001
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "LostRover__Dark": {
+            "center": [
+              0.0,
+              0.985,
+              -0.06000000000000005
+            ],
+            "size": [
+              3.8000000000000003,
+              1.93,
+              2.88
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "LostRover__Cyan": {
+            "center": [
+              0.0,
+              1.8299999999999998,
+              -0.7100000000000001
+            ],
+            "size": [
+              1.28,
+              2.14,
+              1.84
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          },
+          "LostRover__Metal": {
+            "center": [
+              0.0,
+              1.5,
+              0.0
+            ],
+            "size": [
+              3.81,
+              2.5,
+              2.3
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/events/Dustfall_LostRover_GameReady.glb",
+        "triangles": 2320,
+        "parts": 16,
+        "meshes": [
+          "LostRover__Navy",
+          "LostRover__White",
+          "LostRover__Orange",
+          "LostRover__Dark",
+          "LostRover__Cyan",
+          "LostRover__Metal"
+        ],
+        "bounds": {
+          "LostRover__Navy": {
+            "center": [
+              0.0,
+              1.1,
+              0.0
+            ],
+            "size": [
+              3.5,
+              0.7000000000000001,
+              2.0
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "LostRover__White": {
+            "center": [
+              0.0,
+              1.9466506350946111,
+              0.0
+            ],
+            "size": [
+              3.05,
+              1.333301270189222,
+              1.75
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "LostRover__Orange": {
+            "center": [
+              0.0,
+              1.5,
+              -1.03
+            ],
+            "size": [
+              2.5,
+              0.1299999999999999,
+              0.1200000000000001
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "LostRover__Dark": {
+            "center": [
+              0.0,
+              0.985,
+              -0.06000000000000005
+            ],
+            "size": [
+              3.8000000000000003,
+              1.93,
+              2.88
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "LostRover__Cyan": {
+            "center": [
+              0.0,
+              1.8299999999999998,
+              -0.7046410161513776
+            ],
+            "size": [
+              1.28,
+              2.14,
+              1.8292820323027552
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          },
+          "LostRover__Metal": {
+            "center": [
+              0.0,
+              1.5,
+              0.0
+            ],
+            "size": [
+              3.81,
+              2.5,
+              2.3
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          }
+        }
+      }
+    },
+    "MeteorFragment": {
+      "source": {
+        "file": "assets/events/Dustfall_MeteorFragment_Source.glb",
+        "triangles": 6720,
+        "parts": 11,
+        "meshes": [
+          "MeteorFragment__Dark",
+          "MeteorFragment__Metal",
+          "MeteorFragment__Cyan",
+          "MeteorFragment__Navy"
+        ],
+        "bounds": {
+          "MeteorFragment__Dark": {
+            "center": [
+              0.0,
+              0.08,
+              0.0
+            ],
+            "size": [
+              3.1,
+              0.1800000000000002,
+              3.1
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "MeteorFragment__Metal": {
+            "center": [
+              0.0,
+              1.2125,
+              0.0
+            ],
+            "size": [
+              2.36,
+              2.0250000000000004,
+              2.36
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          },
+          "MeteorFragment__Cyan": {
+            "center": [
+              0.0,
+              1.2200000000000002,
+              0.0
+            ],
+            "size": [
+              2.763470251844726,
+              1.3410400410390226,
+              2.617563425606431
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          },
+          "MeteorFragment__Navy": {
+            "center": [
+              0.0,
+              1.3468471562903608,
+              0.0
+            ],
+            "size": [
+              2.7800773308467335,
+              1.5062217457702087,
+              2.7199999999999998
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/events/Dustfall_MeteorFragment_GameReady.glb",
+        "triangles": 1440,
+        "parts": 11,
+        "meshes": [
+          "MeteorFragment__Dark",
+          "MeteorFragment__Metal",
+          "MeteorFragment__Cyan",
+          "MeteorFragment__Navy"
+        ],
+        "bounds": {
+          "MeteorFragment__Dark": {
+            "center": [
+              0.0,
+              0.08,
+              0.0
+            ],
+            "size": [
+              3.1,
+              0.1800000000000002,
+              3.1
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "MeteorFragment__Metal": {
+            "center": [
+              0.0,
+              1.2125,
+              0.0
+            ],
+            "size": [
+              2.36,
+              2.0250000000000004,
+              2.36
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          },
+          "MeteorFragment__Cyan": {
+            "center": [
+              0.0,
+              1.22,
+              0.0
+            ],
+            "size": [
+              2.757461708434182,
+              1.3400219122425239,
+              2.5961147927870045
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          },
+          "MeteorFragment__Navy": {
+            "center": [
+              1.1102230246251565e-16,
+              1.347272271710732,
+              0.0
+            ],
+            "size": [
+              2.779714547866898,
+              1.5053715149294662,
+              2.7199999999999998
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          }
+        }
+      }
+    },
+    "MiningSatellite": {
+      "source": {
+        "file": "assets/events/Dustfall_MiningSatellite_Source.glb",
+        "triangles": 10432,
+        "parts": 18,
+        "meshes": [
+          "MiningSatellite__Navy",
+          "MiningSatellite__White",
+          "MiningSatellite__Orange",
+          "MiningSatellite__Dark",
+          "MiningSatellite__Cyan",
+          "MiningSatellite__Metal"
+        ],
+        "bounds": {
+          "MiningSatellite__Navy": {
+            "center": [
+              0.0,
+              0.97,
+              0.0
+            ],
+            "size": [
+              7.2,
+              1.8800000000000003,
+              3.7
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "MiningSatellite__White": {
+            "center": [
+              0.0,
+              1.9799999999999998,
+              0.0
+            ],
+            "size": [
+              3.2,
+              3.5799999999999996,
+              3.2
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "MiningSatellite__Orange": {
+            "center": [
+              0.0,
+              1.09,
+              0.0
+            ],
+            "size": [
+              3.52,
+              1.62,
+              3.52
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "MiningSatellite__Dark": {
+            "center": [
+              0.0,
+              1.65,
+              -0.06250000000000006
+            ],
+            "size": [
+              6.9,
+              0.6499999999999999,
+              1.5750000000000002
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "MiningSatellite__Cyan": {
+            "center": [
+              0.0,
+              2.8499999999999996,
+              -0.28
+            ],
+            "size": [
+              6.800000000000001,
+              2.4,
+              1.3
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          },
+          "MiningSatellite__Metal": {
+            "center": [
+              0.0,
+              3.4,
+              0.0
+            ],
+            "size": [
+              0.18,
+              1.0,
+              0.18000000000000005
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/events/Dustfall_MiningSatellite_GameReady.glb",
+        "triangles": 2272,
+        "parts": 18,
+        "meshes": [
+          "MiningSatellite__Navy",
+          "MiningSatellite__White",
+          "MiningSatellite__Orange",
+          "MiningSatellite__Dark",
+          "MiningSatellite__Cyan",
+          "MiningSatellite__Metal"
+        ],
+        "bounds": {
+          "MiningSatellite__Navy": {
+            "center": [
+              0.0,
+              0.97,
+              0.0
+            ],
+            "size": [
+              7.2,
+              1.8800000000000003,
+              3.7
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "MiningSatellite__White": {
+            "center": [
+              0.0,
+              1.976650635094611,
+              0.0
+            ],
+            "size": [
+              3.2,
+              3.573301270189222,
+              3.2
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "MiningSatellite__Orange": {
+            "center": [
+              0.0,
+              1.0886602540378445,
+              0.0
+            ],
+            "size": [
+              3.52,
+              1.595884572681199,
+              3.52
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "MiningSatellite__Dark": {
+            "center": [
+              0.0,
+              1.65,
+              -0.06250000000000006
+            ],
+            "size": [
+              6.9,
+              0.6499999999999999,
+              1.5750000000000002
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "MiningSatellite__Cyan": {
+            "center": [
+              0.0,
+              2.8499999999999996,
+              -0.28
+            ],
+            "size": [
+              6.800000000000001,
+              2.4,
+              1.3
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          },
+          "MiningSatellite__Metal": {
+            "center": [
+              0.0,
+              3.4,
+              0.0
+            ],
+            "size": [
+              0.18,
+              1.0,
+              0.18000000000000005
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          }
+        }
+      }
+    },
+    "AncientCore": {
+      "source": {
+        "file": "assets/events/Dustfall_AncientCore_Source.glb",
+        "triangles": 12800,
+        "parts": 18,
+        "meshes": [
+          "AncientCore__Navy",
+          "AncientCore__White",
+          "AncientCore__Orange",
+          "AncientCore__Dark",
+          "AncientCore__Metal",
+          "AncientCore__Cyan"
+        ],
+        "bounds": {
+          "AncientCore__Navy": {
+            "center": [
+              0.0,
+              1.4149999999999998,
+              0.0
+            ],
+            "size": [
+              3.7,
+              2.77,
+              3.7
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "AncientCore__White": {
+            "center": [
+              0.0,
+              2.13,
+              0.0
+            ],
+            "size": [
+              3.2,
+              3.8800000000000003,
+              3.2
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "AncientCore__Orange": {
+            "center": [
+              0.0,
+              1.0123983909768721,
+              0.0
+            ],
+            "size": [
+              3.52,
+              1.4647967819537444,
+              3.52
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "AncientCore__Dark": {
+            "center": [
+              0.0,
+              1.7,
+              0.0
+            ],
+            "size": [
+              2.8,
+              2.4,
+              2.8
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "AncientCore__Metal": {
+            "center": [
+              0.0,
+              2.3375000000000004,
+              0.0
+            ],
+            "size": [
+              1.6,
+              3.725,
+              1.6000000000000003
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          },
+          "AncientCore__Cyan": {
+            "center": [
+              0.0,
+              3.0526016090231276,
+              0.0
+            ],
+            "size": [
+              3.1999999999999997,
+              2.594796781953744,
+              3.051508177476087
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/events/Dustfall_AncientCore_GameReady.glb",
+        "triangles": 2688,
+        "parts": 18,
+        "meshes": [
+          "AncientCore__Navy",
+          "AncientCore__White",
+          "AncientCore__Orange",
+          "AncientCore__Dark",
+          "AncientCore__Metal",
+          "AncientCore__Cyan"
+        ],
+        "bounds": {
+          "AncientCore__Navy": {
+            "center": [
+              0.0,
+              1.4149999999999998,
+              0.0
+            ],
+            "size": [
+              3.7,
+              2.77,
+              3.7
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "AncientCore__White": {
+            "center": [
+              0.0,
+              2.126650635094611,
+              0.0
+            ],
+            "size": [
+              3.2,
+              3.873301270189222,
+              3.2
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "AncientCore__Orange": {
+            "center": [
+              0.0,
+              1.0177573748254947,
+              0.0
+            ],
+            "size": [
+              3.52,
+              1.4540788142564995,
+              3.52
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "AncientCore__Dark": {
+            "center": [
+              0.0,
+              1.7,
+              0.0
+            ],
+            "size": [
+              2.8,
+              2.4,
+              2.8
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "AncientCore__Metal": {
+            "center": [
+              0.0,
+              2.3375000000000004,
+              0.0
+            ],
+            "size": [
+              1.6,
+              3.725,
+              1.6000000000000003
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          },
+          "AncientCore__Cyan": {
+            "center": [
+              0.0,
+              3.0526016090231276,
+              0.0
+            ],
+            "size": [
+              3.1999999999999997,
+              2.594796781953744,
+              3.043380852144491
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          }
+        }
+      }
+    },
+    "GhostTransmitter": {
+      "source": {
+        "file": "assets/events/Dustfall_GhostTransmitter_Source.glb",
+        "triangles": 8544,
+        "parts": 9,
+        "meshes": [
+          "GhostTransmitter__Navy",
+          "GhostTransmitter__White",
+          "GhostTransmitter__Orange",
+          "GhostTransmitter__Dark",
+          "GhostTransmitter__Cyan",
+          "GhostTransmitter__Metal"
+        ],
+        "bounds": {
+          "GhostTransmitter__Navy": {
+            "center": [
+              0.0,
+              0.12,
+              0.0
+            ],
+            "size": [
+              3.7,
+              0.18000000000000022,
+              3.7
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "GhostTransmitter__White": {
+            "center": [
+              0.0,
+              2.0149733071868443,
+              0.0
+            ],
+            "size": [
+              3.2,
+              3.649946614373689,
+              3.2
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "GhostTransmitter__Orange": {
+            "center": [
+              0.0,
+              0.36,
+              0.0
+            ],
+            "size": [
+              3.52,
+              0.16000000000000003,
+              3.52
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "GhostTransmitter__Dark": {
+            "center": [
+              0.0,
+              1.05,
+              -0.78
+            ],
+            "size": [
+              1.1,
+              0.8000000000000002,
+              0.10000000000000009
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "GhostTransmitter__Cyan": {
+            "center": [
+              0.0,
+              2.8371656891975414,
+              -0.09667146617839195
+            ],
+            "size": [
+              1.44,
+              3.4643313783950824,
+              1.566657067643216
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          },
+          "GhostTransmitter__Metal": {
+            "center": [
+              0.0,
+              3.0,
+              0.0
+            ],
+            "size": [
+              0.32,
+              3.5999999999999996,
+              0.32000000000000023
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/events/Dustfall_GhostTransmitter_GameReady.glb",
+        "triangles": 1680,
+        "parts": 9,
+        "meshes": [
+          "GhostTransmitter__Navy",
+          "GhostTransmitter__White",
+          "GhostTransmitter__Orange",
+          "GhostTransmitter__Dark",
+          "GhostTransmitter__Cyan",
+          "GhostTransmitter__Metal"
+        ],
+        "bounds": {
+          "GhostTransmitter__Navy": {
+            "center": [
+              0.0,
+              0.12,
+              0.0
+            ],
+            "size": [
+              3.7,
+              0.18000000000000022,
+              3.7
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "GhostTransmitter__White": {
+            "center": [
+              0.0,
+              2.0149733071868443,
+              0.0
+            ],
+            "size": [
+              3.2,
+              3.649946614373689,
+              3.2
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "GhostTransmitter__Orange": {
+            "center": [
+              0.0,
+              0.36,
+              0.0
+            ],
+            "size": [
+              3.52,
+              0.13856406460551018,
+              3.52
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "GhostTransmitter__Dark": {
+            "center": [
+              0.0,
+              1.05,
+              -0.78
+            ],
+            "size": [
+              1.1,
+              0.8000000000000002,
+              0.10000000000000009
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "GhostTransmitter__Cyan": {
+            "center": [
+              0.0,
+              2.8371656891975414,
+              -0.09761965413374474
+            ],
+            "size": [
+              1.44,
+              3.4643313783950824,
+              1.5647606917325105
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          },
+          "GhostTransmitter__Metal": {
+            "center": [
+              0.0,
+              3.0,
+              0.0
+            ],
+            "size": [
+              0.32,
+              3.5999999999999996,
+              0.32000000000000023
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          }
+        }
+      }
+    },
+    "ScanStation": {
+      "source": {
+        "file": "assets/events/Dustfall_ScanStation_Source.glb",
+        "triangles": 8768,
+        "parts": 9,
+        "meshes": [
+          "ScanStation__Navy",
+          "ScanStation__White",
+          "ScanStation__Orange",
+          "ScanStation__Dark",
+          "ScanStation__Cyan",
+          "ScanStation__Metal"
+        ],
+        "bounds": {
+          "ScanStation__Navy": {
+            "center": [
+              0.0,
+              0.12,
+              0.0
+            ],
+            "size": [
+              3.7,
+              0.18000000000000022,
+              3.7
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "ScanStation__White": {
+            "center": [
+              0.0,
+              1.0075,
+              0.0
+            ],
+            "size": [
+              3.2,
+              1.6350000000000002,
+              3.2
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "ScanStation__Orange": {
+            "center": [
+              0.0,
+              0.36,
+              0.0
+            ],
+            "size": [
+              3.52,
+              0.16000000000000003,
+              3.52
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "ScanStation__Dark": {
+            "center": [
+              0.0,
+              1.315,
+              -0.15000000000000002
+            ],
+            "size": [
+              1.15,
+              1.35,
+              1.34
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "ScanStation__Cyan": {
+            "center": [
+              0.0,
+              1.8669921590093734,
+              0.0
+            ],
+            "size": [
+              2.4200000000000004,
+              1.5439843180187467,
+              2.24347083095646
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          },
+          "ScanStation__Metal": {
+            "center": [
+              0.0,
+              2.4,
+              0.0
+            ],
+            "size": [
+              1.6537887253766994,
+              1.2117526310883973,
+              1.98
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/events/Dustfall_ScanStation_GameReady.glb",
+        "triangles": 1760,
+        "parts": 9,
+        "meshes": [
+          "ScanStation__Navy",
+          "ScanStation__White",
+          "ScanStation__Orange",
+          "ScanStation__Dark",
+          "ScanStation__Cyan",
+          "ScanStation__Metal"
+        ],
+        "bounds": {
+          "ScanStation__Navy": {
+            "center": [
+              0.0,
+              0.12,
+              0.0
+            ],
+            "size": [
+              3.7,
+              0.18000000000000022,
+              3.7
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "ScanStation__White": {
+            "center": [
+              0.0,
+              1.0075,
+              0.0
+            ],
+            "size": [
+              3.2,
+              1.6350000000000002,
+              3.2
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "ScanStation__Orange": {
+            "center": [
+              0.0,
+              0.36,
+              0.0
+            ],
+            "size": [
+              3.52,
+              0.13856406460551018,
+              3.52
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "ScanStation__Dark": {
+            "center": [
+              0.0,
+              1.315,
+              -0.15000000000000002
+            ],
+            "size": [
+              1.15,
+              1.35,
+              1.34
+            ],
+            "alpha": 0,
+            "color": "Dark"
+          },
+          "ScanStation__Cyan": {
+            "center": [
+              0.0,
+              1.8669921590093734,
+              0.0
+            ],
+            "size": [
+              2.4200000000000004,
+              1.5439843180187467,
+              2.227621745354906
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          },
+          "ScanStation__Metal": {
+            "center": [
+              0.0,
+              2.4,
+              0.0
+            ],
+            "size": [
+              1.6376090813867823,
+              1.2117526310883973,
+              1.98
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          }
+        }
+      }
+    },
+    "ResearchBeacon": {
+      "source": {
+        "file": "assets/events/Dustfall_ResearchBeacon_Source.glb",
+        "triangles": 11904,
+        "parts": 11,
+        "meshes": [
+          "ResearchBeacon__Navy",
+          "ResearchBeacon__White",
+          "ResearchBeacon__Orange",
+          "ResearchBeacon__Glass",
+          "ResearchBeacon__Cyan",
+          "ResearchBeacon__Metal"
+        ],
+        "bounds": {
+          "ResearchBeacon__Navy": {
+            "center": [
+              0.0,
+              1.515,
+              0.0
+            ],
+            "size": [
+              3.7,
+              2.97,
+              3.7
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "ResearchBeacon__White": {
+            "center": [
+              0.0,
+              2.28,
+              0.0
+            ],
+            "size": [
+              3.2,
+              4.180000000000001,
+              3.2
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "ResearchBeacon__Orange": {
+            "center": [
+              0.0,
+              1.8576185762225639,
+              0.0
+            ],
+            "size": [
+              3.52,
+              3.155237152445128,
+              3.52
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "ResearchBeacon__Glass": {
+            "center": [
+              0.0,
+              1.75,
+              0.0
+            ],
+            "size": [
+              1.5,
+              2.45,
+              1.5000000000000002
+            ],
+            "alpha": 0.35,
+            "color": "Glass"
+          },
+          "ResearchBeacon__Cyan": {
+            "center": [
+              0.0,
+              2.775,
+              0.0
+            ],
+            "size": [
+              2.7905131839715485,
+              3.7499999999999996,
+              2.96
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          },
+          "ResearchBeacon__Metal": {
+            "center": [
+              0.0,
+              4.0,
+              0.0
+            ],
+            "size": [
+              0.18,
+              1.0,
+              0.18000000000000005
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          }
+        }
+      },
+      "gameready": {
+        "file": "assets/events/Dustfall_ResearchBeacon_GameReady.glb",
+        "triangles": 2432,
+        "parts": 11,
+        "meshes": [
+          "ResearchBeacon__Navy",
+          "ResearchBeacon__White",
+          "ResearchBeacon__Orange",
+          "ResearchBeacon__Glass",
+          "ResearchBeacon__Cyan",
+          "ResearchBeacon__Metal"
+        ],
+        "bounds": {
+          "ResearchBeacon__Navy": {
+            "center": [
+              0.0,
+              1.515,
+              0.0
+            ],
+            "size": [
+              3.7,
+              2.97,
+              3.7
+            ],
+            "alpha": 0,
+            "color": "Navy"
+          },
+          "ResearchBeacon__White": {
+            "center": [
+              0.0,
+              2.2766506350946107,
+              0.0
+            ],
+            "size": [
+              3.2,
+              4.1733012701892225,
+              3.2
+            ],
+            "alpha": 0,
+            "color": "White"
+          },
+          "ResearchBeacon__Orange": {
+            "center": [
+              0.0,
+              1.8602706521376084,
+              0.0
+            ],
+            "size": [
+              3.52,
+              3.139105368880727,
+              3.52
+            ],
+            "alpha": 0,
+            "color": "Orange"
+          },
+          "ResearchBeacon__Glass": {
+            "center": [
+              0.0,
+              1.75,
+              0.0
+            ],
+            "size": [
+              1.5,
+              2.45,
+              1.5000000000000002
+            ],
+            "alpha": 0.35,
+            "color": "Glass"
+          },
+          "ResearchBeacon__Cyan": {
+            "center": [
+              0.0,
+              2.775,
+              0.0
+            ],
+            "size": [
+              2.7814901575262887,
+              3.7499999999999996,
+              2.96
+            ],
+            "alpha": 0,
+            "color": "Cyan"
+          },
+          "ResearchBeacon__Metal": {
+            "center": [
+              0.0,
+              4.0,
+              0.0
+            ],
+            "size": [
+              0.18,
+              1.0,
+              0.18000000000000005
+            ],
+            "alpha": 0,
+            "color": "Metal"
+          }
+        }
+      }
+    }
+  }
+}

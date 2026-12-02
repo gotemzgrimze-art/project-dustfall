@@ -50,6 +50,14 @@ local function publish(player,account)
   player:SetAttribute("TutorialSkipped",account.tutorial.skipped)
  end
 	if account.coins~=nil then player:SetAttribute("Coins",account.coins) end
+	if account.events then
+		for discovery,owned in account.events.discoveries do
+			if owned then player:SetAttribute("EventDiscovery_"..discovery,true) end
+		end
+		for unlock,owned in account.events.unlocks do
+			if owned then player:SetAttribute("EventUnlock_"..unlock,true) end
+		end
+	end
 	if account.equipment then
 		for id,item in Equipment.ById do if not item.Premium then player:SetAttribute("VacuumOwned_"..id,account.equipment.owned[id]==true) end end
 	end
@@ -223,6 +231,7 @@ function Economy.open(player)
 			account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
 			account.base=Ledger.base(result,player.UserId)
 			account.equipment=Ledger.equipment(result)
+			account.events=Ledger.events(result.events)
 			Inventory.restore(player,Ledger.inventory(result))
    account.inventoryReady=true
    account.savedInventoryRevision=select(2,Inventory.snapshot(player))
@@ -247,6 +256,26 @@ end
 function Economy.equipment(player)
 	local account=accounts[player]
 	return if Economy.ready(player) then Ledger.equipment({equipment=account.equipment}) else nil
+end
+
+function Economy.events(player)
+ local account=accounts[player]
+ return if Economy.ready(player) then Ledger.events(account.events) else nil
+end
+function Economy.eventReward(player,instanceId,eventId,tier,coins,xp)
+ if not Economy.ready(player) then return nil,"Unavailable" end
+ local account=accounts[player]
+ local result,reason=update(player,account,function(old)
+  return Ledger.eventReward(old,account.session,instanceId,eventId,tier,coins,xp,os.time())
+ end)
+ if not result then
+  if reason=="SessionLost" then account.ready=false;publish(player,account) end
+  return nil,reason
+ end
+ account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+ account.events=Ledger.events(result.events)
+ publish(player,account)
+ return true
 end
 
 function Economy.cleaning(player)

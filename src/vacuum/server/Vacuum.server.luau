@@ -12,6 +12,8 @@ local Equipment=require(script.Parent.EquipmentService)
 local Entitlements=require(script.Parent.PassEntitlementService)
 local Missions=require(script.Parent.MissionService)
 local Progression=require(script.Parent.ProgressionService)
+local eventRuntime=game:GetService("ServerScriptService").EventRuntime
+local Events=if eventRuntime then require(eventRuntime.LunarEventService) else {start=function() end,collect=function() return 0,nil end}
 local Planet=require(Replicated.DustfallMoon.PlanetConfig)
 -- The existing dust service remains the single authoritative resource ledger.
 Replicated:WaitForChild("DustfallDust"):WaitForChild("DustChanges")
@@ -36,6 +38,7 @@ end
 Sell.start()
 Missions.start()
 Progression.start()
+Events.start()
 
 local function stop(state)
 	state.active,state.tokens=false,0
@@ -154,6 +157,17 @@ RunService.PreSimulation:Connect(function(dt)
 		local direction=state.nozzle.WorldCFrame.LookVector*1.1-up*2
 		local hit=workspace:Raycast(origin,direction.Unit*definition.Radius,ray)
 		if not hit or hit.Instance~=workspace.Terrain or (hit.Position-origin).Magnitude>definition.Radius then continue end
+		-- Temporary EventDust has its own authoritative resource ledger. Only one
+		-- layer can pay for a vacuum tick; permanent masks never see this result.
+		local eventAmount,eventState=Events.collect(player,origin,hit.Position,definition.Radius,
+			math.min(math.floor(state.tokens),Inventory.room(player)),state.nozzle.WorldCFrame.LookVector)
+		if eventAmount>0 then
+			state.tokens-=eventAmount
+			Inventory.collect(player,eventAmount)
+			Progression.collected(player,eventAmount)
+			Events.confirmCollected(player,eventAmount,eventState)
+			continue
+		end
 		local removed=Dust.cleanAt(hit.Position,definition.Radius,math.min(math.floor(state.tokens),Inventory.room(player)),function(point)
 			local delta=point-origin
 			if delta.Magnitude>definition.Radius or delta:Dot(state.nozzle.WorldCFrame.LookVector)<-0.25 then return false end

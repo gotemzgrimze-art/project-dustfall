@@ -26,9 +26,9 @@ if args.place:
     entries = sorted((node.attrib["class"], node.findtext('./Properties/string[@name="Name"]'))
                      for node in place.iter("Item") if node.attrib.get("class") in ("Script", "LocalScript"))
     expected = [("LocalScript", "Base"), ("LocalScript", "DustLayer"), ("LocalScript", "Moon"), ("LocalScript", "Vacuum"), ("Script", "Base"), ("Script", "DustLayer"), ("Script", "Moon"), ("Script", "Vacuum")]
-    expected.extend([("Script", "Monetization"),("Script","Exploration"),("LocalScript","RobotEffects")])
+    expected.extend([("Script", "Monetization"),("Script","Exploration"),("LocalScript","RobotEffects"),("Script","Events"),("LocalScript","Events")])
     assert entries == sorted(expected), entries
-    print("PASS: built place has only Moon, DustLayer, Vacuum and Base gameplay entries plus the single Monetization receipt startup")
+    print("PASS: built place has one Moon, DustLayer, Vacuum, Base and Events entry per context, plus Monetization and Exploration server entries")
 
 prefix = r'''
 local mt = {}

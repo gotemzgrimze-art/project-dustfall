@@ -170,7 +170,56 @@ function Ledger.claim(value,session,now,owner)
 	record.robots=RobotState.read(record.robots)
 	local robot=record.robots.owned.R1
 	record.cleaning=Cleaning.read(record.cleaning,record.progression.collectionXP,if robot then robot.collected else 0)
+	record.events=Ledger.events(record.events)
 	return record
+end
+
+function Ledger.events(source)
+ if source==nil then return {version=1,grants={},grantOrder={},discoveries={},completed={},unlocks={}} end
+ assert(type(source)=="table" and source.version==1 and type(source.grants)=="table"
+  and type(source.discoveries)=="table" and type(source.completed)=="table","Invalid saved event data")
+ assert(source.unlocks==nil or type(source.unlocks)=="table","Invalid saved event unlocks")
+ assert(source.grantOrder==nil or type(source.grantOrder)=="table","Invalid saved event grant order")
+ local result=table.clone(source)
+ result.grants=table.clone(source.grants);result.discoveries=table.clone(source.discoveries);result.completed=table.clone(source.completed)
+ result.unlocks=table.clone(source.unlocks or {})
+ result.grantOrder=table.clone(source.grantOrder or {})
+ return result
+end
+
+-- Reward and idempotency key are committed in the same UpdateAsync profile.
+-- The server selects a tier and bonus once; clients cannot request this action.
+function Ledger.eventReward(value,session,instanceId,eventId,tier,coins,xp,now)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ local definitions=require(game:GetService("ReplicatedStorage").DustfallEvents.EventDefinitions)
+ local definition=definitions.ById[eventId]
+ if not definition or type(instanceId)~="string" or #instanceId>80 or #instanceId<8 then return nil,"InvalidEvent" end
+ if type(tier)~="string" or #tier>24 or not integer(coins) or not Levels.valid(xp) then return nil,"InvalidReward" end
+ local state=Ledger.events(record.events)
+ local key=instanceId..":"..tier
+ local previous=state.grants[key]
+ if previous then
+  if previous.eventId~=eventId or previous.coins~=coins or previous.xp~=xp then return nil,"RewardMismatch" end
+  return record
+ end
+ if record.Coins>Config.MaxCoins-coins then return nil,"CoinsOverflow" end
+ record.Coins+=coins
+ record.progression=Levels.reward(record.progression,xp)
+ state.grants[key]={eventId=eventId,coins=coins,xp=xp}
+ table.insert(state.grantOrder,key)
+ if #state.grantOrder>256 then
+  local oldest=table.remove(state.grantOrder,1)
+  state.grants[oldest]=nil -- Old session event IDs cannot be submitted by clients.
+ end
+ if tier=="Complete" then
+  state.completed[eventId]=(state.completed[eventId] or 0)+1
+  if definition.Discovery then state.discoveries[definition.Discovery]=true end
+  for _,unlock in definitions.Unlocks[eventId] or {} do state.unlocks[unlock]=true end
+ end
+ record.events=state
+ record.leaseUntil=now+Config.LeaseSeconds
+ return record
 end
 
 function Ledger.cleaningProgress(value,session,snapshot)

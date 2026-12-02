@@ -71,8 +71,8 @@ function Radar:update(markers,hotspots)
 			shown[marker.Id]=true
 			local radius=math.min(1,bearing.distance/Config.RadarRange)*54
 			dot.Position=UDim2.fromOffset(69+bearing.x*radius,69+bearing.y*radius)
-			dot.Text=if waypoint then "◆" elseif marker.Kind=="Dust" then "·" else "•"
-			dot.TextColor3=if waypoint then Theme.Colors.Coins elseif marker.Kind=="Dust" then Theme.Colors.Secondary else Theme.Colors.Cyan
+				dot.Text=if waypoint then "◆" elseif marker.Kind=="Dust" then "·" elseif marker.Kind=="Event" then "✦" else "•"
+				dot.TextColor3=if waypoint then Theme.Colors.Coins elseif marker.Kind=="Dust" then Theme.Colors.Secondary elseif marker.Kind=="Event" then ({Common=Color3.fromRGB(96,195,177),Uncommon=Color3.fromRGB(91,162,230),Rare=Color3.fromRGB(184,116,230),Legendary=Theme.Colors.Coins})[marker.Rarity] or Theme.Colors.Cyan else Theme.Colors.Cyan
 		end
 	end
 	for id,dot in self.dots do if not shown[id] then dot:Destroy();self.dots[id]=nil end end

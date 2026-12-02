@@ -153,6 +153,7 @@ function Globe:setMarkers(markers)
 	for _,marker in markers do if not self.markers[marker.Id] then
 		local button=Glass.button(self.overlay,marker.Id,marker.Symbol or "•",UDim2.fromOffset(28,28),UDim2.new(),Theme.Colors.Cyan)
 		button.TextSize=12
+		if marker.Rarity then button.TextColor3=({Common=Color3.fromRGB(96,195,177),Uncommon=Color3.fromRGB(91,162,230),Rare=Color3.fromRGB(184,116,230),Legendary=Theme.Colors.Coins})[marker.Rarity] or Theme.Colors.Cyan end
 		button.Activated:Connect(function()
 			for _,current in self.markerData do if current.Id==marker.Id then self.onMarker(current);return end end
 		end)
