@@ -124,6 +124,25 @@ function Service.request(player,action,id)
 	end)
 end
 
+function Service.adminEquip(player,id)
+ local definition=Definitions.ById[id]
+ if not definition or definition.Premium then return nil,"InvalidEquipment" end
+ if jobs[player] or not Economy.ready(player) then return nil,"Busy" end
+ local saved=Economy.equipment(player)
+ if not saved or not saved.owned[id] then return nil,"NotOwned" end
+ local ok,reason=Inventory.beginEquipment(player,definition.Capacity)
+ if not ok then return nil,reason end
+ local job={};jobs[player]=job
+ local changed,changeReason=Economy.changeEquipment(player,id,false)
+ jobs[player]=nil
+ if not changed then Inventory.cancelEquipment(player);return nil,changeReason end
+ selected[player]=id
+ Inventory.finishEquipment(player,definition.Capacity)
+ player:SetAttribute("EquippedVacuumId",id)
+ apply(player,definition,true)
+ return {Equipped=id}
+end
+
 function Service.remove(player)
 	selected[player],jobs[player],lastRequest[player],shops[player]=nil,nil,nil,nil
 end

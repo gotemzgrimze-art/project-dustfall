@@ -38,6 +38,18 @@ function Inventory.collect(player,units)
 	totals[player].collected+=units;changed(player)
 	sync(player)
 end
+-- Administrative storage adjustments are inventory accounting only. They do
+-- not invoke dust removal, XP, Clean Score, missions, or event objectives.
+function Inventory.adminSet(player,amount)
+ if locked[player] or changing[player] or records[player]==nil then return false,"Busy" end
+ local capacity=capacities[player] or Config.Capacity
+ if type(amount)~="number" or amount%1~=0 or amount<0 or amount>capacity then return false,"InvalidAmount" end
+ local delta=amount-records[player]
+ if delta>0 then totals[player].collected+=delta
+ elseif delta<0 then totals[player].sold-=delta end -- Discarded, never rewarded.
+ records[player]=amount;changed(player);sync(player)
+ return true
+end
 function Inventory.beginSale(player)
 	if locked[player] or changing[player] or not records[player] or records[player]<=0 then return nil end
 	locked[player]=true

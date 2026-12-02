@@ -225,6 +225,40 @@ assert(store.records.player_1008.events.completed.SupplyPod==1)
 assert(Economy.close(rewarded)==true)
 print('PASS: live event reward changes Coins/XP once, clears pending grant, survives close and rejects replay credit')
 
+-- The owner dispatcher calls these existing profile transactions only after
+-- authorization. Exercise their durable transforms and conservation rules.
+local adminPlayer,adminRoot=newPlayer(1009,10)
+Players.PlayerAdded:Fire(adminPlayer);advance(.5)
+assert(Economy.adminAction(adminPlayer,'admin-1009-0001','CoinsAdd',100))
+assert(Economy.adminAction(adminPlayer,'admin-1009-0001','CoinsAdd',100))
+assert(adminPlayer:GetAttribute('Coins')==110)
+assert(Economy.adminAction(adminPlayer,'admin-1009-0002','XPAdd',1000))
+assert(Economy.adminAction(adminPlayer,'admin-1009-0003','VacuumGrant','MK3'))
+assert(Economy.equipment(adminPlayer).owned.MK3)
+assert(Economy.adminAction(adminPlayer,'admin-1009-0004','BaseGrant','Walls')==nil)
+for index,id in {'Floor','Walls','Roof','Collector','Garage'} do
+ assert(Economy.adminAction(adminPlayer,'admin-1009-base-'..index,'BaseGrant',id))
+end
+assert(Economy.adminAction(adminPlayer,'admin-1009-robot','RobotGrant','R1'))
+assert(Economy.robots(adminPlayer).owned.R1)
+collect(adminPlayer,vec(.31,1,.2),2)
+assert(Economy.adminAction(adminPlayer,'admin-1009-low-xp','XPSet',0)==nil)
+assert(Economy.adminAction(adminPlayer,'admin-1009-level','LevelSet',5))
+local cleanBefore=adminPlayer:GetAttribute('CleanScore')
+local missionBefore=Economy.missions(adminPlayer).progress
+assert(Economy.adminDust(adminPlayer,20))
+assert(adminPlayer:GetAttribute('Dust')==20 and adminPlayer:GetAttribute('CleanScore')==cleanBefore)
+assert(Economy.missions(adminPlayer).progress==missionBefore)
+assert(Economy.close(adminPlayer)==true)
+local adminSaved=store.records.player_1009
+assert(adminSaved.Coins==110 and adminSaved.inventory.collected-adminSaved.inventory.sold==20)
+assert(adminSaved.base.purchased.GarageBuilt and adminSaved.robots.owned.R1 and adminSaved.equipment.owned.MK3)
+assert(State.surface(adminSaved.cleaning).units==2 and adminSaved.progression.totalXP==modules.LevelConfig.threshold(5))
+local adminAgain,adminAgainRoot=newPlayer(1009,0);store.records.player_1009=adminSaved
+Players.PlayerAdded:Fire(adminAgain);advance(.5)
+assert(adminAgain:GetAttribute('Coins')==110 and adminAgain:GetAttribute('Dust')==20 and adminAgain:GetAttribute('CleanScore')==cleanBefore)
+print('PASS: durable admin Coins/XP/equipment/base/robot grants, replay idempotency, prerequisite rejection, earned-XP floor, dust adjustment without Clean Score or mission progress, close/rejoin')
+
 -- Exhausted final-save retries must log failure, preserve the last durable
 -- profile and leave its lease intact instead of advertising success.
 local doomed,doomedRoot=newPlayer(1005,77)

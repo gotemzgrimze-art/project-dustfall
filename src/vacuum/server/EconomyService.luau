@@ -295,6 +295,32 @@ function Economy.eventReward(player,instanceId,eventId,tier,coins,xp)
  publish(player,account)
  return true
 end
+function Economy.adminAction(player,opId,kind,amount)
+ if not Economy.ready(player) then return nil,"Unavailable" end
+ local account=accounts[player]
+ local result,reason=update(player,account,function(old)
+  return Ledger.adminAction(old,account.session,player.UserId,opId,kind,amount,os.time())
+ end)
+ if not result then
+  if reason=="SessionLost" then account.ready=false;publish(player,account) end
+  return nil,reason
+ end
+ account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
+ account.equipment=Ledger.equipment(result)
+ account.base=Ledger.base(result,player.UserId)
+ -- update() already reconciled concurrent collection XP and robot cargo.
+ -- Replacing either snapshot here would discard gameplay arriving mid-save.
+ publish(player,account)
+ return {Coins=account.coins,TotalXP=account.progression.totalXP,Level=Levels.level(account.progression.totalXP)}
+end
+function Economy.adminDust(player,amount)
+ if not Economy.ready(player) then return nil,"Unavailable" end
+ local ok,reason=Inventory.adminSet(player,amount)
+ if not ok then return nil,reason end
+ local saved,saveReason=Economy.save(player)
+ if not saved then return nil,"ChangedButSavePending:"..tostring(saveReason) end
+ return {Dust=player:GetAttribute("Dust"),Capacity=player:GetAttribute("DustCapacity")}
+end
 
 function Economy.cleaning(player)
  local account=accounts[player]

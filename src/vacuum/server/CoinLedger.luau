@@ -138,6 +138,73 @@ function Ledger.equip(value,session,id,buy,now)
 	return record
 end
 
+-- Owner-console changes share the existing atomic profile and session lease.
+-- Operation IDs make response-loss retries idempotent; the client cannot call
+-- this transform and the dispatcher authorizes the real Player.UserId first.
+function Ledger.adminAction(value,session,owner,opId,kind,amount,now)
+ local record=read(value)
+ if record.sessionId~=session then return nil,"SessionLost" end
+ if type(opId)~="string" or #opId<8 or #opId>96 then return nil,"InvalidOperation" end
+ local operations=record.adminOperations
+ if operations==nil then operations={version=1,ids={},order={}} end
+ assert(type(operations)=="table" and operations.version==1 and type(operations.ids)=="table" and type(operations.order)=="table","Invalid admin history")
+ operations={version=1,ids=table.clone(operations.ids),order=table.clone(operations.order)}
+ if operations.ids[opId] then
+  if operations.ids[opId]~=kind..":"..tostring(amount) then return nil,"OperationMismatch" end
+  return record
+ end
+ if kind=="CoinsAdd" or kind=="CoinsSet" or kind=="CoinsRemove" then
+  if not integer(amount) then return nil,"InvalidAmount" end
+  if kind=="CoinsAdd" then
+   if record.Coins>Config.MaxCoins-amount then return nil,"CoinsOverflow" end
+   record.Coins+=amount
+  elseif kind=="CoinsSet" then record.Coins=amount
+  else
+   if amount>record.Coins then return nil,"InsufficientCoins" end
+   record.Coins-=amount
+  end
+ elseif kind=="XPAdd" or kind=="XPSet" or kind=="LevelSet" then
+  local progression=Levels.read(record.progression)
+  if kind=="LevelSet" then
+   if type(amount)~="number" or amount%1~=0 or amount<1 or amount>Levels.MaxLevel then return nil,"InvalidLevel" end
+   amount=Levels.threshold(amount)
+  elseif not Levels.valid(amount) then return nil,"InvalidXP" end
+  if kind=="XPAdd" then progression=Levels.reward(progression,amount)
+  else
+   if amount<progression.collectionXP then return nil,"BelowEarnedXP" end
+   progression.totalXP=amount
+  end
+  record.progression=progression
+ elseif kind=="VacuumGrant" then
+  local definition=Equipment.ById[amount]
+  if not definition or definition.Premium then return nil,"InvalidEquipment" end
+  local equipment=Ledger.equipment(record)
+  equipment.owned[amount]=true
+  record.equipment=equipment
+ elseif kind=="BaseGrant" then
+  local BaseConfig=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
+  local definition
+  for _,candidate in BaseConfig.Buildings do if candidate.Id==amount then definition=candidate;break end end
+  if not definition then return nil,"InvalidBuilding" end
+  local base=Ledger.base(record,owner)
+  for _,key in definition.Prerequisites do if not base.purchased[key] then return nil,"Prerequisite" end end
+  base.purchased[definition.SaveKey]=true;base.levels[definition.Id]=1
+  record.base=base
+ elseif kind=="RobotGrant" then
+  if amount~="R1" then return nil,"InvalidRobot" end
+  if not Ledger.base(record,owner).purchased.GarageBuilt then return nil,"GarageRequired" end
+  local robots=RobotState.read(record.robots)
+  if not robots.owned.R1 then robots.owned.R1={level=1,collected=0,delivered=0} end
+  record.robots=robots
+ else return nil,"InvalidAction" end
+ operations.ids[opId]=kind..":"..tostring(if kind=="LevelSet" then Levels.level(amount) else amount)
+ table.insert(operations.order,opId)
+ if #operations.order>256 then operations.ids[table.remove(operations.order,1)]=nil end
+ record.adminOperations=operations
+ record.leaseUntil=now+Config.LeaseSeconds
+ return record
+end
+
 -- Preference is not entitlement. Only the server, after a live pass check,
 -- calls this; the next join must verify Roblox again before applying benefits.
 function Ledger.preferPremium(value,session,id,now)

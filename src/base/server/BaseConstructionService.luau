@@ -152,6 +152,30 @@ function Service.buy(plot)
 		end
 	end)
 end
+function Service.adminBuild(player,id,opId)
+ local plot=Service.plots[player]
+ if not plot or not plot.model or plot.busy or plot.cancelled then return nil,"BaseUnavailable" end
+ local definition
+ for _,item in Config.Buildings do if item.Id==id then definition=item;break end end
+ if not definition then return nil,"InvalidBuilding" end
+ local current=Economy.base(player)
+ if not current then return nil,"Unavailable" end
+ if current.purchased[definition.SaveKey] then return nil,"AlreadyBuilt" end
+ for _,key in definition.Prerequisites do if not current.purchased[key] then return nil,"Prerequisite" end end
+ plot.busy=true
+ local result,reason=Economy.adminAction(player,opId,"BaseGrant",id)
+ if not result then plot.busy=false;return nil,reason end
+ local base=Economy.base(player)
+ plot.purchased=base.purchased
+ if plot.pad then plot.pad:Destroy();plot.pad=nil end
+ if id=="Floor" then Dust.clearFootprint(plot.frame*CFrame.new(0,0,-5),34,42,player) end
+ local ok,message=pcall(construct,plot,definition,true)
+ plot.busy=false
+ if not ok then warn("Dustfall admin construction restore needed: "..tostring(message));return nil,"SavedButAssemblyFailed" end
+ nextPad(plot)
+ notify(plot,definition.Message)
+ return {Building=id}
+end
 
 function Service.add(player)
 	if Service.plots[player] then return end

@@ -174,6 +174,19 @@ function Service.register(player,garage)
 	end)
 	create(record)
 end
+function Service.adminRefresh(player)
+ local record=Service.records[player]
+ if not record or record.cancelled then return false,"GarageRequired" end
+ create(record)
+ return true
+end
+function Service.adminRecall(player)
+ local record=Service.records[player]
+ if not record or not record.robot then return false,"RobotUnavailable" end
+ Machine.recall(record.robot)
+ record.robot.io.publish(record.robot)
+ return true
+end
 function Service.request(player,action)
 	if action~="Buy" and action~="Deploy" and action~="Recall" then return end
 	if jobs[player] or os.clock()-(last[player] or -math.huge)<Definitions.RequestCooldown then return end

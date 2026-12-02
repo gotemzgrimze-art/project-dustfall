@@ -13,6 +13,7 @@ local Service={}
 local rng=Random.new()
 local states={}
 local cooldowns={}
+local schedules={}
 local started=false
 local folder=Instance.new("Folder")
 folder.Name="DustfallEventWorld"
@@ -297,14 +298,19 @@ local function interact(state,site,player)
  end
  notify(state,true);objective(state)
 end
-local function create(player,definition)
+local function create(player,definition,nearPlayer)
  local anchor=Regions.Definitions[definition.Region].Direction
  local root=ownerRoot(player)
- if definition.Region==1 and root then
+ if nearPlayer then
+  if not root then return nil end
+  local nearby=(root.Position-Planet.Center).Unit
+  if Regions.sample(nearby)~=definition.Region then return nil end
+  anchor=nearby
+ elseif definition.Region==1 and root then
   local nearby=(root.Position-Planet.Center).Unit
   if Regions.sample(nearby)==1 then anchor=nearby end
  end
- if definition.Region==3 and definition.Rarity~="Legendary" then
+ if not nearPlayer and definition.Region==3 and definition.Rarity~="Legendary" then
   local candidates={}
   for _,crater in Craters.List do
    if crater.Angle>=.085 and Regions.sample(crater.Direction)==3 then table.insert(candidates,crater) end
@@ -408,6 +414,63 @@ function Service.confirmCollected(player,amount,state)
  objective(state)
 end
 function Service.snapshot(player) return view(states[player]) end
+local function schedule(player)
+ local current=schedules[player]
+ if not current then current={nextAt=os.clock()+Definitions.Interval,paused=false};schedules[player]=current end
+ return current
+end
+local function activate(state)
+ state.phase="ACTIVE";state.endsAt=os.time()+state.definition.Duration
+ for _,site in state.sites do
+  for piece,transparency in site.hidden or {} do if piece.Parent then piece.Transparency=transparency end end
+  site.hidden=nil
+  site.particles.Enabled=true
+  if site.light then site.light.Enabled=true end
+ end
+ notify(state,true)
+end
+-- Only server code may call these methods. AdminCommandService performs the
+-- owner UserId check before invoking them; no event-control Remote is exposed.
+function Service.admin(player,action,id,value)
+ local plan=schedule(player)
+ if action=="Status" then
+  local result=view(states[player]);result.Paused=plan.paused;result.Queued=plan.queued
+  result.NextEvaluation=plan.nextAt;return result
+ end
+ if action=="Pause" then plan.paused=true;return Service.admin(player,"Status") end
+ if action=="Resume" then plan.paused=false;return Service.admin(player,"Status") end
+ if action=="Reset" then
+  plan.paused=false;plan.queued=nil;plan.nextAt=os.clock()+Definitions.Interval
+  return Service.admin(player,"Status")
+ end
+ if action=="Stop" then
+  local state=states[player]
+  if not state then return nil,"NoActiveEvent" end
+  if state.phase=="REWARD_PENDING" then return nil,"RewardPending" end
+  state.phase="EXPIRED";notify(state,true);cleanup(state)
+  plan.nextAt=os.clock()+Definitions.Interval
+  return Service.admin(player,"Status")
+ end
+ local definition=Definitions.ById[id]
+ if not definition then return nil,"UnknownEvent" end
+ if not worldReady(player) then return nil,"WorldNotReady" end
+ if Economy.progression(player).level<definition.MinLevel then return nil,"LevelRequired" end
+ if action=="Queue" then plan.queued=id;return Service.admin(player,"Status") end
+ if action=="Timer" then
+  local state=states[player]
+  if not state or state.definition.Id~=id or state.phase~="ACTIVE" then return nil,"NoActiveEvent" end
+  if type(value)~="number" or value%1~=0 or value<30 or value>1800 then return nil,"InvalidTimer" end
+  state.endsAt=os.time()+value;notify(state,true);return Service.admin(player,"Status")
+ end
+ if action~="Start" and action~="Warn" and action~="StartNear" then return nil,"UnknownAction" end
+ if states[player] then return nil,"EventAlreadyActive" end
+ local ok,state=pcall(create,player,definition,action=="StartNear")
+ if not ok then warn("Dustfall manual event placement failed: "..tostring(state));return nil,"PlacementFailed" end
+ if not state then return nil,"PlacementFailed" end
+ plan.previous=id;plan.nextAt=math.huge
+ if action~="Warn" then activate(state) end
+ return Service.admin(player,"Status")
+end
 function Service.start()
  if started then return end
  started=true
@@ -415,25 +478,18 @@ function Service.start()
   local state=states[player]
   if state then cleanup(state) end
   cooldowns[player]=nil
+  schedules[player]=nil
  end)
  local function run(player)
   task.spawn(function()
-   local previous
-   local nextAt=os.clock()+Definitions.Interval
+   local plan=schedule(player)
    while player.Parent==Players do
     task.wait(1)
-    if not worldReady(player) then nextAt=os.clock()+Definitions.Interval;continue end
+    if not worldReady(player) then plan.nextAt=os.clock()+Definitions.Interval;continue end
     local state=states[player]
     if state then
      if state.phase=="WARNING" and os.time()>=state.startsAt then
-      state.phase="ACTIVE";state.endsAt=os.time()+state.definition.Duration
-      for _,site in state.sites do
-      for piece,transparency in site.hidden or {} do if piece.Parent then piece.Transparency=transparency end end
-      site.hidden=nil
-       site.particles.Enabled=true
-       if site.light then site.light.Enabled=true end
-      end
-      notify(state,true)
+      activate(state)
      elseif state.phase=="ACTIVE" and os.time()>=state.endsAt then
       state.expired=true
       local partial=state.definition.Id=="FragmentShower" and state.recovered>=3 and not state.grants.Three
@@ -444,10 +500,11 @@ function Service.start()
       else
        state.phase="EXPIRED";notify(state,true);cleanup(state)
       end
-      nextAt=os.clock()+Definitions.Cooldown
+      plan.nextAt=os.clock()+Definitions.Interval
      end
-    elseif os.clock()>=math.max(nextAt==math.huge and (cooldowns[player] or math.huge) or nextAt,cooldowns[player] or 0) then
-     local definition=Selector.choose(Economy.progression(player).level,previous,random)
+    elseif not plan.paused and os.clock()>=math.max(plan.nextAt==math.huge and (cooldowns[player] or math.huge) or plan.nextAt,cooldowns[player] or 0) then
+     local definition=if plan.queued then Definitions.ById[plan.queued] else Selector.choose(Economy.progression(player).level,plan.previous,random)
+     if definition and Economy.progression(player).level<definition.MinLevel then definition=nil;plan.queued=nil end
      if definition then
       local ok,created=pcall(create,player,definition)
       if not ok then
@@ -457,10 +514,10 @@ function Service.start()
        end
        created=nil
       end
-      if created then previous=definition.Id;nextAt=math.huge else nextAt=os.clock()+60 end
-     else nextAt=os.clock()+60 end
+      if created then plan.previous=definition.Id;plan.queued=nil;plan.nextAt=math.huge else plan.nextAt=os.clock()+60 end
+     else plan.nextAt=os.clock()+60 end
     end
-    if state and state.phase=="COMPLETED" then nextAt=os.clock()+Definitions.Cooldown end
+    if state and state.phase=="COMPLETED" then plan.nextAt=os.clock()+Definitions.Interval end
    end
   end)
  end

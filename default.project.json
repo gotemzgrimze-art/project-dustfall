@@ -18,7 +18,8 @@
         "DustRuntime": { "$path": "src/dust/client" },
         "VacuumRuntime": { "$path": "src/vacuum/client" },
         "BaseRuntime": { "$path": "src/base/client" },
-        "EventRuntime": { "$path": "src/events/client" }
+        "EventRuntime": { "$path": "src/events/client" },
+        "AdminRuntime": { "$path": "src/admin/client" }
       }
     },
     "ServerScriptService": {
@@ -28,7 +29,8 @@
       "DustRuntime": { "$path": "src/dust/server" },
       "VacuumRuntime": { "$path": "src/vacuum/server" },
       "BaseRuntime": { "$path": "src/base/server" },
-      "EventRuntime": { "$path": "src/events/server" }
+      "EventRuntime": { "$path": "src/events/server" },
+      "AdminRuntime": { "$path": "src/admin/server" }
     }
   }
 }
