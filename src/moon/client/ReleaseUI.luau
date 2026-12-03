@@ -2,8 +2,32 @@
 local Players=game:GetService("Players")
 local Input=game:GetService("UserInputService")
 local Glass=require(script.Parent.GlassComponents)
+local Theme=require(script.Parent.LiquidGlassTheme)
 local UI={}
 local titles={"Equip your vacuum","Clean 10 Dust","Sell your dust","Construct your base","Explore and progress"}
+local tips={
+ "Hold your vacuum to collect lunar dust.","Sell collected Dust to earn Coins.",
+ "Each vacuum tier improves your cleaning equipment.","Build your lunar base using circular construction pads.",
+ "Explore five distinct regions of the Moon.","Follow lunar events using your Moon radar.",
+ "Your permanent Moon cleanup progress is saved.","View earned discoveries in your Research Laboratory.",
+}
+local navy=Color3.fromRGB(11,19,32)
+local white=Color3.fromRGB(232,237,240)
+local cyan=Color3.fromRGB(93,212,208)
+local orange=Color3.fromRGB(246,184,93)
+local function label(parent,name,value,size,position,textSize,color)
+ local object=Instance.new("TextLabel")
+ object.Name,object.Text=name,value
+ object.Size,object.Position=size,position
+ object.BackgroundTransparency=1
+ object.TextColor3=color or white
+ object.Font=Enum.Font.GothamMedium
+ object.TextSize=textSize
+ object.TextXAlignment=Enum.TextXAlignment.Left
+ object.TextWrapped=true
+ object.Parent=parent
+ return object
+end
 local function rounded(parent,color,size,position)
  local p=Instance.new("Frame");p.Size,p.Position,p.BackgroundColor3=size,position,color;p.BorderSizePixel=0;p.Parent=parent
  local c=Instance.new("UICorner");c.CornerRadius=UDim.new(1,0);c.Parent=p
@@ -18,19 +42,46 @@ function UI.loading()
  gui.Name,gui.ResetOnSpawn,gui.DisplayOrder="DustfallWelcome",false,60
  gui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets
  gui.Parent=parent
- local root=Instance.new("Frame");root.Size,root.BackgroundTransparency=UDim2.fromScale(1,1),1;root.Parent=gui
- local panel=Glass.panel(root,"Loading",UDim2.new(.9,0,0,240),UDim2.new(.05,0,.5,-120))
- local moon=rounded(panel,Color3.fromRGB(174,180,190),UDim2.fromOffset(50,50),UDim2.fromOffset(20,20))
- rounded(moon,Color3.fromRGB(101,106,118),UDim2.fromOffset(15,15),UDim2.fromOffset(8,9))
- rounded(moon,Color3.fromRGB(127,135,148),UDim2.fromOffset(9,9),UDim2.fromOffset(29,28))
- Glass.animate(moon,{Rotation=16},2)
- Glass.text(panel,"Brand","PROJECT DUSTFALL",UDim2.new(1,-100,0,32),UDim2.fromOffset(82,25),22)
- local status=Glass.text(panel,"Status","Preparing the Moon…",UDim2.new(1,-40,0,90),UDim2.fromOffset(20,83),15)
- status.TextWrapped=true;status.TextTruncate=Enum.TextTruncate.None
- local dismiss=Glass.button(panel,"DismissLoading","CONTINUE WITHOUT OVERLAY",UDim2.new(1,-40,0,44),UDim2.fromOffset(20,178))
+ local root=Instance.new("Frame")
+ root.Name="CinematicCanvas";root.Size=UDim2.fromScale(1,1);root.BackgroundColor3=navy;root.BorderSizePixel=0;root.Parent=gui
+ local stars=Instance.new("Frame");stars.Name="Starfield";stars.Size=UDim2.fromScale(1,1);stars.BackgroundTransparency=1;stars.Parent=root
+ for index=1,27 do
+  local x=((index*73)%97)/100
+  local y=((index*41+11)%89)/100
+  local star=rounded(stars,if index%5==0 then cyan else white,UDim2.fromOffset(if index%4==0 then 3 else 2,if index%4==0 then 3 else 2),UDim2.fromScale(x,y))
+  star.BackgroundTransparency=if index%3==0 then .45 else .7
+ end
+ local moon=rounded(root,Color3.fromRGB(145,155,168),UDim2.fromOffset(430,430),UDim2.fromScale(.64,.13))
+ moon.Name="CrateredMoon"
+ local moonAspect=Instance.new("UIAspectRatioConstraint");moonAspect.AspectRatio=1;moonAspect.Parent=moon
+ local rim=Instance.new("UIStroke");rim.Color=cyan;rim.Thickness=2;rim.Transparency=.45;rim.Parent=moon
+ local craters={{.15,.18,.16},{.55,.16,.09},{.70,.39,.17},{.28,.51,.11},{.53,.70,.16},{.09,.72,.07},{.81,.72,.06},{.42,.31,.055}}
+ for index,crater in craters do
+  local pit=rounded(moon,Color3.fromRGB(89,101,115),UDim2.fromScale(crater[3],crater[3]),UDim2.fromScale(crater[1],crater[2]))
+  pit.Name="Crater"..index;pit.BackgroundTransparency=.22
+  local edge=Instance.new("UIStroke");edge.Color=Color3.fromRGB(200,209,217);edge.Thickness=2;edge.Transparency=.45;edge.Parent=pit
+ end
+ local art=Instance.new("ImageLabel")
+ art.Name="MoonArtwork";art.Size=UDim2.fromScale(1,1);art.BackgroundTransparency=1
+ art.Image="" -- Set after uploading assets/release/Dustfall_LoadingMoon.png in Studio.
+ art.Visible=art.Image~="";art.Parent=moon
+ local brand=label(root,"Brand","PROJECT DUSTFALL",UDim2.new(.86,0,0,76),UDim2.new(.07,0,.18,0),46,white)
+ brand.Font=Enum.Font.GothamBold
+ brand.TextTransparency=1
+ Glass.animate(brand,{TextTransparency=0},.6)
+ local subtitle=label(root,"Subtitle","RESTORE THE MOON",UDim2.new(.8,0,0,34),UDim2.new(.075,0,.29,0),21,cyan)
+ local operations=label(root,"Operations","LUNAR CLEANUP OPERATIONS  /  MISSION 01",UDim2.new(.8,0,0,24),UDim2.new(.075,0,.35,0),12,orange)
+ local panel=Glass.panel(root,"Loading",UDim2.new(.86,0,0,168),UDim2.new(.07,0,1,-196))
+ local status=label(panel,"Status","CONNECTING TO LUNAR SYSTEMS...",UDim2.new(1,-34,0,36),UDim2.fromOffset(17,14),17,white)
+ local scanner=rounded(panel,cyan,UDim2.fromOffset(8,8),UDim2.fromOffset(19,59));scanner.Name="Scanner"
+ local track=Instance.new("Frame");track.Name="ProgressTrack";track.Size=UDim2.new(1,-64,0,5);track.Position=UDim2.fromOffset(45,60);track.BackgroundColor3=Color3.fromRGB(50,78,100);track.BorderSizePixel=0;track.Parent=panel
+ local fill=rounded(track,cyan,UDim2.fromScale(.18,1),UDim2.fromScale(0,0));fill.Name="ProgressFill"
+ local tip=label(panel,"Tip",tips[1],UDim2.new(1,-34,0,42),UDim2.fromOffset(17,82),13,white)
+ local detail=label(panel,"Detail","Waiting for verified mission systems",UDim2.new(1,-34,0,22),UDim2.fromOffset(17,131),12,Color3.fromRGB(163,185,197))
+ local dismiss=Glass.button(panel,"DismissLoading","HIDE MOON ART",UDim2.new(0,140,0,32),UDim2.new(1,-152,0,8))
  dismiss.Visible=false
- local self={gui=gui,root=root,panel=panel,status=status,dismiss=dismiss,started=os.clock()}
- dismiss.Activated:Connect(function() panel.Visible=false end)
+ local self={gui=gui,root=root,panel=panel,status=status,dismiss=dismiss,moon=moon,stars=stars,brand=brand,subtitle=subtitle,operations=operations,fill=fill,scanner=scanner,tip=tip,detail=detail,started=os.clock(),tipIndex=1,controllersReady=false}
+ dismiss.Activated:Connect(function() moon.Visible=false;stars.Visible=false;dismiss.Visible=false end)
  return setmetatable(self,{__index=UI})
 end
 function UI:attach(hud)
@@ -86,25 +137,65 @@ function UI:attach(hud)
    local world=workspace:FindFirstChild("DustfallMoonWorld")
    local character=player.Character
    local root=character and character:FindFirstChild("HumanoidRootPart")
-   local ready=world and world:GetAttribute("Ready") and player:GetAttribute("CoinsReady")==true
-    and player:GetAttribute("CleaningReady")==true and root and root:GetAttribute("PlanetControllerReady")
+   local boot=workspace:GetAttribute("DustfallBootError")
+   local ready=not boot and world and world:GetAttribute("Ready") and player:GetAttribute("CoinsReady")==true
+    and player:GetAttribute("CleaningReady")==true and root and root:GetAttribute("PlanetControllerReady") and self.controllersReady
    if ready and not self.loaded then
     self.loaded=true
-    Glass.animate(self.panel,{BackgroundTransparency=1},.25)
-    task.delay(.25,function() if self.panel.Parent then self.panel:Destroy() end end)
+    self.status.Text="READY FOR DEPLOYMENT"
+    self.detail.Text="Mission systems confirmed"
+    self.fill.Visible=true
+    self.fill.Size=UDim2.fromScale(1,1)
+    task.delay(.15,function()
+     if not self.gui.Parent then return end
+     Glass.animate(self.root,{BackgroundTransparency=1},.45)
+     Glass.animate(self.moon,{BackgroundTransparency=1},.45)
+     task.delay(.45,function()
+      if self.panel.Parent then self.panel:Destroy() end
+      self.moon:Destroy();self.stars:Destroy();self.brand:Destroy();self.subtitle:Destroy();self.operations:Destroy()
+      self.root.BackgroundTransparency=1
+     end)
+    end)
    elseif not self.loaded then
-    local boot=workspace:GetAttribute("DustfallBootError")
-    if boot then self.dismiss.Visible=true end
     local economy=player:GetAttribute("EconomyStatus") or "Connecting player data"
-    self.status.Text=if boot then "Moon preparation failed. Rejoin a fresh test server.\n"..boot
-     elseif not world or not world:GetAttribute("Ready") then "Building the playable Moon and collision surface…\n"..economy
-     elseif not player:GetAttribute("CoinsReady") then "Loading your saved progress…\n"..economy
-     elseif player:GetAttribute("CleaningReady")~=true then "Restoring your permanently cleaned ground…"
-     else "Preparing your character and radial movement…"
+    self.status.Text=if boot then "MISSION INITIALIZATION DELAYED — Moon preparation failed"
+     elseif not world or not world:GetAttribute("Ready") then "GENERATING MOON TERRAIN..."
+     elseif not player:GetAttribute("CoinsReady") then "LOADING PLAYER PROFILE... saved progress pending"
+     elseif player:GetAttribute("CleaningReady")~=true then "RESTORING CLEANED SURFACE... cleaned ground pending"
+     elseif not root or not root:GetAttribute("PlanetControllerReady") then "PREPARING EQUIPMENT AND MOVEMENT..."
+     else "FINALIZING MISSION..."
+    self.detail.Text=if boot then tostring(boot) else economy
+    local terrainProgress=world and world:GetAttribute("Progress")
+    local measured=not boot and world and not world:GetAttribute("Ready") and type(terrainProgress)=="number" and terrainProgress>=0 and terrainProgress<=100
+    self.fill.Visible=measured==true
+    if measured then
+     self.fill.Size=UDim2.fromScale(math.max(.03,math.min(.97,terrainProgress/100)),1)
+    end
     if os.clock()-self.started>45 then
      self.dismiss.Visible=true
-     self.status.Text..="\nStill waiting. You can dismiss this screen; loading retries safely. If this persists, rejoin."
+     self.detail.Text="Still waiting. Your saved progress is protected. Rejoin if this persists."
     end
+    if os.clock()-(self.lastTip or self.started)>7 then
+     self.lastTip=os.clock();self.tipIndex=self.tipIndex%#tips+1;self.tip.Text=tips[self.tipIndex]
+    end
+    if not boot and not Theme.preferences().reducedMotion then
+     self.scanner.Position=UDim2.fromOffset(19+math.floor((os.clock()*15)%20),59)
+     self.moon.Rotation=math.sin(os.clock()*.14)*2
+    end
+   if not self.loaded then
+    local screen=self.root.AbsoluteSize
+    local mobile=screen.X<680
+    local moonSize=math.min(430,math.max(180,screen.X*.48),math.max(180,screen.Y*.54))
+    self.moon.Size=UDim2.fromOffset(moonSize,moonSize)
+    self.moon.Position=UDim2.new(if mobile then .5 else .64,-moonSize/2,if mobile then .27 else .13,0)
+    self.panel.Size=UDim2.new(1,-math.max(24,screen.X*.14),0,168)
+    self.panel.AnchorPoint=Vector2.new(.5,0)
+    self.panel.Position=UDim2.new(.5,0,1,-196)
+    self.brand.TextSize=if mobile then 27 else 46
+    self.brand.Position=UDim2.new(.07,0,if mobile then .045 else .18,0)
+    self.subtitle.Position=UDim2.new(.075,0,if mobile then .115 else .29,0)
+    self.operations.Position=UDim2.new(.075,0,if mobile then .17 else .35,0)
+   end
    end
    local step=player:GetAttribute("TutorialStep")
    panel.Visible=self.loaded==true and step~=nil and step<6 and hud.selected==nil

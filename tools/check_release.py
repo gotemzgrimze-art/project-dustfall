@@ -95,6 +95,7 @@ end,button=function(parent,name,text,size,position)
  local p=Instance.new('TextButton');p.Name=name;p.Text=text;p.Size=size;p.Position=position;p.Parent=parent;return p
 end,animate=function(object,properties) for key,value in properties do object[key]=value end end}
 modules.GlassComponents=Glass
+modules.LiquidGlassTheme={preferences=function() return {reducedMotion=false} end}
 ''')
 module('moon/client','ReleaseUI')
 parts.append(r'''
@@ -107,7 +108,8 @@ local welcome=modules.ReleaseUI.loading();welcome.root.AbsoluteSize=vec(360,640,
 advance(.1)
 assert(not welcome.loaded and welcome.status.Text:find('saved progress',1,true))
 advance(46)
-assert(welcome.dismiss.Visible and welcome.status.Text:find('Still waiting',1,true))
+assert(welcome.dismiss.Visible and welcome.detail.Text:find('Still waiting',1,true))
+welcome.dismiss.Activated:Fire();assert(welcome.panel.Visible~=false and welcome.moon.Visible==false)
 workspace:SetAttribute('DustfallBootError','Test terrain failure');advance(.3)
 assert(welcome.status.Text:find('failed',1,true))
 workspace:SetAttribute('DustfallBootError',nil)
@@ -115,7 +117,9 @@ guest:SetAttribute('CoinsReady',true);advance(.3)
 assert(welcome.status.Text:find('cleaned ground',1,true))
 guest:SetAttribute('CleaningReady',true);root:SetAttribute('PlanetControllerReady',true)
 guest:SetAttribute('TutorialStep',1);advance(.5)
-assert(welcome.loaded and welcome.tutorial.Visible)
+assert(not welcome.loaded and welcome.status.Text:find('FINALIZING',1,true))
+welcome.controllersReady=true;advance(.3)
+assert(welcome.loaded and welcome.tutorial.Visible and welcome.status.Text=='READY FOR DEPLOYMENT')
 services.UserInputService.TouchEnabled=true
 guest:SetAttribute('TutorialStep',2);guest:SetAttribute('TutorialCollected',4);advance(.3)
 assert(welcome.tutorial.Instruction.Text:find('Clean touch button',1,true) and welcome.tutorial.Instruction.Text:find('4 / 10',1,true))

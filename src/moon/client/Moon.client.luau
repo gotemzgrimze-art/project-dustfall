@@ -1,9 +1,9 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local player = Players.LocalPlayer
+local welcome=require(script.Parent.ReleaseUI).loading()
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("DustfallMoon")
 local Config = require(Shared.PlanetConfig)
-local welcome=require(script.Parent.ReleaseUI).loading()
 local Regions = require(Shared.PlanetRegionGenerator)
 local Surface = require(Shared.PlanetSurfaceUtilities)
 
@@ -43,6 +43,7 @@ local remote = Shared:WaitForChild("PlanetInput")
 local Camera = require(script.Parent.PlanetCameraController)
 Camera.start()
 require(script.Parent.PlanetMovementController).start(Camera,remote)
+welcome.controllersReady=true
 
 if RunService:IsStudio() and Config.StudioDiagnostics then
 	hud:checkpoints(remote)
