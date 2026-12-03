@@ -14,6 +14,10 @@ required={
  'ResearchLaboratory':{'ResearchLab_Door','ResearchLab_DoorGlass','ResearchLab_Hologram','ResearchLab_SampleChamber','__ImportPivot'},
  'DustProcessingFacility':{'Processing_CentrifugeRotor','Processing_RotorBlade','Processing_ConveyorBelt','Processing_Terminal','__ImportPivot'},
 }
+upright={'SolarPowerStation':('Solar_Foundation',False),
+         'DustStorageSilo':('Silo_TankCore',True),
+         'ResearchLaboratory':('ResearchLab_Foundation',False),
+         'DustProcessingFacility':('Processing_Foundation',False)}
 for name,row in manifest['models'].items():
  assert {'source','gameready'}<=set(row)
  assert required[name]<=set(row['gameready']['components']),name
@@ -21,6 +25,9 @@ for name,row in manifest['models'].items():
   data=row[tier];path=root/data['file'];assert path.is_file() and path.stat().st_size>1000
   scene=trimesh.load(path,force='scene')
   assert scene.geometry and np.isfinite(scene.bounds).all()
+  axis_part,tall=upright[name]
+  extents=scene.geometry[axis_part].extents
+  assert (extents[1]>extents[0])==tall,(name,tier,'cylinder up axis',extents)
   assert len(scene.geometry)<=110,(name,len(scene.geometry))
   assert sum(len(m.faces) for m in scene.geometry.values())==data['triangles']
   for node,mesh in scene.geometry.items():

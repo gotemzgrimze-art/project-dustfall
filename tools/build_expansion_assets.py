@@ -30,8 +30,10 @@ class Building:
   m.apply_translation(pos);self._mat(m,color);self.parts.append((node,m))
  def cyl(self,node,radius,height,pos,color,axis='y',sections=None):
   m=trimesh.creation.cylinder(radius=radius,height=height,sections=sections or (64 if self.high else 24))
-  if axis=='x': m.apply_transform(trimesh.transformations.rotation_matrix(math.pi/2,[0,0,1]))
-  elif axis=='z': m.apply_transform(trimesh.transformations.rotation_matrix(math.pi/2,[1,0,0]))
+  # trimesh cylinders are Z-up. Our authored station coordinates are Y-up.
+  if axis=='x': m.apply_transform(trimesh.transformations.rotation_matrix(math.pi/2,[0,1,0]))
+  elif axis=='y': m.apply_transform(trimesh.transformations.rotation_matrix(-math.pi/2,[1,0,0]))
+  elif axis!='z': raise ValueError('Unsupported cylinder axis: '+axis)
   m.apply_translation(pos);self._mat(m,color);self.parts.append((node,m))
  def _mat(self,m,color):
   rgba=COLORS[color]
