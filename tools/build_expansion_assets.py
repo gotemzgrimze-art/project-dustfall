@@ -49,7 +49,7 @@ class Building:
   return scene
 
 def rounded_tank(b):
- b.cyl('Silo_TankCore',5.0,17,(0,10,0),'Navy')
+ b.cyl('Silo_TankCore',1.5,17,(0,10,0),'Navy')
  b.cyl('Silo_GlassChamber',4.65,15.8,(0,10.4,0),'Glass')
  for y in (2,3.2,17.8,19):
   b.cyl('Silo_ClampingRing',5.45,.5,(0,y,0),'Metal')
@@ -97,97 +97,7 @@ def solar(b):
  for z in (-4.5,4.5):
   b.cyl('Solar_DeckPiston',.2,2,(0,1.8,z),'Metal')
 
-def lab(b):
- b.cyl('ResearchLab_Foundation',13.7,.9,(0,.5,0),'Navy')
- b.box('ResearchLab_Floor',(27,.55,22),(0,1.12,0),'White')
- b.box('ResearchLab_RearWall',(27,11.8,1.05),(0,7,10.5),'Navy')
- b.box('ResearchLab_SideWall',(1.05,11.8,20),(-13,7,0),'Navy')
- b.box('ResearchLab_SideWall',(1.05,11.8,20),(13,7,0),'Navy')
- b.box('ResearchLab_FrontLeft',(8.2,11.8,1.05),(-9.4,7,-10.5),'Navy')
- b.box('ResearchLab_FrontRight',(8.2,11.8,1.05),(9.4,7,-10.5),'Navy')
- b.box('ResearchLab_DoorHeader',(10,1.4,1.2),(0,12.1,-10.5),'White')
- # Rounded architectural bands cap the broad wall planes.
- for y in (2,12.4): b.box('ResearchLab_ExteriorTrim',(27.4,.35,1.25),(0,y,10.6),'White')
- for x in (-9,-3,3,9):
-  b.box('ResearchLab_WindowFrame',(4.8,6.4,.42),(x,7.6,10.15),'White')
-  b.box('ResearchLab_CurvedBlueGlass',(4.15,5.6,.16),(x,7.6,9.9),'Glass')
-  b.box('ResearchLab_WindowMullion',(.14,5.5,.1),(x,7.6,9.79),'Cyan')
-  b.box('ResearchLab_WindowSill',(5,.22,.45),(x,4.35,10.08),'Metal')
- b.box('ResearchLab_DoorFrame',(9.4,10.8,.65),(0,6.5,-10.88),'Metal')
- b.box('ResearchLab_Door',(4.4,8.7,.3),(0,6.5,-10.55),'White')
- b.box('ResearchLab_DoorGlass',(2.2,5.8,.12),(0,7,-10.35),'Glass')
- b.box('ResearchLab_DoorAccent',(.12,7,.08),(1.75,6.5,-10.25),'Cyan')
- # Interior work areas, archive hologram and containment equipment.
- b.box('ResearchLab_HoloTable',(7,.65,4.5),(0,2.1,-1),'Navy')
- b.cyl('ResearchLab_TableEmitter',1.2,.25,(0,2.55,-1),'Cyan')
- b.box('ResearchLab_Hologram',(5,.12,3),(0,4,-1),'Cyan')
- for x in (-9,-4,4,9):
-  b.box('ResearchLab_Workstation',(3,1.2,1.6),(x,2,-5),'White')
-  b.box('ResearchLab_Terminal',(2.4,1.4,.16),(x,3.1,-5.7),'Dark')
-  b.box('ResearchLab_TerminalDisplay',(2,.72,.08),(x,3.15,-5.82),'Cyan')
- b.cyl('ResearchLab_SampleChamber',1.25,3.5,(-9,3,-1),'Glass')
- b.cyl('ResearchLab_SampleStand',1.5,.38,(-9,1.5,-1),'Metal')
- for y in (2.2,4): b.cyl('ResearchLab_ChamberRing',1.4,.18,(-9,y,-1),'Orange')
- for x in (-11,11):
-  b.cyl('ResearchLab_StructuralColumn',.42,12,(x,7,0),'Metal')
-  b.cyl('ResearchLab_CyanColumnRing',.52,.2,(x,11,0),'Cyan')
- b.box('ResearchLab_Roof',(27.8,1.1,22.8),(0,13.2,0),'White')
- for z in (-8,-4,0,4,8): b.box('ResearchLab_RoofRib',(27.4,.22,.34),(0,13.85,z),'Metal')
- for x in (-8,8):
-  b.box('ResearchLab_VentBase',(4,1.2,4),(x,14.2,-2),'Navy')
-  for z in (-1,0,1): b.box('ResearchLab_VentSlat',(3.3,.16,.22),(x,14.9,-2+z),'Metal')
- b.cyl('ResearchLab_Antenna',.14,4,(0,16,8),'Metal')
- b.cyl('ResearchLab_AntennaBeacon',.38,.5,(0,18.2,8),'Cyan')
- b.box('ResearchLab_Sign',(8,1.5,.3),(0,12.8,11.35),'Navy')
- b.box('ResearchLab_SignGlow',(6.5,.2,.12),(0,13,11.55),'Cyan')
-
-def processing(b):
- b.cyl('Processing_Foundation',16,.9,(0,.5,0),'Navy')
- b.box('Processing_Floor',(31,.6,27),(0,1.05,0),'Metal')
- # Distinct housing blocks form a readable industrial silhouette.
- for x,w,h,d in ((-11,9,10,17),(0,14,15,21),(11,9,11,17)):
-  b.box('Processing_Housing',(w,h,d),(x,h/2+1.2,0),'Navy')
-  b.box('Processing_Armor',(w-.75,h-1.2,d-.8),(x,h/2+1.8,-.3),'White')
-  b.box('Processing_RoofRail',(w+.25,.42,d+.3),(x,h+1.5,0),'Metal')
-  b.box('Processing_RoofStripe',(w,.12,.2),(x,h+1.8,-d/2),'Orange')
- # Main centrifuge with separated, animatable ring, rotor and blades.
- b.cyl('Processing_CentrifugeShell',6.2,11,(0,6.8,0),'Navy')
- b.cyl('Processing_CentrifugeGlass',5.4,9,(0,7.3,0),'Glass')
- b.cyl('Processing_CentrifugeRotor',4.5,.8,(0,7.3,0),'Metal')
- b.cyl('Processing_RotorHub',1.4,2.1,(0,7.3,0),'Orange')
- for a in range(0,360,45):
-  t=math.radians(a);x,z=3.1*math.cos(t),3.1*math.sin(t)
-  b.box('Processing_RotorBlade',(2.7,.24,.6),(x,7.3,z),'Cyan',(0,-a,0))
- for y in (2.1,3,12.2):
-  b.cyl('Processing_CentrifugeRing',6.6,.34,(0,y,0),'Metal')
-  b.cyl('Processing_RingSafety',6.72,.13,(0,y+.22,0),'Orange')
- # Inlet pipes, pressure couplers, filter banks and output vessels.
- for side in (-1,1):
-  x=side*10
-  for z in (-6,-3,0,3,6):
-   b.cyl('Processing_IntakePipe',.3,8,(x,5,z),'Metal','y')
-   b.cyl('Processing_PipeCoupler',.45,.38,(x,2,z),'Orange')
-  for z in (-5,0,5):
-   b.cyl('Processing_FilterHousing',1.1,4,(side*12.2,6,z),'Navy')
-   b.cyl('Processing_FilterCore',.78,3.2,(side*12.2,6,z),'Cyan')
-  b.cyl('Processing_OutputVessel',1.8,5,(side*13.2,3.6,9),'Glass')
-  b.cyl('Processing_OutputCap',1.95,.5,(side*13.2,6.3,9),'Metal')
- # Enclosed transport/conveyor channel and entrance terminal.
- b.box('Processing_ConveyorBase',(13,1.1,4),(0,2,-11),'Navy')
- b.box('Processing_ConveyorBelt',(11,.16,3),(0,2.65,-11),'Dark')
- for x in (-4,-2,0,2,4): b.cyl('Processing_ConveyorRoller',.24,3,(x,2.8,-11),'Metal','z')
- b.box('Processing_Terminal',(6,3.2,.5),(0,3.2,-14),'Navy')
- b.box('Processing_TerminalDisplay',(4.6,1.6,.12),(0,3.8,-14.32),'Cyan')
- b.box('Processing_TerminalOrangeTrim',(6.1,.2,.56),(0,5,-14),'Orange')
- # Braced roof ducts and exhaust louvers.
- for x in (-13,-7,7,13):
-  b.cyl('Processing_SupportColumn',.46,9,(x,5.5,0),'Metal')
-  b.cyl('Processing_ColumnMarker',.57,.28,(x,9,0),'Cyan')
- for x in (-9,0,9):
-  b.box('Processing_ExhaustDuct',(3,1.4,5),(x,14,-2),'Navy')
-  for z in (-3,-2,-1,0): b.box('Processing_ExhaustLouver',(2.5,.14,.2),(x,14.8,z),'Metal')
- b.box('Processing_MainSign',(8,2,.3),(0,13.2,10.8),'Dark')
- b.box('Processing_SignGlow',(6,.18,.12),(0,13.5,11),'Cyan')
+from expansion_quality import lab, processing
 
 BUILDERS={'SolarPowerStation':solar,'DustStorageSilo':rounded_tank,'ResearchLaboratory':lab,'DustProcessingFacility':processing}
 
@@ -225,7 +135,7 @@ for name,builder in BUILDERS.items():
 lines=['-- Generated by tools/build_expansion_assets.py; used by the Studio import helper.','return {']
 for model,row in manifest['models'].items():
  game=row['gameready'];components=game['components']
- lines.append(f'\t{model}={{Model="{model}",Components={{')
+ lines.append(f'\t{model}={{Model="{model}",VisualRevision=2,Components={{')
  for comp in components: lines.append(f'\t\t["{comp}"]=true,')
  lines.append('\t},Bounds={')
  for comp,bounds in game['meshBounds'].items():

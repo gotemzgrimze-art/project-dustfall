@@ -83,7 +83,7 @@ function Import.expansion(modelName,recipe)
 	local pivot=Instance.new("Part");pivot.Name="ImportPivot";pivot.Size=Vector3.new(.1,.1,.1);pivot.Transparency=1
 	pivot.Anchored=true;pivot.CanCollide=false;pivot.CanTouch=false;pivot.CanQuery=false;pivot.CFrame=pivotFrame;pivot.Parent=model
 	model.PrimaryPart=pivot
-	model:SetAttribute("ImportedGameReady",true);model:SetAttribute("AssetSource",recipe.File or "assets/base_expansion")
+	model:SetAttribute("ImportedGameReady",true);model:SetAttribute("VisualRevision",recipe.VisualRevision or 1);model:SetAttribute("AssetSource",recipe.File or "assets/base_expansion")
 	model.Parent=assets
 	print("Prepared "..modelName.." under ServerStorage/DustfallBaseAssets; fallback stays active until this template exists.")
 end

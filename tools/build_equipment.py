@@ -72,6 +72,21 @@ def build(tier,high):
             for side in (-1,1):
                 add(f'LongEquipmentLamp{side}','StatusLights',lib.box([.045,.12,.7],(side*.81,.92,-.12)))
             add('ReinforcedDustSeal','SafetyTrim',lib.torus(.59,.045,loops,sections,'y',(0,-.22,-.96)))
+    # Visible tier progression with dedicated exposed mechanical assemblies.
+    if tier == 3:
+        for side in (-1, 1):
+            add(f'DualCyclonePod{side}', 'WhiteShell', lib.ring([(-.3,.16),(-.24,.23),(.2,.23),(.3,.15)], segments, 'y', (side*.62,.95,-.65)))
+            add(f'DualCycloneGlass{side}', 'ChamberGlass', lib.tube(.18,.02,.4,segments,'y',(side*.62,.95,-.65)))
+    if tier >= 4:
+        for side in (-1, 1):
+            add(f'ImpactGuard{side}', 'Mechanicals', lib.strut((side*.8,-.3,-1.5),(side*.8,.55,-.6),.065,segments//2))
+            add(f'SweptArmor{side}', 'WhiteShell', lib.strut((side*.7,.55,-.5),(side*.7,1.1,.4),.14,segments//2))
+    if tier == 5:
+        for side in (-1, 1):
+            add(f'HeavyPowerCell{side}', 'MotorHousing', lib.ring([(-.4,.18),(-.3,.29),(.3,.29),(.4,.18)],segments,'y',(side*.95,.75,.38)))
+            add(f'PowerCellHalo{side}', 'StatusLights', lib.torus(.25,.028,loops,sections,'y',(side*.95,1.05,.38)))
+    if tier == 2:
+        add('StreamlinedBackbone','WhiteShell',lib.strut((0,1.18,-.5),(0,1.18,.32),.12,segments//2))
     for _,_,m in shaped:
         m.update_faces(m.nondegenerate_faces())
         m.remove_unreferenced_vertices()

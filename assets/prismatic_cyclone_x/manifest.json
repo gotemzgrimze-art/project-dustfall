@@ -1,12 +1,12 @@
 {
-  "source_triangles": 65464,
-  "game_triangles": 10744,
+  "source_triangles": 71632,
+  "game_triangles": 11536,
   "game_meshes": {
     "WhiteShell_1": 1616,
-    "WhiteShell_2": 1640,
+    "WhiteShell_2": 1664,
     "Titanium_1": 1472,
-    "Titanium_2": 960,
-    "RGBRing": 768,
+    "Titanium_2": 1344,
+    "RGBRing": 1152,
     "Mechanicals": 1432,
     "SafetyTrim": 1536,
     "ChamberGlass": 384,

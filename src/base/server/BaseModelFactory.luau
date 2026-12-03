@@ -101,6 +101,22 @@ function Factory.stage(parent,definition,cf)
 	elseif definition.Id=="DustSilo" then
 		Factory.collider(model,Vector3.new(11,1,11),cf*CFrame.new(0,.5,0),"SiloFoundationCollision")
 		local tank=Factory.collider(model,Vector3.new(9,18,9),cf*CFrame.new(0,10,0),"SiloTankCollision");tank.Shape=Enum.PartType.Cylinder
+	elseif (definition.Id=="ResearchLab" or definition.Id=="ProcessingFacility") and model:FindFirstChild(definition.Model) and model:FindFirstChild(definition.Model):GetAttribute("VisualRevision")==2 then
+		Factory.collider(model,Vector3.new(26,.5,24),cf*CFrame.new(0,1.1,0),"ExpansionFloorCollision")
+		if definition.Id=="ResearchLab" then
+			for i=0,11 do
+				if i~=9 then
+					local angle=i*math.pi/6
+					Factory.collider(model,Vector3.new(6.25,10,.55),cf*CFrame.new(12*math.cos(angle),6.4,12*math.sin(angle))*CFrame.Angles(0,math.pi/2-angle,0),"PanoramicWallCollision")
+				end
+			end
+			Factory.collider(model,Vector3.new(24,.6,24),cf*CFrame.new(0,11.8,0),"ExpansionRoofCollision")
+		else
+			Factory.collider(model,Vector3.new(10.5,10,10.5),cf*CFrame.new(0,6.3,0),"CentrifugeCollision")
+			for _,side in {-1,1} do
+				Factory.collider(model,Vector3.new(4.2,9,4.2),cf*CFrame.new(side*9,6,5),"FilterCollision")
+			end
+		end
 	elseif definition.Id=="ResearchLab" or definition.Id=="ProcessingFacility" then
 		local width,depth,height
 		if definition.Id=="ResearchLab" then width,depth,height=25,20,12 else width,depth,height=29,25,15 end

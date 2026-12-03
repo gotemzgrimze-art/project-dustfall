@@ -7,7 +7,7 @@
       "gameplayBase": "assets/vacuum_equipment/MK5/Dustfall_MK5_GameReady.glb",
       "Source": {
         "path": "assets/cosmetics/Dustfall_PrismaticCyclone_Source.glb",
-        "triangles": 61792,
+        "triangles": 68320,
         "materials": 10,
         "components": [
           "AuxVent-1_0",
@@ -105,6 +105,10 @@
           "GripRib2",
           "GripRib3",
           "GripRib4",
+          "HeavyPowerCell-1",
+          "HeavyPowerCell1",
+          "ImpactGuard-1",
+          "ImpactGuard1",
           "LogoPlaque",
           "LongEquipmentLamp-1",
           "LongEquipmentLamp1",
@@ -112,6 +116,8 @@
           "OversizedTurbineCage",
           "PleatedFilter",
           "PowerButton",
+          "PowerCellHalo-1",
+          "PowerCellHalo1",
           "RGBRingSegment_00",
           "RGBRingSegment_01",
           "RGBRingSegment_02",
@@ -129,8 +135,11 @@
           "ReinforcementRail-1",
           "ReinforcementRail1",
           "SpunMotorHousing",
+          "StarterTopSpine",
           "StatusLens-1",
           "StatusLens1",
+          "SweptArmor-1",
+          "SweptArmor1",
           "TopTurbineLens",
           "TransparentShell",
           "Trigger",
@@ -138,14 +147,14 @@
           "WideHollowNozzle"
         ],
         "bounds": [
-          1.93,
+          2.48,
           2.705,
           3.156
         ]
       },
       "GameReady": {
         "path": "assets/cosmetics/Dustfall_PrismaticCyclone_GameReady.glb",
-        "triangles": 11888,
+        "triangles": 10912,
         "materials": 10,
         "components": [
           "ChamberGlass",
@@ -171,11 +180,10 @@
           "StatusLights",
           "Trigger",
           "Turbine",
-          "WhiteShell_1",
-          "WhiteShell_2"
+          "WhiteShell"
         ],
         "bounds": [
-          1.93,
+          2.48,
           2.705,
           3.156
         ]
@@ -187,7 +195,7 @@
       "gameplayBase": "assets/vacuum_equipment/MK5/Dustfall_MK5_GameReady.glb",
       "Source": {
         "path": "assets/cosmetics/Dustfall_BlackTitanium_Source.glb",
-        "triangles": 61744,
+        "triangles": 68272,
         "materials": 7,
         "components": [
           "AuxVent-1_0",
@@ -285,6 +293,10 @@
           "GripRib2",
           "GripRib3",
           "GripRib4",
+          "HeavyPowerCell-1",
+          "HeavyPowerCell1",
+          "ImpactGuard-1",
+          "ImpactGuard1",
           "LogoPlaque",
           "LongEquipmentLamp-1",
           "LongEquipmentLamp1",
@@ -292,13 +304,18 @@
           "OversizedTurbineCage",
           "PleatedFilter",
           "PowerButton",
+          "PowerCellHalo-1",
+          "PowerCellHalo1",
           "RearHub",
           "ReinforcedDustSeal",
           "ReinforcementRail-1",
           "ReinforcementRail1",
           "SpunMotorHousing",
+          "StarterTopSpine",
           "StatusLens-1",
           "StatusLens1",
+          "SweptArmor-1",
+          "SweptArmor1",
           "TitaniumCoolingFin_-1_0",
           "TitaniumCoolingFin_-1_1",
           "TitaniumCoolingFin_-1_2",
@@ -314,14 +331,14 @@
           "WideHollowNozzle"
         ],
         "bounds": [
-          1.93,
+          2.48,
           2.705,
           3.156
         ]
       },
       "GameReady": {
         "path": "assets/cosmetics/Dustfall_BlackTitanium_GameReady.glb",
-        "triangles": 11840,
+        "triangles": 10864,
         "materials": 7,
         "components": [
           "ChamberGlass",
@@ -343,11 +360,10 @@
           "TitaniumCoolingFin_1_3",
           "Trigger",
           "Turbine",
-          "WhiteShell_1",
-          "WhiteShell_2"
+          "WhiteShell"
         ],
         "bounds": [
-          1.93,
+          2.48,
           2.705,
           3.156
         ]
@@ -359,7 +375,7 @@
       "gameplayBase": "assets/vacuum_equipment/MK5/Dustfall_MK5_GameReady.glb",
       "Source": {
         "path": "assets/cosmetics/Dustfall_GoldenLunar_Source.glb",
-        "triangles": 61684,
+        "triangles": 68212,
         "materials": 7,
         "components": [
           "AuxVent-1_0",
@@ -460,6 +476,10 @@
           "GripRib2",
           "GripRib3",
           "GripRib4",
+          "HeavyPowerCell-1",
+          "HeavyPowerCell1",
+          "ImpactGuard-1",
+          "ImpactGuard1",
           "LogoPlaque",
           "LongEquipmentLamp-1",
           "LongEquipmentLamp1",
@@ -467,13 +487,18 @@
           "OversizedTurbineCage",
           "PleatedFilter",
           "PowerButton",
+          "PowerCellHalo-1",
+          "PowerCellHalo1",
           "RearHub",
           "ReinforcedDustSeal",
           "ReinforcementRail-1",
           "ReinforcementRail1",
           "SpunMotorHousing",
+          "StarterTopSpine",
           "StatusLens-1",
           "StatusLens1",
+          "SweptArmor-1",
+          "SweptArmor1",
           "TopTurbineLens",
           "TransparentShell",
           "Trigger",
@@ -481,14 +506,14 @@
           "WideHollowNozzle"
         ],
         "bounds": [
-          1.93,
+          2.48,
           2.705,
           3.156
         ]
       },
       "GameReady": {
         "path": "assets/cosmetics/Dustfall_GoldenLunar_GameReady.glb",
-        "triangles": 11780,
+        "triangles": 10804,
         "materials": 7,
         "components": [
           "ChamberGlass",
@@ -505,11 +530,10 @@
           "StatusLights",
           "Trigger",
           "Turbine",
-          "WhiteShell_1",
-          "WhiteShell_2"
+          "WhiteShell"
         ],
         "bounds": [
-          1.93,
+          2.48,
           2.705,
           3.156
         ]
@@ -521,7 +545,7 @@
       "gameplayBase": "assets/vacuum_equipment/MK5/Dustfall_MK5_GameReady.glb",
       "Source": {
         "path": "assets/cosmetics/Dustfall_FrozenCrystal_Source.glb",
-        "triangles": 61708,
+        "triangles": 68236,
         "materials": 7,
         "components": [
           "AuxVent-1_0",
@@ -625,6 +649,10 @@
           "GripRib2",
           "GripRib3",
           "GripRib4",
+          "HeavyPowerCell-1",
+          "HeavyPowerCell1",
+          "ImpactGuard-1",
+          "ImpactGuard1",
           "LogoPlaque",
           "LongEquipmentLamp-1",
           "LongEquipmentLamp1",
@@ -632,13 +660,18 @@
           "OversizedTurbineCage",
           "PleatedFilter",
           "PowerButton",
+          "PowerCellHalo-1",
+          "PowerCellHalo1",
           "RearHub",
           "ReinforcedDustSeal",
           "ReinforcementRail-1",
           "ReinforcementRail1",
           "SpunMotorHousing",
+          "StarterTopSpine",
           "StatusLens-1",
           "StatusLens1",
+          "SweptArmor-1",
+          "SweptArmor1",
           "TopTurbineLens",
           "TransparentShell",
           "Trigger",
@@ -646,14 +679,14 @@
           "WideHollowNozzle"
         ],
         "bounds": [
-          1.93,
+          2.48,
           2.705,
           3.156
         ]
       },
       "GameReady": {
         "path": "assets/cosmetics/Dustfall_FrozenCrystal_GameReady.glb",
-        "triangles": 11804,
+        "triangles": 10828,
         "materials": 7,
         "components": [
           "ChamberGlass",
@@ -673,11 +706,10 @@
           "StatusLights",
           "Trigger",
           "Turbine",
-          "WhiteShell_1",
-          "WhiteShell_2"
+          "WhiteShell"
         ],
         "bounds": [
-          1.93,
+          2.48,
           2.705,
           3.156
         ]
@@ -689,7 +721,7 @@
       "gameplayBase": "assets/vacuum_equipment/MK5/Dustfall_MK5_GameReady.glb",
       "Source": {
         "path": "assets/cosmetics/Dustfall_Meteorite_Source.glb",
-        "triangles": 61720,
+        "triangles": 68248,
         "materials": 6,
         "components": [
           "AuxVent-1_0",
@@ -787,6 +819,10 @@
           "GripRib2",
           "GripRib3",
           "GripRib4",
+          "HeavyPowerCell-1",
+          "HeavyPowerCell1",
+          "ImpactGuard-1",
+          "ImpactGuard1",
           "ImpactPlate_-1_0",
           "ImpactPlate_-1_1",
           "ImpactPlate_-1_2",
@@ -800,13 +836,18 @@
           "OversizedTurbineCage",
           "PleatedFilter",
           "PowerButton",
+          "PowerCellHalo-1",
+          "PowerCellHalo1",
           "RearHub",
           "ReinforcedDustSeal",
           "ReinforcementRail-1",
           "ReinforcementRail1",
           "SpunMotorHousing",
+          "StarterTopSpine",
           "StatusLens-1",
           "StatusLens1",
+          "SweptArmor-1",
+          "SweptArmor1",
           "TopTurbineLens",
           "TransparentShell",
           "Trigger",
@@ -814,14 +855,14 @@
           "WideHollowNozzle"
         ],
         "bounds": [
-          1.93,
+          2.48,
           2.705,
           3.156
         ]
       },
       "GameReady": {
         "path": "assets/cosmetics/Dustfall_Meteorite_GameReady.glb",
-        "triangles": 11816,
+        "triangles": 10840,
         "materials": 6,
         "components": [
           "ChamberGlass",
@@ -841,11 +882,10 @@
           "StatusLights",
           "Trigger",
           "Turbine",
-          "WhiteShell_1",
-          "WhiteShell_2"
+          "WhiteShell"
         ],
         "bounds": [
-          1.93,
+          2.48,
           2.705,
           3.156
         ]

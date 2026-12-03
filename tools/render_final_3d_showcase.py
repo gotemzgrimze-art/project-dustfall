@@ -13,7 +13,7 @@ import time
 
 import numpy as np
 import trimesh
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageChops, ImageOps
 
 from build_base import assemblies, render_faces, transform
 
@@ -87,8 +87,8 @@ def complete_base(base: trimesh.Scene, expansion: dict[str, trimesh.Scene], gara
     scene = trimesh.Scene()
     add_transformed(scene, base, "StarterBase", np.eye(4))
     positions = {
-        "SolarPowerStation": (-27, 0, 0),
-        "DustStorageSilo": (27, 0, 0),
+        "SolarPowerStation": (0, 0, 48),
+        "DustStorageSilo": (27, 0, -35),
         "ResearchLaboratory": (-34, 0, 30),
         "DustProcessingFacility": (34, 0, 30),
     }
@@ -166,7 +166,11 @@ def sheet(name: str, title: str, items: list[tuple[str, Image.Image]], columns: 
         draw.rounded_rectangle((x + 12, y + 6, x + card_w - 12, y + card_h - 8),
                                radius=16, fill=(22, 35, 50), outline=(50, 78, 100), width=2)
         art_h = card_h - 72
-        image.paste(raw.resize((card_w - 48, art_h), Image.Resampling.LANCZOS), (x + 24, y + 16))
+        # Fit the actual silhouette without stretching tall or wide models.
+        bounds = ImageChops.difference(raw.convert("RGB"), Image.new("RGB", raw.size, BACKGROUND)).getbbox()
+        cropped = raw.crop(bounds) if bounds else raw
+        art = ImageOps.contain(cropped, (card_w - 64, art_h - 16), Image.Resampling.LANCZOS)
+        image.paste(art, (x + (card_w-art.width)//2, y + 16 + (art_h-art.height)//2))
         draw.text((x + 24, y + card_h - 47), label, font=font(20, True), fill=WHITE)
     draw.text((42, 1034), footer, font=font(16), fill=MUTED)
     image.save(OUT / name, optimize=True)
@@ -181,7 +185,7 @@ def package():
     return archive
 
 
-def main(sample: bool = False, refresh_buildings: bool = False):
+def main(sample: bool = False, refresh_buildings: bool = False, resume: bool = False):
     OUT.mkdir(parents=True, exist_ok=True)
     start = time.monotonic()
     base_modules = load("base_station/Dustfall_Base_Modules_GameReady.glb")
@@ -235,7 +239,8 @@ def main(sample: bool = False, refresh_buildings: bool = False):
     index: list[tuple[str, str, str]] = []
     for key, scene in major.items():
         for angle, eye in VIEWS.items():
-            raw = render(scene, eye)
+            cached = OUT / f"{key}_{angle}.png"
+            raw = Image.open(cached).crop((60,95,1860,995)).resize((900,450)) if resume and cached.exists() else render(scene, eye)
             if angle == "FrontThreeQuarter":
                 front[key] = raw
             filename = f"{key}_{angle}.png"
@@ -247,7 +252,8 @@ def main(sample: bool = False, refresh_buildings: bool = False):
     for group, models in (("Vacuum skin", skins), ("Robot skin", robot_skins),
                           ("Astronaut accessories", suits), ("Base theme", themes)):
         for key, scene in models.items():
-            raw = render(scene, VIEWS["FrontThreeQuarter"])
+            cached = OUT / f"Cosmetic_{key}_FrontThreeQuarter.png"
+            raw = Image.open(cached).crop((60,95,1860,995)).resize((900,450)) if resume and cached.exists() else render(scene, VIEWS["FrontThreeQuarter"])
             front[key] = raw
             filename = f"Cosmetic_{key}_FrontThreeQuarter.png"
             hero(raw, key, f"{group} · existing GameReady GLB; runtime animation not simulated",
@@ -270,7 +276,8 @@ def main(sample: bool = False, refresh_buildings: bool = False):
     sheet("Base_Themes.png", "THREE MOON BASE THEMES",
           [(key, front[key]) for key in BASE_THEMES], 3)
     full = complete_base(base, expansions, garage)
-    raw = render(full, (1.0, .8, -1.1), (1200, 600))
+    cached_base = OUT / "Complete_Moon_Base.png"
+    raw = Image.open(cached_base).crop((60,95,1860,995)) if resume and cached_base.exists() else render(full, (1.0, .8, -1.1), (1200, 600))
     hero(raw, "Complete Moon Base / authored slot-one offsets",
          "Starter station + four expansions + Robot Garage · tangent-plane preview, terrain curvature omitted",
          OUT / "Complete_Moon_Base.png")

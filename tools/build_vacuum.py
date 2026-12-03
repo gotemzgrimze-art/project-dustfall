@@ -142,8 +142,8 @@ def grip(segments,layers):
     return mesh(v,f)
 
 def build(high):
-    seg=128 if high else 64
-    major,minor=(112,14) if high else (32,6)
+    seg=128 if high else 48
+    major,minor=(112,14) if high else (24,5)
     parts=[]
     def add(name,group,m):
         m.update_faces(m.nondegenerate_faces())
@@ -220,6 +220,7 @@ def build(high):
     # Solid logo plaque and a UV mapped original wordmark are editable objects.
     add('LogoPlaque','WhiteShell',box([.018,.14,.34],[.478,.48,-.02]))
     add('DustfallWordmark','LogoPlate',box([.008,.13,.33],[.49,.48,-.02]))
+    add('StarterTopSpine', 'WhiteShell', strut((0,1.08,-.16),(0,1.08,.32),.065,seg//2))
     return parts
 
 def texture():

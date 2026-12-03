@@ -45,8 +45,9 @@ function Service.attach(plot,definition,cf)
 	if definition.Id~="ResearchLab" and definition.Id~="ProcessingFacility" then return end
 	local lab=definition.Id=="ResearchLab"
 	local kind=if lab then "Research" else "Processing"
-	local anchor=at(plot.model,kind.."TerminalAnchor",cf*CFrame.new(0,3,-7),Vector3.new(2.4,2.4,.3),Color3.fromRGB(50,78,100))
-	local screen=at(plot.model,kind.."TerminalDisplay",cf*CFrame.new(0,3,-7.18),Vector3.new(2,.9,.08),Color3.fromRGB(93,212,208))
+	local terminalZ=if lab then -7 else -13
+	local anchor=at(plot.model,kind.."TerminalAnchor",cf*CFrame.new(0,3,terminalZ),Vector3.new(2.4,2.4,.3),Color3.fromRGB(50,78,100))
+	local screen=at(plot.model,kind.."TerminalDisplay",cf*CFrame.new(0,3,terminalZ-.18),Vector3.new(2,.9,.08),Color3.fromRGB(93,212,208))
 	screen.Material=Enum.Material.Neon
 	local prompt=Instance.new("ProximityPrompt")
 	prompt.Name,prompt.ActionText,prompt.ObjectText="Open"..kind,if lab then "Open Discovery Archive" else "Manage Processing Contracts",if lab then "DUSTFALL RESEARCH" else "DUST PROCESSING"

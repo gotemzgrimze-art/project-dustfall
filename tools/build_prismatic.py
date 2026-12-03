@@ -129,6 +129,10 @@ def build(high):
     add('Trigger','Trigger',grip(32 if high else 8,10 if high else 3).apply_scale([.38,.28,.38]).apply_translation([0,.05,-.18]))
     add('DustFill','DustFill',ring([(-.39,0),(-.39,.395),(.39,.395),(.39,0)],seg,'y',(0,-.02,-.86)))
     add('IdentityPlaque','LogoPlate',box([.012,.16,.40],(.715,.73,.03)))
+    for side in (-1, 1):
+        add(f'SculptedHaloMount{side}', 'WhiteShell', box((.1,.25,.55),(side*.68,.72,.36)))
+    add('OuterFloatingHalo', 'RGBRing', torus(.78,.026,loops,sections,'z',(0,.75,.68)))
+    add('HaloTitaniumBacking', 'Titanium', torus(.81,.018,loops,sections,'z',(0,.75,.65)))
     return parts
 
 def export(parts,high,label):
