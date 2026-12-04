@@ -111,19 +111,57 @@ assert(smooth:RemoveCell(256,256,function(q)
  return q
 end))
 local live=folder:GetChildren()[1].Mesh
-local roof,wall=0,0
+local roof,slope=0,0
 for _,face in live.faces do
  local a,b,c=live.vertices[face[1]],live.vertices[face[2]],live.vertices[face[3]]
  local n=(b-a):Cross(c-a)
- if math.abs(n.Y)>1e-8 then roof+=math.abs(n.Y)/2 else wall+=n.Magnitude/2 end
+ roof+=math.abs(n.Y)/2
+ if math.abs(n.Y)>1e-8 and math.max(a.Y,b.Y,c.Y)-math.min(a.Y,b.Y,c.Y)>1e-4 then slope+=1 end
 end
-assert(roof>=.75 and roof<.8 and wall>0,"Partial redraw must preserve occupied dust and expose rounded thickness")
+assert(roof>=.75 and roof<.98 and slope>0,"Shoulder must preserve unapproved dust and leave a sloped opening")
 smooth:Destroy()
 local smoothFallback=Backend.wedges({footprint},folder)
 assert(smoothFallback:RemoveCell(256,256,function(q) q.mask=0x0660;return q end))
 assert(#folder:GetDescendants()>4)
 smoothFallback:Destroy()
 print("PASS: mesh and wedge backends redraw a fractional hole locally with no excess area removed")
+local Contour=modules.DustContour
+local masks=State.new()
+masks:cover(3,255,256,0x00f0)
+masks:cover(3,256,256,0x00f0)
+assert(modules.DustGrid.address(3,255,256)~=modules.DustGrid.address(3,256,256))
+local function edgeAndCoverage(x)
+ local points={}
+ local area,count=0,0
+ local q=Contour.prepare(masks,quad(x,256,1))
+ Contour.draw(q,function(a,b,c)
+  local cross=(b-a):Cross(c-a)
+  assert(cross.Magnitude>1e-8)
+  if math.abs(cross.Y)>1e-8 then
+   area+=math.abs(cross.Y)/2
+   -- Project onto the floor and test that the one-sample throat actually
+   -- leaves rock visible, rather than only storing a connected mask.
+   local point=vec(x+.41,0,256+.375)
+   local function sign(p,r)
+    return (r.X-p.X)*(point.Z-p.Z)-(r.Z-p.Z)*(point.X-p.X)
+   end
+   local u,v,w=sign(a,b),sign(b,c),sign(c,a)
+   assert(not ((u>=0 and v>=0 and w>=0) or (u<=0 and v<=0 and w<=0)),"The bevel paved over a narrow clear lane")
+  end
+  count+=1
+  for _,p in {a,b,c} do
+   assert(p.Y>=600-1e-7 and p.Y<=600.65+1e-7)
+   if math.abs(p.X-256)<1e-8 then points[string.format("%.7f %.7f",p.Y,p.Z)]=true end
+  end
+ end)
+ assert(area>=.75 and area<.99 and count<=256)
+ return points
+end
+local left,right=edgeAndCoverage(255),edgeAndCoverage(256)
+assert(next(left))
+for p in left do assert(right[p],"Right chunk is missing a shoulder vertex at the seam") end
+for p in right do assert(left[p],"Left chunk is missing a shoulder vertex at the seam") end
+print("PASS: contour shoulder leaves a one-sample rock opening and agrees on both sides of a chunk seam")
 print("NOT TESTED: native rendered appearance, GPU updates, memory allocation limits, terrain seams or device frame rate")
 ''')
 with tempfile.TemporaryDirectory(prefix='dustfall-visual-check-') as directory:

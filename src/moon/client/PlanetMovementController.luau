@@ -11,6 +11,7 @@ function Movement.start(cameraController,remote)
 	local player = Players.LocalPlayer
 	local controls = require(player.PlayerScripts:WaitForChild("PlayerModule")):GetControls()
 	local jumpHeld,focused = false,true
+	local elapsed,lastMovement = 0,Vector3.zero
 	Actions:BindActionAtPriority("DustfallNormalJump",function(_,state)
 		if state==Enum.UserInputState.Begin and not jumpHeld and not Input:GetFocusedTextBox() and focused then
 			jumpHeld=true
@@ -20,14 +21,20 @@ function Movement.start(cameraController,remote)
 	end,true,3000,Enum.KeyCode.Space,Enum.KeyCode.ButtonA)
 	Actions:SetTitle("DustfallNormalJump","Jump")
 	Actions:SetPosition("DustfallNormalJump",UDim2.new(1,-150,1,-160))
-	Input.WindowFocusReleased:Connect(function() focused=false; jumpHeld=false; remote:FireServer("Move",Vector3.zero) end)
+	Input.WindowFocusReleased:Connect(function()
+		focused,jumpHeld=false,false
+		if lastMovement.Magnitude>0 then remote:FireServer("Move",Vector3.zero) end
+		elapsed,lastMovement=0,Vector3.zero
+	end)
 	Input.WindowFocused:Connect(function() focused=true end)
-	local elapsed,lastMovement = 0,Vector3.zero
 	RunService:BindToRenderStep("DustfallMoonCameraAndInput",Enum.RenderPriority.Camera.Value+1,function(dt)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if not root or not root:GetAttribute("PlanetControllerReady") or not humanoid or humanoid.Health<=0 then return end
+		if not root or not root:GetAttribute("PlanetControllerReady") or not humanoid or humanoid.Health<=0 then
+			elapsed,lastMovement,jumpHeld=0,Vector3.zero,false
+			return
+		end
 		cameraController.step(root,dt)
 		local up = Surface.up(root.Position)
 		local forward = Surface.forward(workspace.CurrentCamera.CFrame.LookVector,up)

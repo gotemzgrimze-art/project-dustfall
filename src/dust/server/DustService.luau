@@ -100,10 +100,11 @@ function Service.sweepPath(path,radius,limit,eligible,actor)
 			if step>math.min(8,radius*2) or length>8 then return {} end
 			local start=directions[index-1]
 			local span=direction-start
-			table.insert(segments,{start,span,span:Dot(span)})
+			table.insert(segments,{start,span,span:Dot(span),length-step,step})
 		end
 	end
-	if #segments==0 then segments[1]={directions[1],Vector3.zero,0} end
+	if #segments==0 then segments[1]={directions[1],Vector3.zero,0,0,0} end
+	local distribute=actor.kind=="Manual" and length>=0.65
 	local scale=Planet.Radius
 	local nearby={}
 	local max=Config.CellsPerFace
@@ -117,6 +118,7 @@ function Service.sweepPath(path,radius,limit,eligible,actor)
 			xmin,xmax=math.min(xmin,x),math.max(xmax,x)
 			ymin,ymax=math.min(ymin,y),math.max(ymax,y)
 		end
+		if xmin==math.huge then continue end
 		local pad=radius*1.17+0.5
 		for y=math.max(0,math.floor(ymin-pad)),math.min(max-1,math.floor(ymax+pad)) do
 			for x=math.max(0,math.floor(xmin-pad)),math.min(max-1,math.floor(xmax+pad)) do
@@ -136,13 +138,43 @@ function Service.sweepPath(path,radius,limit,eligible,actor)
 					end
 					local edge=radius*(0.978+0.022*math.noise(direction.X*281,direction.Y*281,direction.Z*281))
 					if best<edge^2 then
-						table.insert(nearby,{face,x,y,flag,best+(1-t)*0.045,direction,t,segmentIndex})
+						local sample={face,x,y,flag,best+(1-t)*0.045,direction,t,segmentIndex}
+						if distribute then
+							local segment=segments[segmentIndex]
+							sample[9]=math.floor(math.sqrt(best)/0.48)
+							sample[10]=math.floor((segment[4]+segment[5]*t)/0.55)
+						end
+						table.insert(nearby,sample)
 					end
 				end
 			end
 		end
 	end
-	table.sort(nearby,function(a,b) return a[5]<b[5] end)
+	local function nearer(a,b)
+		if a[5]~=b[5] then return a[5]<b[5] end
+		if a[1]~=b[1] then return a[1]<b[1] end
+		if a[2]~=b[2] then return a[2]<b[2] end
+		if a[3]~=b[3] then return a[3]<b[3] end
+		return a[4]<b[4]
+	end
+	table.sort(nearby,nearer)
+	if distribute then
+		-- Spend the center band along the path before widening it. Inside
+		-- each band, give each arc bucket a turn before spending on its
+		-- second sample. Sparse coverage still comes from authorized bits.
+		local counts={}
+		for _,sample in nearby do
+			local key=sample[9]*32+sample[10]
+			local ordinal=(counts[key] or 0)+1
+			counts[key]=ordinal
+			sample[11]=ordinal
+		end
+		table.sort(nearby,function(a,b)
+			if a[9]~=b[9] then return a[9]<b[9] end
+			if a[11]~=b[11] then return a[11]<b[11] end
+			return nearer(a,b)
+		end)
+	end
 	local removed,group,byKey={},{},{}
 	local approved=0
 	for _,sample in nearby do

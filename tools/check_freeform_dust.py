@@ -111,6 +111,33 @@ local function printTriangle(mode,a,b,c)
   mode,a.X,a.Y,a.Z,b.X,b.Y,b.Z,c.X,c.Y,c.Z))
 end
 
+-- One MK1 credit at 18 studs/s spans approximately 3.6 studs.
+-- Exercise the real capped allocator on a straight and a diagonal interval.
+for _,rise in {0,0.8} do
+ Service.state=State.new()
+ local x,y=250.5,256.38
+ local extent=math.sqrt(1.54^2-rise^2)
+ local path={}
+ for i=0,4 do
+  path[i+1]=ground(3,x+extent*i/4,y+rise*i/4)
+ end
+ local beforeBudget=Service.state.coverage
+ local result=Service.sweepPath(path,2.5,1,nil,actor)
+ assert(#result==1 and Service.state.coverage-beforeBudget==1)
+ local sections={}
+ Grid.eachChange(result,function(f,cx,cy,mask)
+  assert(f==3)
+  for bit=0,15 do
+   if bit32.band(mask,2^bit)==0 then continue end
+   local xx=cx+(bit%4+.5)/4-x
+   local yy=cy+(math.floor(bit/4)+.5)/4-y
+   local progress=(xx*extent+yy*rise)/(extent^2+rise^2)
+   sections[math.clamp(math.floor(progress*4),0,3)]=true
+  end
+ end)
+ for i=0,3 do assert(sections[i],"Fast one-credit stroke bunched up and skipped an arc section") end
+end
+print("PASS: straight and diagonal full-speed MK1 intervals distribute exactly one Dust over the full stroke")
 -- A bent path between credit ticks must clean the turn instead of the
 -- midpoint of a chord joining its endpoints.
 Service.state=State.new()
@@ -290,7 +317,7 @@ if args.preview or args.verification_dir:
                 x,y=project((0,600,20))
                 draw.line((x,y,x+1,y-13), fill="#69d1ce", width=2)
                 draw.text((x+9,y-6),"Chunk border",font=small,fill="#a8dcd9")
-            draw.text((x0, 522), "0.65 stud mean depth" if mode=="legacy" else "0.90 stud mean depth · rounded cut edges",
+            draw.text((x0, 522), "0.65 stud mean depth" if mode=="legacy" else "0.90 stud mean depth · tapered shoulders",
                       font=small, fill="#c2cfd7")
         output.parent.mkdir(parents=True, exist_ok=True)
         image.save(output)

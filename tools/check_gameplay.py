@@ -102,8 +102,10 @@ local stopBrokenObserver=serverDust.subscribe(function() error("Injected observe
 local before=serverDust.state.version
 tool.Activated:Fire()
 local finished=0
+local sawBrushHint=false
 frames(2.5,function(i)
  -- Move through new dust instead of repeatedly aiming at an exhausted cell.
+ sawBrushHint=sawBrushHint or tool:GetAttribute("BrushBudgetLimited")==true
  move(a,rootA,vec((i%120)*.002,1,0).Unit)
 end)
 finished=a:GetAttribute("Dust")
@@ -121,7 +123,9 @@ for id,chunk in serverDust.state.partial do
 end
 assert(first.state.coverage==serverDust.state.coverage and second.state.coverage==serverDust.state.coverage)
 assert(next(first.dirty)==nil,"Fine-cell collection should not rebuild a whole face")
+assert(sawBrushHint,"Fast budget-limited cleaning should explain why the cut may narrow")
 tool.Deactivated:Fire()
+assert(tool:GetAttribute("BrushBudgetLimited")~=true)
 before=serverDust.state.version; frames(.5)
 assert(serverDust.state.version==before)
 local sound=tool.Handle.VacuumNozzle:FindFirstChildOfClass("Sound")
@@ -382,7 +386,9 @@ for cycle=1,2 do
 end
 print("PASS: actual spawn handlers replace old tools on two character resets while preserving the same inventory and Coins")
 local movement=modules.PlanetMovementController
+a.Character.HumanoidRootPart.NetworkOwner=a
 movement.attach(a,a.Character); movement.attach(a,a.Character)
+assert(a.Character.HumanoidRootPart.NetworkOwner==nil,"Movement root must remain server-owned")
 local activeRoot=a.Character.HumanoidRootPart
 local motionHumanoid=a.Character:FindFirstChildOfClass("Humanoid")
 Enum.HumanoidStateType={Running="Running",Jumping="Jumping",Freefall="Freefall",Landed="Landed"}
@@ -521,6 +527,47 @@ assert(animate.Enabled and #tracks==5)
 for _,track in tracks do assert(track.dead) end
 avatarScript:Destroy()
 print("PASS: actual avatar bridge retains avatar idle, switches walk/run/jump/fall once per transition and releases tracks when character readiness ends")
+''')
+parts.append(r'''
+-- Production client sender with virtual raw input and RemoteEvent capture.
+local scripts=a.PlayerScripts
+scripts.properties.PlayerModule="PlayerModule"
+local raw=Vector3.zero
+modules.PlayerModule={GetControls=function()
+ return {GetMoveVector=function() return raw end}
+end}
+Enum.RenderPriority={Camera={Value=200}}
+local sendFrame
+function services.RunService:BindToRenderStep(_,_,callback) sendFrame=callback end
+function services.ContextActionService:BindActionAtPriority(name,callback,touch,_,...)
+ self:BindAction(name,callback,touch,...)
+end
+services.UserInputService.WindowFocused=signal()
+workspace.CurrentCamera={CFrame=animationRoot.CFrame}
+local sent={}
+local moveRemote={FireServer=function(_,name,value) table.insert(sent,{name,value}) end}
+animationRoot:SetAttribute("PlanetControllerReady",true)
+''')
+source=(root/'src/moon/client/PlanetMovementController.luau').read_text()
+parts.append('local inputClient=(function()\n'+source+'\nend)()')
+parts.append(r'''
+inputClient.start({step=function() end},moveRemote)
+raw=vec(.4,0,0);sendFrame(.04)
+assert(#sent==1 and math.abs(sent[1][2].Magnitude-.4)<1e-6)
+raw=Vector3.zero;sendFrame(.001)
+assert(#sent==2 and sent[2][2].Magnitude==0,"W release waited for the 30 Hz accumulator")
+sendFrame(.04);assert(#sent==2,"Idle emitted repeated stop packets")
+raw=vec(1,0,0);sendFrame(.04)
+services.UserInputService.WindowFocusReleased:Fire()
+sendFrame(.04)
+assert(#sent==4 and sent[4][2].Magnitude==0,"Focus release emitted zero or multiple stops")
+services.UserInputService.WindowFocused:Fire()
+sendFrame(.04);assert(#sent==5)
+animationRoot:SetAttribute("PlanetControllerReady",false);sendFrame(.04)
+assert(#sent==5)
+animationRoot:SetAttribute("PlanetControllerReady",true)
+raw=Vector3.zero;sendFrame(.001);assert(#sent==5,"Stale movement survived character readiness")
+print("PASS: production input sender preserves analog magnitude, releases immediately, sends one focus stop and clears stale input on avatar unavailability")
 ''')
 with tempfile.TemporaryDirectory(prefix='dustfall-gameplay-check-') as directory:
     harness=Path(directory)/'check.luau'

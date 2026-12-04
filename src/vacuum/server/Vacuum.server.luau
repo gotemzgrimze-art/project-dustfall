@@ -42,7 +42,15 @@ Progression.start()
 Cosmetics.start()
 Events.start()
 
+local function clearBrushHint(state)
+	state.brushHintUntil=nil
+	if state.tool and state.tool:GetAttribute("BrushBudgetLimited")==true then
+		state.tool:SetAttribute("BrushBudgetLimited",false)
+	end
+end
+
 local function stop(state)
+	clearBrushHint(state)
 	state.active,state.tokens,state.brushTrace=false,0,nil
 	state.rateSince=os.clock()
 	if state.tool then state.tool:SetAttribute("SuctionActive",false) end
@@ -155,7 +163,8 @@ RunService.PreSimulation:Connect(function(dt)
 			state.rateSince=now
 			state.tokens=Budget.advance(state.tokens,activeElapsed,Progression.rate(player,definition.Rate),active,.15)
 		end
-		if not active then state.brushTrace=nil; continue end
+		if not active then state.brushTrace=nil;clearBrushHint(state);continue end
+		if state.brushHintUntil and now>=state.brushHintUntil then clearBrushHint(state) end
 		if not collect and now-(state.brushSampleAt or -math.huge)<1/30 then continue end
 		state.brushSampleAt=now
 		local up=(root.Position-Planet.Center).Unit
@@ -188,11 +197,12 @@ RunService.PreSimulation:Connect(function(dt)
 		end
 		local length=0
 		for index=#trace,2,-1 do
-			length+=(trace[index].position-trace[index-1].position).Magnitude
-			if length>8 then
+			local step=(trace[index].position-trace[index-1].position).Magnitude
+			if length+step>8 then
 				trace=table.move(trace,index,#trace,1,{})
 				break
 			end
+			length+=step
 		end
 		state.brushTrace=trace
 		if not collect or state.tokens<1 then continue end
@@ -202,6 +212,7 @@ RunService.PreSimulation:Connect(function(dt)
 			math.min(math.floor(state.tokens),Inventory.room(player)),state.nozzle.WorldCFrame.LookVector)
 		if eventAmount>0 then
 			state.brushTrace=nil
+			clearBrushHint(state)
 			state.tokens-=eventAmount
 			Inventory.collect(player,eventAmount)
 			Progression.collected(player,eventAmount)
@@ -211,7 +222,8 @@ RunService.PreSimulation:Connect(function(dt)
 		state.brushTrace={node}
 		local path={}
 		for index,sample in trace do path[index]=sample.position end
-		local removed=Dust.sweepPath(path,definition.Radius,math.min(math.floor(state.tokens),Inventory.room(player)),function(point,t,index)
+		local budget=math.min(math.floor(state.tokens),Inventory.room(player))
+		local removed=Dust.sweepPath(path,definition.Radius,budget,function(point,t,index)
 			local start=trace[index]
 			local finish=trace[index+1] or start
 			local sampleOrigin=start.origin:Lerp(finish.origin,t)
@@ -224,6 +236,10 @@ RunService.PreSimulation:Connect(function(dt)
 			return not obstruction or (obstruction.Position-point).Magnitude<0.5
 		end,{player=player,kind="Manual"})
 		if #removed>0 then
+			if #removed==budget and length>=1.35 and Inventory.room(player)>#removed then
+				state.brushHintUntil=now+0.35
+				if state.tool:GetAttribute("BrushBudgetLimited")~=true then state.tool:SetAttribute("BrushBudgetLimited",true) end
+			end
 			state.tokens-=#removed
 			Inventory.collect(player,#removed)
 			Missions.collected(player,#removed)

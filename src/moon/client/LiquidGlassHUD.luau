@@ -46,7 +46,10 @@ function HUD:refresh()
 	self.progressTitle.Text=if self.loading~=nil then "PREPARING MOON" else values.progressTitle
 	self.progressValue.Text=if self.loading~=nil then string.format("%d%%",self.loading) else values.progressText
 	self.zoneBar(if self.loading~=nil then self.loading/100 else values.progress,false)
-	self.status.Text=if self.baseNotice and os.clock()<self.baseNotice.untilTime then self.baseNotice.text else (self.map and self.map:guidance()) or self.worldStatus or "WASD · Space to jump · Right-drag to look"
+	local cleaningHint=tool and not values.full and tool:GetAttribute("SuctionActive")==true
+		and tool:GetAttribute("BrushBudgetLimited")==true and "Slow down for a wider clean"
+	self.status.Text=if self.baseNotice and os.clock()<self.baseNotice.untilTime then self.baseNotice.text
+		else (self.map and self.map:guidance()) or cleaningHint or self.worldStatus or "WASD · Space to jump · Right-drag to look"
 	if self.selected=="Base" and self.baseText then
 		local config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
 		local rows={}
