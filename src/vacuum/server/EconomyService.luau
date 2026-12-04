@@ -620,7 +620,8 @@ function Economy.close(player)
  operation.success,operation.reason=result~=nil,if result then nil else reason or "Deadline"
  operation.done=true
  closeResults[player]=operation
- if result then
+ -- A different durable lease makes this snapshot permanently unwritable.
+ if result or reason=="SessionLost" then
   if accounts[player]==account then accounts[player]=nil end
  else
   -- Keep frozen inventory/masks/cargo until a confirmed retry. Never release

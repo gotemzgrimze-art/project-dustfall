@@ -10,11 +10,15 @@ local fallback={
 	R6={Idle=180435571,Walk=180426354,Run=180426354,Jump=125750702,Fall=180436148},
 }
 local current
+local retryAnimator,retryAt
+local function discard(tracks,clips)
+	for _,track in tracks do track:Stop(0);track:Destroy() end
+	for _,clip in clips do clip:Destroy() end
+end
 local function release()
 	if not current then return end
-	for _,track in current.tracks do track:Stop(0);track:Destroy() end
-	for _,clip in current.clips do clip:Destroy() end
-	if current.animate and current.animate.Parent then current.animate.Enabled=current.enabled end
+	discard(current.tracks,current.clips)
+	if current.enabled and current.animate.Parent then current.animate.Enabled=true end
 	current=nil
 end
 
@@ -38,8 +42,14 @@ local function load(character,humanoid,animator)
 			tracks[name]=track
 		else
 			clip:Destroy()
+			if name~="Land" then
+				discard(tracks,clips)
+				retryAnimator,retryAt=animator,os.clock()+2
+				return
+			end
 		end
 	end
+	retryAnimator,retryAt=nil,nil
 	local enabled=animate and animate:IsA("LocalScript") and animate.Enabled
 	if enabled then
 		animate.Enabled=false
@@ -47,7 +57,7 @@ local function load(character,humanoid,animator)
 			if track.Priority==Enum.AnimationPriority.Core then track:Stop(0.12) end
 		end
 	end
-	current={character=character,tracks=tracks,clips=clips,animate=animate,enabled=enabled}
+	current={character=character,animator=animator,tracks=tracks,clips=clips,animate=animate,enabled=enabled}
 end
 
 local update=Run.Heartbeat:Connect(function()
@@ -57,11 +67,14 @@ local update=Run.Heartbeat:Connect(function()
 	local animator=humanoid and humanoid:FindFirstChildOfClass("Animator")
 	if not root or not root:GetAttribute("PlanetControllerReady") or not animator or humanoid.Health<=0 then
 		release()
+		retryAnimator,retryAt=nil,nil
 		return
 	end
-	if not current or current.character~=character or current.animate~=character:FindFirstChild("Animate") then
+	if not current or current.character~=character or current.animator~=animator or current.animate~=character:FindFirstChild("Animate") then
 		release()
+		if retryAnimator==animator and os.clock()<retryAt then return end
 		load(character,humanoid,animator)
+		if not current then return end
 	end
 	local speed=Surface.tangent(root.AssemblyLinearVelocity,Surface.up(root.Position)).Magnitude
 	local motion=root:GetAttribute("PlanetMotion") or (if root:GetAttribute("Grounded") then "Running" else "Freefall")

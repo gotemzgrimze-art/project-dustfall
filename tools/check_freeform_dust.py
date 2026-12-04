@@ -36,6 +36,14 @@ local function ground(face,x,y)
  return planet.Center+Grid.direction(face,x,y)*planet.Radius
 end
 local actor={kind="Manual",player={}}
+local entry=ground(3,255,255)
+for _,kind in {"Robot","Manual"} do
+ local beforeRestore={player=actor.player,kind=kind}
+ assert(#Service.sweep(entry,nil,2.5,1,nil,beforeRestore)==0)
+ assert(#Service.cleanAt(entry,2.5,1,nil,beforeRestore)==0)
+end
+assert(Service.state.version==0 and Service.state.coverage==0)
+Service.setAuthority(function(player) return player==actor.player end)
 local profile=Cleaning.mark(Cleaning.read(nil),{{3,2,2}},"Manual")
 local legacy=Cleaning.read(profile)
 assert(legacy.version==1 and Cleaning.surface(legacy).units==1)

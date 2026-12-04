@@ -71,6 +71,10 @@ modules.VacuumConfig.SuctionSoundId="test-fixture://suction"
 ''')
 entry('dust/server','DustLayer.server')
 entry('vacuum/server','Vacuum.server')
+module('dust/shared','SurfaceCoordinates')
+module('dust/shared','MapLandmarks')
+module('dust/server','CleaningStatisticsService')
+entry('dust/server','Exploration.server')
 entry('vacuum/client','Vacuum.client')
 parts.append(r'''
 advance(.01)
@@ -510,7 +514,11 @@ local avatarClip=Instance.new("Animation");avatarClip.AnimationId="fixture://ava
 local animator=animationHumanoid:FindFirstChildOfClass("Animator")
 local tracks={}
 function animator:GetPlayingAnimationTracks() return {} end
+local failWalk=true
+local attemptsAtLoad=0
 function animator:LoadAnimation(clip)
+ attemptsAtLoad+=1
+ if failWalk and clip.AnimationId=="rbxassetid://507777826" then error("Transient animator failure") end
  local track={id=clip.AnimationId,plays=0,stops=0,dead=false}
  function track:Play() self.plays+=1 end
  function track:Stop() self.stops+=1 end
@@ -527,6 +535,9 @@ parts.append(r'''
 local heartbeat=services.RunService.Heartbeat
 animationRoot:SetAttribute("PlanetMotion","Running")
 animationRoot.AssemblyLinearVelocity=Vector3.zero
+heartbeat:Fire(1/60);heartbeat:Fire(1/60)
+assert(animate.Enabled and #tracks==1 and tracks[1].dead and attemptsAtLoad==2,"Failed load disabled Animate, leaked tracks or retried every heartbeat")
+tracks={};failWalk=false;advance(2.1)
 heartbeat:Fire(1/60);heartbeat:Fire(1/60)
 assert(#tracks==5 and tracks[1].id=="fixture://avatar-idle" and tracks[1].plays==1 and not animate.Enabled)
 animationRoot.AssemblyLinearVelocity=vec(5,0,0)
@@ -586,6 +597,12 @@ animationRoot:SetAttribute("PlanetControllerReady",false);sendFrame(.04)
 assert(#sent==5)
 animationRoot:SetAttribute("PlanetControllerReady",true)
 raw=Vector3.zero;sendFrame(.001);assert(#sent==5,"Stale movement survived character readiness")
+raw=vec(.4,0,0);sendFrame(.04)
+local originalCamera=workspace.CurrentCamera
+workspace.CurrentCamera=nil;sendFrame(.001);sendFrame(.04)
+assert(#sent==7 and sent[7][2].Magnitude==0)
+workspace.CurrentCamera=originalCamera;sendFrame(.04)
+assert(#sent==8 and math.abs(sent[8][2].Magnitude-.4)<1e-6)
 print("PASS: production input sender preserves analog magnitude, releases immediately, sends one focus stop and clears stale input on avatar unavailability")
 ''')
 parts.append(r'''

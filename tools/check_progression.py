@@ -125,6 +125,10 @@ move(a,rootA,Vector3.yAxis);move(b,rootB,Vector3.yAxis)
 ''')
 entry('dust/server','DustLayer.server')
 entry('vacuum/server','Vacuum.server')
+module('dust/shared','SurfaceCoordinates')
+module('dust/shared','MapLandmarks')
+module('dust/server','CleaningStatisticsService')
+entry('dust/server','Exploration.server')
 parts.append(r'''
 advance(.05)
 local Economy,Inventory,Sell=modules.EconomyService,modules.VacuumInventory,modules.SellService

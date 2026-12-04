@@ -138,7 +138,8 @@ function UI:attach(hud)
    local character=player.Character
    local root=character and character:FindFirstChild("HumanoidRootPart")
    local boot=workspace:GetAttribute("DustfallBootError")
-   local ready=not boot and world and world:GetAttribute("Ready") and player:GetAttribute("CoinsReady")==true
+   local restoreFailed=player:GetAttribute("CleaningRestoreFailed")==true
+   local ready=not boot and not restoreFailed and world and world:GetAttribute("Ready") and player:GetAttribute("CoinsReady")==true
     and player:GetAttribute("CleaningReady")==true and root and root:GetAttribute("PlanetControllerReady") and self.controllersReady
    if ready and not self.loaded then
     self.loaded=true
@@ -159,12 +160,13 @@ function UI:attach(hud)
    elseif not self.loaded then
     local economy=player:GetAttribute("EconomyStatus") or "Connecting player data"
     self.status.Text=if boot then "MISSION INITIALIZATION DELAYED — Moon preparation failed"
+     elseif restoreFailed then "MISSION INITIALIZATION DELAYED — Surface restoration failed"
      elseif not world or not world:GetAttribute("Ready") then "GENERATING MOON TERRAIN..."
      elseif not player:GetAttribute("CoinsReady") then "LOADING PLAYER PROFILE... saved progress pending"
      elseif player:GetAttribute("CleaningReady")~=true then "RESTORING CLEANED SURFACE... cleaned ground pending"
      elseif not root or not root:GetAttribute("PlanetControllerReady") then "PREPARING EQUIPMENT AND MOVEMENT..."
      else "FINALIZING MISSION..."
-    self.detail.Text=if boot then tostring(boot) else economy
+    self.detail.Text=if boot then tostring(boot) elseif restoreFailed then "Saved surface could not be restored. Rejoin and report this error if it persists." else economy
     local terrainProgress=world and world:GetAttribute("Progress")
     local measured=not boot and world and not world:GetAttribute("Ready") and type(terrainProgress)=="number" and terrainProgress>=0 and terrainProgress<=100
     self.fill.Visible=measured==true
@@ -173,7 +175,7 @@ function UI:attach(hud)
     end
     if os.clock()-self.started>45 then
      self.dismiss.Visible=true
-     self.detail.Text="Still waiting. Your saved progress is protected. Rejoin if this persists."
+     if not boot and not restoreFailed then self.detail.Text="Still waiting. Your saved progress is protected. Rejoin if this persists." end
     end
     if os.clock()-(self.lastTip or self.started)>7 then
      self.lastTip=os.clock();self.tipIndex=self.tipIndex%#tips+1;self.tip.Text=tips[self.tipIndex]

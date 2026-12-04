@@ -22,7 +22,7 @@ for _, container in {game:GetService("ServerScriptService"),game:GetService("Sta
 end
 Players.CharacterAutoLoads = false
 workspace.Gravity = 0
-workspace.FallenPartsDestroyHeight = math.min(-10000,Config.Center.Y-Config.Radius*3)
+-- The kill plane is authored in default.project.json, below the entire Moon.
 for _, name in {"SpawnLocation","DustfallPrototype"} do
 	local old = workspace:FindFirstChild(name)
 	if old then old:Destroy() end

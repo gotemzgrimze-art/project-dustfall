@@ -41,9 +41,15 @@ function Movement.start(cameraController,remote)
 			elapsed,lastMovement,jumpHeld=0,Vector3.zero,false
 			return
 		end
+		local camera=workspace.CurrentCamera
+		if not camera then
+			if lastMovement.Magnitude>0 then remote:FireServer("Move",Vector3.zero) end
+			elapsed,lastMovement=0,Vector3.zero
+			return
+		end
 		cameraController.step(root,dt)
 		local up = Surface.up(root.Position)
-		local forward = Surface.forward(workspace.CurrentCamera.CFrame.LookVector,up)
+		local forward = Surface.forward(camera.CFrame.LookVector,up)
 		local right = forward:Cross(up).Unit
 		local input = controls:GetMoveVector()
 		local movement = right*input.X-forward*input.Z

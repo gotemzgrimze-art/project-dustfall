@@ -30,6 +30,7 @@ local function restore(player)
 	local record={}
 	records[player]=record
 	player:SetAttribute("CleaningReady",false)
+	player:SetAttribute("CleaningRestoreFailed",nil)
 	while player.Parent==Players and records[player]==record and not Economy.ready(player) do task.wait(.2) end
 	if player.Parent~=Players or records[player]~=record then return end
 	local state=Economy.cleaning(player)
@@ -53,7 +54,13 @@ local function add(player)
 	if records[player] then return end
 	task.spawn(function()
 		local ok,message=pcall(restore,player)
-		if not ok then warn("Dustfall restoration unavailable: "..tostring(message));player:SetAttribute("CleaningReady",false) end
+		if not ok then
+			warn("Dustfall restoration unavailable: "..tostring(message))
+			if player.Parent==Players then
+				player:SetAttribute("CleaningReady",false)
+				player:SetAttribute("CleaningRestoreFailed",true)
+			end
+		end
 	end)
 end
 function Service.hotspots(position)

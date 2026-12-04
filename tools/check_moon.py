@@ -27,7 +27,14 @@ if args.place:
                      for node in place.iter("Item") if node.attrib.get("class") in ("Script", "LocalScript"))
     expected = [("LocalScript", "Base"), ("LocalScript", "DustLayer"), ("LocalScript", "Moon"), ("LocalScript", "Vacuum"), ("Script", "Base"), ("Script", "DustLayer"), ("Script", "Moon"), ("Script", "Vacuum")]
     expected.extend([("Script", "Monetization"),("Script","Exploration"),("LocalScript","RobotEffects"),("Script","Events"),("LocalScript","Events")])
+    expected.extend([("Script","Admin"),("LocalScript","Admin"),("LocalScript","BaseCosmetics"),
+                     ("LocalScript","Expansion"),("LocalScript","AstronautCosmetics"),
+                     ("LocalScript","PlanetAvatarAnimation"),("LocalScript","PlanetDiagnostics")])
     assert entries == sorted(expected), entries
+    kill_plane = place.findtext("./Item[@class='Workspace']/Properties/float[@name='FallenPartsDestroyHeight']")
+    assert kill_plane is not None and float(kill_plane) == -10000, "Authored kill plane missing"
+    assert "workspace.FallenPartsDestroyHeight =" not in (root/"src/moon/server/Moon.server.luau").read_text()
+
     print("PASS: built place has one Moon, DustLayer, Vacuum, Base and Events entry per context, plus Monetization and Exploration server entries")
 
 prefix = r'''

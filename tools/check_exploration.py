@@ -328,7 +328,7 @@ local bad=State.read(quarterState)
 State.surface(bad).regions[1]-=1;State.surface(bad).regions[2]+=1
 store.records.player_91.cleaning=bad
 Players.PlayerAdded:Fire(invalid);advance(.6);Stats.step();advance(.1)
-assert(invalid:GetAttribute('CleaningReady')==false and invalid:GetAttribute('Coins')==0)
+assert(invalid:GetAttribute('CleaningReady')==false and invalid:GetAttribute('CleaningRestoreFailed')==true and invalid:GetAttribute('Coins')==0)
 local _,invalidPoint=modules.DustSurface.sample(vec(-.2,1,-.1).Unit)
 assert(#Dust.cleanAt(invalidPoint,3,1,nil,{player=invalid,kind='Manual'})==0)
 print('PASS: actual automatic milestone service persists payout/flags once despite three lost responses, does not re-notify/reward on rejoin, and fails closed on inconsistent saved geographic counts')

@@ -106,6 +106,10 @@ print("PASS: actual sole receipt callback, 300+2500=2800, duplicate/reordered/un
 ''')
 entry('dust/server','DustLayer.server')
 entry('vacuum/server','Vacuum.server')
+module('dust/shared','SurfaceCoordinates')
+module('dust/shared','MapLandmarks')
+module('dust/server','CleaningStatisticsService')
+entry('dust/server','Exploration.server')
 entry('vacuum/client','Vacuum.client')
 parts.append(r'''
 advance(.1)

@@ -299,6 +299,18 @@ assert(Economy.close(doomed)==true,'Confirmed background retry result was not re
 assert(finalResult==false and concurrentResult==false,'Later success changed an earlier attempt result')
 print('PASS: overlapping/repeated failed closes return false, retain frozen inventory/XP/masks and queued event rewards, then commit each queued reward once during confirmed retry')
 
+-- Terminal loss of the lease differs from a retryable DataStore failure.
+local displaced=newPlayer(1015,77)
+Players.PlayerAdded:Fire(displaced);advance(.5)
+assert(Economy.ready(displaced) and Economy.cleaning(displaced))
+store.records.player_1015.sessionId="replacement-session"
+local closed,reason=Economy.close(displaced)
+assert(closed==false and reason=="SessionLost" and Economy.cleaning(displaced)==nil)
+assert(store.records.player_1015.sessionId=="replacement-session" and store.records.player_1015.Coins==77)
+local repeated,repeatReason=Economy.close(displaced)
+assert(not repeated and repeatReason==reason)
+print('PASS: loss of lease preserves replacement profile, frees obsolete snapshot and retains failed close result')
+
 -- Normal shutdown waits for all profiles concurrently and includes unbanked cargo.
 local endPlayer,endRoot=newPlayer(1002,17)
 Players.PlayerAdded:Fire(endPlayer);advance(.5)

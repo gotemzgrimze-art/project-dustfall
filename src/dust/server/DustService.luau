@@ -15,7 +15,8 @@ function Service.subscribeConstruction(callback)
  for player,lists in queuedConstruction do for _,cells in lists do callback(player,cells) end;queuedConstruction[player]=nil end
 end
 local pending=setmetatable({},{__mode="k"})
-local authorize
+-- Attributed removal must wait for the restored surface and its accounting observer.
+local authorize=function() return false end
 function Service.setAuthority(callback) authorize=callback end
 function Service.subscribeConfirmed(callback) confirmations[callback]=true;return function() confirmations[callback]=nil end end
 function Service.confirm(player,cells,kind)
@@ -46,7 +47,7 @@ end
 
 -- Legacy whole-cell API. Attributed production cleaning uses sweepPath.
 function Service.cleanAt(position,radius,limit,eligible,actor)
-	if actor and (actor.kind~="Manual" and actor.kind~="Robot" or authorize and not authorize(actor.player)) then return {} end
+	if actor and (actor.kind~="Manual" and actor.kind~="Robot" or not authorize(actor.player)) then return {} end
 	local direction=(position-Planet.Center).Unit
 	local candidates,seen = {},{}
 	-- Sample a small tangent disk, including across cube-face boundaries.
@@ -94,7 +95,7 @@ end
 
 function Service.sweepPath(path,radius,limit,eligible,actor)
 	if #path==0 or #path>6 or limit<1 or (actor.kind~="Manual" and actor.kind~="Robot")
-		or (authorize and not authorize(actor.player)) then return {} end
+		or not authorize(actor.player) then return {} end
 	local directions,segments={},{}
 	local length=0
 	for index,position in path do

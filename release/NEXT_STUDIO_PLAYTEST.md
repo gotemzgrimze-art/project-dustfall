@@ -1,6 +1,6 @@
 # Next Studio playtest
 
-Use the revision of `feature/owner-admin-panel` that added this version of the guide. Its production fixes and regression tests are in [commit `07e7597d479adeab1d9dd408de521d5689e5a0c8`](https://github.com/gotemzgrimze-art/project-dustfall/commit/07e7597d479adeab1d9dd408de521d5689e5a0c8). The setup below resolves and prints the full handoff SHA so you can include it in any bug report.
+The commands below pin the development revision containing this guide, the white button styles, and the engineering audit fixes. Record the printed SHA with your Studio results.
 
 ## Open the test build
 
@@ -22,14 +22,14 @@ Press **F7** inside Play to cycle **Movement → Dust → Hidden**. The overlay 
 
 ## 1. Move and stop
 
-- Use a flat area first. Hold **W** for two seconds, release, then reverse direction. Repeat diagonally. Alt-tab while holding movement and check that the avatar stops after focus is lost. With a controller, try a partial stick input.
+- Confirm Workspace → FallenPartsDestroyHeight is -10000 after syncing. Use a flat area first. Hold **W** for two seconds, release, then reverse direction. Repeat diagonally. Alt-tab while holding movement and check that the avatar stops after focus is lost. With a controller, try a partial stick input.
 - Repeat near a crater rim and at the bottom checkpoint. Jump uphill and land on a lower slope. Reset once and repeat the release test.
 - Expected behavior is that input drops to zero on release, tangent speed falls promptly, the avatar stays upright relative to the Moon and jumping points outward. Capture any extended coast, snap, repeated Grounded changes, hard bounce or sinking.
 - Compare the same run with zero added delay and **50 ms inbound plus 50 ms outbound**, then optionally add jitter. In Studio, use **Test → Device Simulator → Network**, set the values and select **Apply**. Record the settings and measured ping. F7 shows sampled input and speed, physics owner, recovery count, and client frame interval. Record the key release and the stop together to measure response time. [Roblox Network Simulator](https://create.roblox.com/docs/studio/network-simulator)
 
 ## 2. Check animations
 
-Stand still, move with a partial stick if available, walk at full input, jump and land. Turn while vacuuming and reset during suction. Repeat with compatible R6 and R15 avatars if available. Expected behavior is idle at rest, walk/run at the corresponding speed, jump and fall in the air, then a transition back to grounded motion. Old tracks should disappear on reset. Keep any animation asset or Animator errors from Output.
+Stand still, move with a partial stick if available, walk at full input, jump and land. Turn while vacuuming and reset during suction. Repeat with compatible R6 and R15 avatars if available. Expected behavior is idle at rest, walk/run at the corresponding speed, jump and fall in the air, then a transition back to grounded motion. Old tracks should disappear on reset. Keep any animation asset or Animator errors from Output. Check that a delayed avatar animation load recovers and that switching cameras while moving does not leave stale input.
 
 ## 3. Clean a curve and a chunk crossing
 
