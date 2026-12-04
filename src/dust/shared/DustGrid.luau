@@ -39,8 +39,13 @@ function Grid.microAddress(face,x,y)
 	if x<0 or y<0 or x>=Config.CellsPerFace or y>=Config.CellsPerFace then
 		face,x,y=Grid.coordinates(Grid.direction(face,x,y))
 	end
-	local xx,yy=math.floor(x),math.floor(y)
-	return face,xx,yy,math.clamp(math.floor((y-yy)*4),0,3)*4+math.clamp(math.floor((x-xx)*4),0,3)
+	-- At a cube corner the remap can land exactly on the other face's
+	-- upper edge. Clamp in sample space before computing a chunk address.
+	local samples=Grid.Samples
+	local last=Config.CellsPerFace*samples-1
+	local sx=math.clamp(math.floor(x*samples),0,last)
+	local sy=math.clamp(math.floor(y*samples),0,last)
+	return face,math.floor(sx/samples),math.floor(sy/samples),(sy%samples)*samples+sx%samples
 end
 
 function Grid.address(face,x,y)

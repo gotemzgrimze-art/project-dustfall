@@ -102,8 +102,7 @@ function Service.step()
 		end
 		local record=records[player]
 		if record.busy then continue end
-		local _,awards=Cleaning.milestones(Economy.cleaning(player))
-		if #awards==0 then continue end
+		if not Cleaning.hasPendingMilestones(Economy.cleaning(player)) then continue end
 		record.busy=true
 		task.spawn(function()
 			local paid=Economy.cleaningMilestones(player)

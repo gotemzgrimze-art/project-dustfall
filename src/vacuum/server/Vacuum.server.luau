@@ -65,6 +65,12 @@ local function valid(player,state)
 		and state.nozzle and state.nozzle.Parent and (state.nozzle.WorldPosition-root.Position).Magnitude<=Config.MaxNozzleDistance
 end
 
+local aimRay=RaycastParams.new()
+aimRay.FilterType=Enum.RaycastFilterType.Include
+aimRay.FilterDescendantsInstances={workspace.Terrain}
+aimRay.RespectCanCollide=true
+local aimBases
+
 local function spawn(player,character,autoEquip)
 	spawnVersions[player]=(spawnVersions[player] or 0)+1
 	local version=spawnVersions[player]
@@ -123,19 +129,23 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 for _,player in Players:GetPlayers() do added(player) end
 
-intent.OnServerEvent:Connect(function(player,action)
+intent.OnServerEvent:Connect(function(player,...)
+	if select("#",...)~=1 then return end
+	local action=...
+	if typeof(action)~="boolean" then return end
 	local state=states[player]
 	if not state then return end
-	if action==false then stop(state); return end
-	local now=os.clock()
-	if not valid(player,state) then return end
-	if action==true then
-		if now-state.lastPacket<0.08 then return end
-		state.lastPacket=now
-		if not state.active or now-state.lastIntent>Config.HoldTimeout then state.rateSince=now end
-		if not state.active and state.definition.Premium then Entitlements.refreshIfDue(player) end
-		state.active,state.lastIntent=true,now
+	if not action then
+		if state.active then stop(state) end
+		return
 	end
+	local now=os.clock()
+	if now-state.lastPacket<0.08 then return end
+	state.lastPacket=now
+	if not valid(player,state) then return end
+	if not state.active or now-state.lastIntent>Config.HoldTimeout then state.rateSince=now end
+	if not state.active and state.definition.Premium then Entitlements.refreshIfDue(player) end
+	state.active,state.lastIntent=true,now
 end)
 
 local accumulated=0
@@ -170,16 +180,15 @@ RunService.PreSimulation:Connect(function(dt)
 		local up=(root.Position-Planet.Center).Unit
 		local origin=state.nozzle.WorldPosition
 		local forward=state.nozzle.WorldCFrame.LookVector
-		local ray=RaycastParams.new()
-		ray.FilterType=Enum.RaycastFilterType.Include
-		ray.FilterDescendantsInstances={workspace.Terrain}
 		local bases=workspace:FindFirstChild("DustfallBases")
-		if bases then ray.FilterDescendantsInstances={workspace.Terrain,bases} end
-		ray.RespectCanCollide=true
+		if bases~=aimBases then
+			aimBases=bases
+			aimRay.FilterDescendantsInstances=if bases then {workspace.Terrain,bases} else {workspace.Terrain}
+		end
 		-- Sample turns between credit ticks. A missed or obstructed probe
 		-- splits the path even if no whole Dust unit was available that frame.
 		local direction=forward*1.1-up*2
-		local hit=workspace:Raycast(origin,direction.Unit*definition.Radius,ray)
+		local hit=workspace:Raycast(origin,direction.Unit*definition.Radius,aimRay)
 		if not hit or hit.Instance~=workspace.Terrain or (hit.Position-origin).Magnitude>definition.Radius then state.brushTrace=nil; continue end
 		local trace=state.brushTrace or {}
 		local previous=trace[#trace]
@@ -232,7 +241,7 @@ RunService.PreSimulation:Connect(function(dt)
 			if delta.Magnitude>definition.Radius or delta:Dot(sampleForward)<-0.25 then return false end
 			local allowed,index,required=Progression.region(player,point)
 			if not allowed then Progression.locked(player,index,required);return false end
-			local obstruction=workspace:Raycast(sampleOrigin,delta,ray)
+			local obstruction=workspace:Raycast(sampleOrigin,delta,aimRay)
 			return not obstruction or (obstruction.Position-point).Magnitude<0.5
 		end,{player=player,kind="Manual"})
 		if #removed>0 then

@@ -44,8 +44,7 @@ local function publish(removed,silent,restoring)
 	end
 end
 
--- Server-internal API for future vacuums. Callers supply a validated position;
--- clients never supply cell IDs, amounts or rewards.
+-- Legacy whole-cell API. Attributed production cleaning uses sweepPath.
 function Service.cleanAt(position,radius,limit,eligible,actor)
 	if actor and (actor.kind~="Manual" and actor.kind~="Robot" or authorize and not authorize(actor.player)) then return {} end
 	local direction=(position-Planet.Center).Unit
@@ -69,7 +68,14 @@ function Service.cleanAt(position,radius,limit,eligible,actor)
 	local removed={}
 	for _,cell in candidates do
 		if #removed>=limit then break end
-		if Service.state:remove(cell[1],cell[2],cell[3]) then table.insert(removed,cell) end
+		local face,x,y=cell[1],cell[2],cell[3]
+		local before=Service.state:mask(face,x,y)
+		-- Attributed legacy callers may pay only for a whole untouched cell.
+		if actor and before~=0 then continue end
+		if Service.state:remove(face,x,y) then
+			if before~=0 then cell[6]={{face,x,y,bit32.bxor(before,Grid.All)}} end
+			table.insert(removed,cell)
+		end
 	end
 	if #removed>0 then
 		if actor then pending[removed]={player=actor.player,kind=actor.kind} end

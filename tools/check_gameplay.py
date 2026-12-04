@@ -134,6 +134,11 @@ local beforeA,beforeB=a:GetAttribute("Dust"),b:GetAttribute("Dust")
 local xpA,xpB=a:GetAttribute("TotalXP"),b:GetAttribute("TotalXP")
 before=serverDust.state.version
 move(a,rootA,vec(.6,1,0).Unit); move(b,rootB,vec(.6,1,0).Unit)
+Replicated.DustfallVacuum.VacuumIntent.OnServerEvent:Fire(b,"true")
+Replicated.DustfallVacuum.VacuumIntent.OnServerEvent:Fire(b,true,a)
+frames(.3)
+assert(toolB:GetAttribute("SuctionActive")~=true and b:GetAttribute("Dust")==beforeB and serverDust.state.version==before,
+ "Malformed vacuum requests started suction")
 tool.Activated:Fire()
 Replicated.DustfallVacuum.VacuumIntent.OnServerEvent:Fire(b,true)
 frames(.3)
@@ -413,14 +418,27 @@ assert(math.abs(manager.MovingDirection.Magnitude-.4)<1e-6)
 movement.input(a,"Move",Vector3.zero); movement.step(1/60)
 assert(manager.MovingDirection.Magnitude==0 and manager.ActiveController.Name=="PlanetGround")
 local raycast=workspace.Raycast
+local groundRay,floorFilter,terrainRay
 function workspace:Raycast(origin,direction,params)
  local hit=raycast(self,origin,direction,params)
- if hit and origin==activeRoot.Position then hit.Normal=vec(.6,.8,0) end
+ if origin==activeRoot.Position then
+  if groundRay then assert(params==groundRay and params.FilterDescendantsInstances==floorFilter) end
+  groundRay,floorFilter=params,params.FilterDescendantsInstances
+  if hit then hit.Normal=vec(.6,.8,0) end
+ else
+  if terrainRay then assert(params==terrainRay) end
+  terrainRay=params
+  assert(#params.FilterDescendantsInstances==1 and params.FilterDescendantsInstances[1]==terrain)
+ end
  return hit
 end
 activeRoot.AssemblyLinearVelocity=vec(10,0,0)
 movement.step(1/60)
+movement.step(1/60)
 assert(activeRoot:GetAttribute("Grounded"),"A voxel-normal change detached an uphill mover")
+assert(groundRay and floorFilter[2]==bases)
+assert(modules.PlanetSurfaceUtilities.raycast(Vector3.yAxis) and modules.PlanetSurfaceUtilities.raycast(Vector3.xAxis))
+assert(terrainRay and terrainRay~=groundRay)
 workspace.Raycast=raycast
 activeRoot.AssemblyLinearVelocity=Vector3.zero
 movement.step(1/60)
@@ -442,6 +460,7 @@ assert(phases[#phases-1]=="Landed" and phases[#phases]=="Running")
 movement.remove(a)
 assert(not activeRoot:FindFirstChild("RadialGravity") and not a.Character:FindFirstChild("PlanetLocomotion"))
 print("PASS: actual movement attachment is idempotent, retains one radial force/controller/sensor, supplies ground material and cleans up on removal")
+print("PASS: ground and terrain raycasts reuse separate filters and keep base collisions out of terrain sampling")
 print("NOT TESTED: native Tool grip/IK/input, mesh rendering, real E interaction, physical gravity or live DataStore persistence")
 ''')
 parts.append(r'''
@@ -568,6 +587,52 @@ assert(#sent==5)
 animationRoot:SetAttribute("PlanetControllerReady",true)
 raw=Vector3.zero;sendFrame(.001);assert(#sent==5,"Stale movement survived character readiness")
 print("PASS: production input sender preserves analog magnitude, releases immediately, sends one focus stop and clears stale input on avatar unavailability")
+''')
+parts.append(r'''
+local playerGui=Instance.new("PlayerGui");playerGui.Name="PlayerGui";playerGui.Parent=a
+local diagnosticsScript=Instance.new("LocalScript")
+''')
+source=(root/'src/moon/client/PlanetDiagnostics.client.luau').read_text()
+parts.append('local function runDiagnostics(script)\n'+source+'\nend')
+parts.append(r'''
+runDiagnostics(diagnosticsScript)
+assert(not playerGui:FindFirstChild("DustfallStudioDiagnostics"),"Diagnostics leaked into published mode")
+assert(animationRoot:GetAttribute("PlanetPhysicsOwner")==nil,"Studio owner readout leaked into published mode")
+modules.PlanetMovementController.remove(a)
+function services.RunService:IsStudio() return true end
+''')
+source=(root/'src/moon/server/PlanetMovementController.luau').read_text()
+parts.append('local studioMovement=(function()\n'+source+'\nend)()')
+parts.append(r'''
+studioMovement.attach(a,rig)
+function animationHumanoid:ChangeState() end
+function animationHumanoid:GetState() return {Name="Running"} end
+studioMovement.step(1/60)
+assert(animationRoot:GetAttribute("PlanetPhysicsOwner")=="Server")
+animationRoot:SetAttribute("RecoveryCount",2)
+a:SetAttribute("SaveStatus","Saved")
+a:SetAttribute("ProfileBytes",1234)
+a:SetAttribute("StudioDustReadout","chunk 17")
+runDiagnostics(diagnosticsScript)
+local gui=playerGui:FindFirstChild("DustfallStudioDiagnostics")
+assert(gui and not gui.Enabled)
+local label=gui:FindFirstChildOfClass("TextLabel")
+local press={KeyCode=Enum.KeyCode.F7}
+services.UserInputService.InputBegan:Fire(press,false)
+heartbeat:Fire(.125);heartbeat:Fire(.125)
+assert(gui.Enabled and label.Text:find("Physics owner Server",1,true) and label.Text:find("recoveries 2",1,true))
+assert(label.Text:find("client step 125.0 ms",1,true))
+services.UserInputService.InputBegan:Fire(press,false)
+heartbeat:Fire(.25)
+assert(a:GetAttribute("StudioDustDiagnostics") and label.Text:find("chunk 17",1,true))
+assert(label.Text:find("Saved · 1234 bytes",1,true))
+services.UserInputService.InputBegan:Fire(press,false)
+assert(not gui.Enabled and a:GetAttribute("StudioDustDiagnostics")==false)
+diagnosticsScript:Destroy()
+services.UserInputService.InputBegan:Fire(press,false)
+assert(not gui.Parent and a:GetAttribute("StudioDustDiagnostics")==nil,"Diagnostic connections survived destruction")
+studioMovement.remove(a)
+print("PASS: production F7 diagnostics are Studio-only, display the server owner and save metrics, and clean up on destruction")
 ''')
 with tempfile.TemporaryDirectory(prefix='dustfall-gameplay-check-') as directory:
     harness=Path(directory)/'check.luau'

@@ -176,14 +176,27 @@ function State.merge(saved,snapshot)
 	pack(state,surface,cache)
 	return state
 end
+local function qualifies(surface,region,percent)
+	return surface.regions[region]*100>=Index.Totals[region]*percent and not surface.paid[region.."_"..percent]
+end
+
+function State.hasPendingMilestones(source)
+	local surface=State.surface(source)
+	for region=1,5 do
+		for _,milestone in Map.Milestones do
+			if qualifies(surface,region,milestone.Percent) then return true end
+		end
+	end
+	return false
+end
+
 function State.milestones(source)
 	local state=State.read(source,nil,nil,true)
 	local surface=State.surface(state)
 	local awards={}
 	for region=1,5 do for _,milestone in Map.Milestones do
-		local key=region.."_"..milestone.Percent
-		if not surface.paid[key] and surface.regions[region]*100>=Index.Totals[region]*milestone.Percent then
-			surface.paid[key]=true
+		if qualifies(surface,region,milestone.Percent) then
+			surface.paid[region.."_"..milestone.Percent]=true
 			table.insert(awards,{Region=region,Percent=milestone.Percent,Coins=milestone.Coins})
 		end
 	end end

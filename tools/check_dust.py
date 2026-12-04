@@ -99,7 +99,17 @@ for face=1,6 do
   end
  end
 end
+for face=1,6 do
+ for _,x in {-0.125,0,511.875,512,512.125} do
+  for _,y in {-0.125,0,511.875,512,512.125} do
+   local f,cx,cy,bit=Grid.microAddress(face,x,y)
+   assert(f>=1 and f<=6 and cx>=0 and cx<512 and cy>=0 and cy<512 and bit>=0 and bit<16,
+    string.format("Contour neighbor aliases a different chunk: face %d (%g,%g) -> %d (%d,%d)",face,x,y,f,cx,cy))
+  end
+ end
+end
 print("PASS: 32,856 cell roundtrips, six-face winding/seams, depth range, sparse bitmaps, snapshots, duplicate removal")
+print("PASS: cross-face microcell addresses stay in bounds at cube corners")
 print("PASS: exhaustive chunk-address inverse for all 1,572,864 cells; mean depth within 0.01 of 0.90")
 
 local function sample(face,x,y)
@@ -118,8 +128,14 @@ for face=1,6 do
  assert(area==512*512-1,"planner failed full-face partition")
 end
 local focus=sample(3,256,256).position
-local near=Planner.face(3,state,focus,sample,{near=28,farLevel=5,budget=4500})
+local near=Planner.face(3,state,focus,function(face,x,y)
+ assert(x%1==0 and y%1==0,"Planner sampled a midpoint for a one-cell leaf that cannot subdivide")
+ return sample(face,x,y)
+end,{near=28,farLevel=5,budget=4500})
 assert(near,"mesh planning budget exceeded at starter pole")
+local hasFineLeaf=false
+for _,quad in near do if quad.size==1 then hasFineLeaf=true; break end end
+assert(hasFineLeaf,"Near planner must still produce one-cell leaves")
 local fallback=Planner.face(3,state,focus,sample,{near=10,farLevel=4,budget=850})
 assert(fallback,"fallback planning budget exceeded at starter pole")
 print(string.format("PASS: complete face partitions with independent clean holes; near %d quads, fallback %d",#near,#fallback))
@@ -162,6 +178,17 @@ assert(service.state.version==1)
 assert(notifications==1)
 disconnect()
 print("PASS: actual server collection API radius/limit and single-authoritative removal")
+local partialPoint=Surface.analytic(Grid.direction(3,260.5,260.5))
+assert(service.state:cover(3,260,260,15)==4)
+local emittedFraction=0
+local unsub=service.subscribe(function(_,records)
+ Grid.eachChange(records,function(_,_,_,mask) emittedFraction+=Grid.pop(mask)/16 end)
+end)
+local prior=service.state.coverage
+assert(#service.cleanAt(partialPoint,.1,1)==1)
+assert(service.state.coverage-prior==.75 and emittedFraction==.75,"Legacy/debug cleaning double-counted an existing partial mask")
+unsub()
+print("PASS: legacy cleaning broadcasts exactly the previously uncleared microcells")
 local footprint={
  PointToWorldSpace=function(_,v) return planet.Center+vec(v.X,600,v.Z) end,
  PointToObjectSpace=function(_,v) return v-planet.Center-vec(0,600,0) end,

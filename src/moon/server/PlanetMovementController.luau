@@ -137,10 +137,11 @@ function Controller.step(dt)
 		end
 		local smoothUp = Surface.unit(state.manager.UpDirection:Lerp(up,1-math.exp(-dt*Config.Movement.OrientationResponse)),up)
 		state.manager.UpDirection = smoothUp
-		local floors={workspace.Terrain}
 		local bases=workspace:FindFirstChild("DustfallBases")
-		if bases then table.insert(floors,bases) end
-		state.ray.FilterDescendantsInstances=floors
+		if bases~=state.rayBases then
+			state.rayBases=bases
+			state.ray.FilterDescendantsInstances=if bases then {workspace.Terrain,bases} else {workspace.Terrain}
+		end
 		local margin=if state.grounded then Config.Movement.GroundExitMargin else Config.Movement.GroundMargin
 		local hit = workspace:Raycast(root.Position,-up*(state.ground.GroundOffset+margin),state.ray)
 		local wasGrounded=state.grounded
@@ -205,9 +206,11 @@ function Controller.step(dt)
 			state.diagnosticAt=now+.2
 			root:SetAttribute("PlanetGroundDistance",hit and (hit.Position-root.Position).Magnitude or -1)
 			root:SetAttribute("PlanetMoveInput",move)
+			root:SetAttribute("Altitude",radius-surfaceHeight)
+			local owner=root:GetNetworkOwner()
+			root:SetAttribute("PlanetPhysicsOwner",if owner then owner.Name else "Server")
 		end
 		root:SetAttribute("Grounded",state.grounded)
-		root:SetAttribute("Altitude",radius-surfaceHeight)
 	end
 end
 

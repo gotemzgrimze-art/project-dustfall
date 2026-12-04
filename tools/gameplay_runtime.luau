@@ -168,6 +168,7 @@ function methods:GetAttributeChangedSignal(name)
 end
 function methods:GetPropertyChangedSignal(name) return self:GetAttributeChangedSignal("property_"..name) end
 function methods:SetNetworkOwner(owner) self.NetworkOwner=owner end
+function methods:GetNetworkOwner() return self.NetworkOwner end
 function methods:Destroy()
 	if self.properties.Destroyed then return end
 	self.properties.Destroyed=true; self.Destroying:Fire()

@@ -35,11 +35,14 @@ local key=Input.InputBegan:Connect(function(input,processed)
 	gui.Enabled=mode~=0
 	player:SetAttribute("StudioDustDiagnostics",mode==2)
 end)
-local elapsed=0
+local elapsed,frames=0,0
 local update=Run.Heartbeat:Connect(function(dt)
+	if mode==0 then elapsed,frames=0,0;return end
 	elapsed+=dt
-	if elapsed<.2 or mode==0 then return end
-	elapsed=0
+	frames+=1
+	if elapsed<.2 then return end
+	local frameMs=elapsed/frames*1000
+	elapsed,frames=0,0
 	local character=player.Character
 	local root=character and character:FindFirstChild("HumanoidRootPart")
 	local humanoid=character and character:FindFirstChildOfClass("Humanoid")
@@ -48,17 +51,22 @@ local update=Run.Heartbeat:Connect(function(dt)
 		local up=Surface.up(root.Position)
 		local move=root:GetAttribute("PlanetMoveInput")
 		local distance=root:GetAttribute("PlanetGroundDistance")
-		label.Text=string.format(" MOVEMENT  /  F7 to switch or close\n Humanoid %s · radial motion %s\n Tangent speed %.2f · input %s\n Grounded %s · ground distance %s\n Gravity %.0f studs/s² inward · animation %s",
+		label.Text=string.format(" MOVEMENT  /  F7 to switch or close\n Humanoid %s · radial motion %s\n Tangent speed %.2f · input %s\n Grounded %s · ground distance %s\n Gravity %.0f studs/s² inward · animation %s\n Physics owner %s · recoveries %d · client step %.1f ms",
 			humanoid:GetState().Name,root:GetAttribute("PlanetMotion") or "—",
 			Surface.tangent(root.AssemblyLinearVelocity,up).Magnitude,if move then tostring(move) else "—",
 			tostring(root:GetAttribute("Grounded")),if distance and distance>=0 then string.format("%.2f",distance) else "—",
-			Config.Movement.Gravity,root:GetAttribute("PlanetAnimation") or "—")
+			Config.Movement.Gravity,root:GetAttribute("PlanetAnimation") or "—",
+			root:GetAttribute("PlanetPhysicsOwner") or "—",root:GetAttribute("RecoveryCount") or 0,frameMs)
 	else
+		local bytes=player:GetAttribute("ProfileBytes")
+		local save=player:GetAttribute("SaveStatus") or "Waiting for save"
 		label.Text=" DUST  /  F7 to close\n "..(player:GetAttribute("StudioDustReadout") or "Waiting for dust renderer")
+			..string.format("\n Profile: %s · %s · client step %.1f ms",save,if bytes then bytes.." bytes" else "size unknown",frameMs)
 	end
 end)
 script.Destroying:Once(function()
 	key:Disconnect()
 	update:Disconnect()
+	player:SetAttribute("StudioDustDiagnostics",nil)
 	gui:Destroy()
 end)

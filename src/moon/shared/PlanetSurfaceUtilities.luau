@@ -43,12 +43,20 @@ function Surface.noise(v, frequency, phase)
 		+0.5*math.cos(x*1.87-y*0.77+phase)*math.sin(z*1.71+y*0.61))/1.5
 end
 
+local terrainRay,rayTerrain
 function Surface.raycast(direction)
-	local ray = RaycastParams.new()
-	ray.FilterType = Enum.RaycastFilterType.Include
-	ray.FilterDescendantsInstances = {workspace.Terrain}
-	local outer = Config.Radius*(1+Config.Terrain.HeightLimitFraction)+24
-	return workspace:Raycast(Config.Center+direction.Unit*outer,-direction.Unit*outer,ray)
+	local terrain=workspace.Terrain
+	if not terrainRay then
+		terrainRay=RaycastParams.new()
+		terrainRay.FilterType=Enum.RaycastFilterType.Include
+	end
+	if rayTerrain~=terrain then
+		rayTerrain=terrain
+		terrainRay.FilterDescendantsInstances={terrain}
+	end
+	local outer=Config.Radius*(1+Config.Terrain.HeightLimitFraction)+24
+	local offset=direction.Unit*outer
+	return workspace:Raycast(Config.Center+offset,-offset,terrainRay)
 end
 
 return Surface
