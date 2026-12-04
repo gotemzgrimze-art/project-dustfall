@@ -2,6 +2,7 @@ local AssetService=game:GetService("AssetService")
 local Config=require(game:GetService("ReplicatedStorage").DustfallDust.DustConfig)
 local Backend={}
 local Index=require(script.Parent.DustVisualIndex)
+local Contour=require(script.Parent.DustContour)
 
 local function decorate(part)
 	part.Name="DustVisual"
@@ -31,7 +32,7 @@ local function meshBatch(quads,parent)
 		local activeColor
 		local colors={}
 		local count=0
-		local vertexCount=0
+		local vertexCount,triangleCount=0,0
 		local function vertex(position)
 			local key=string.format("%.7f:%.7f:%.7f",position.X,position.Y,position.Z)
 			local id=vertices[key]
@@ -42,6 +43,7 @@ local function meshBatch(quads,parent)
 			local id=mesh:AddTriangle(vertex(a),vertex(b),vertex(c))
 			mesh:SetFaceColors(id,{activeColor,activeColor,activeColor})
 			table.insert(faces,id)
+			triangleCount+=1
 		end
 		local function draw(q)
 			local faces={}
@@ -50,6 +52,11 @@ local function meshBatch(quads,parent)
 			if not activeColor then
 				activeColor=mesh:AddColor(Color3.fromRGB(153+variation,152+variation,154+variation),1)
 				colors[variation]=activeColor
+			end
+			if q.mask then
+				Contour.draw(q,function(a,b,c) triangle(a,b,c,faces) end)
+				count+=1
+				return faces
 			end
 			triangle(q[1].position,q[2].position,q[3].position,faces)
 			triangle(q[1].position,q[3].position,q[4].position,faces)
@@ -66,7 +73,11 @@ local function meshBatch(quads,parent)
 		index=Index.new(draw,function(faces)
 			for _,id in faces do mesh:RemoveFace(id) end
 			count-=1
-		end,function(_,increase) return count+increase<=1900 and vertexCount+math.max(0,increase+1)*8<58000 end)
+			triangleCount-=#faces
+		end,function(_,increase,detail)
+			local reserve=math.max(0,increase+1)*10+(if detail then 600 else 0)
+			return triangleCount+reserve<19500 and vertexCount+reserve*3<58000
+		end)
 		for number,q in quads do
 			index:insert(q)
 			if number%100==0 then task.wait() end
@@ -87,7 +98,7 @@ local function meshBatch(quads,parent)
 	end
 	return {
 		Destroy=function() part:Destroy(); mesh:Destroy() end,
-		RemoveCell=function(_,x,y) return index:remove(x,y) end,
+		RemoveCell=function(_,x,y,replace) return index:remove(x,y,replace) end,
 	}
 end
 
@@ -95,18 +106,35 @@ function Backend.mesh(quads,parent)
 	-- Ten triangles per leaf including skirts: never exceed EditableMesh's
 	-- documented 20,000-triangle limit, and reserve room for local subdivision.
 	local batches={}
-	for first=1,#quads,900 do
-		local batch={}
-		for i=first,math.min(first+899,#quads) do table.insert(batch,quads[i]) end
+	local batch,cost={},0
+	local function flush()
 		local result,message=meshBatch(batch,parent)
-		if not result then for _,handle in batches do handle:Destroy() end; return nil,message end
+		if not result then
+			for _,handle in batches do handle:Destroy() end
+			return false,message
+		end
 		table.insert(batches,result)
+		batch,cost={},0
+		return true
+	end
+	for _,q in quads do
+		local weight=if q.mask then 300 else 10
+		if cost+weight>9000 then
+			local ok,message=flush()
+			if not ok then return nil,message end
+		end
+		table.insert(batch,q)
+		cost+=weight
+	end
+	if #batch>0 then
+		local ok,message=flush()
+		if not ok then return nil,message end
 	end
 	return {
 		Destroy=function() for _,handle in batches do handle:Destroy() end end,
-		RemoveCell=function(_,x,y)
+		RemoveCell=function(_,x,y,replace)
 			local removed=true
-			for _,handle in batches do if not handle:RemoveCell(x,y) then removed=false end end
+			for _,handle in batches do if not handle:RemoveCell(x,y,replace) then removed=false end end
 			return removed
 		end,
 	}
@@ -144,8 +172,12 @@ function Backend.wedges(quads,parent)
 		local variation=(q.x*13+q.y*7+q.face)%7-3
 		local color=Color3.fromRGB(153+variation,152+variation,154+variation)
 		local parts={}
-		triangle(q[1].position,q[2].position,q[3].position,folder,color,parts)
-		triangle(q[1].position,q[3].position,q[4].position,folder,color,parts)
+		if q.mask then
+			Contour.draw(q,function(a,b,c) triangle(a,b,c,folder,color,parts) end)
+		else
+			triangle(q[1].position,q[2].position,q[3].position,folder,color,parts)
+			triangle(q[1].position,q[3].position,q[4].position,folder,color,parts)
+		end
 		return parts
 	end,function(parts) for _,part in parts do part:Destroy() end end)
 	for number,q in quads do
@@ -155,7 +187,7 @@ function Backend.wedges(quads,parent)
 	folder.Parent=parent
 	return {
 		Destroy=function() folder:Destroy() end,
-		RemoveCell=function(_,x,y) return leaves:remove(x,y) end,
+		RemoveCell=function(_,x,y,replace) return leaves:remove(x,y,replace) end,
 	}
 end
 

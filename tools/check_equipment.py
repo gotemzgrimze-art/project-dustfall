@@ -29,7 +29,7 @@ for directory,names in [('moon/shared',['PlanetConfig','PlanetSurfaceUtilities',
     for name in names: module(directory,name)
 for path in sorted((root/'src/vacuum/shared').glob('MK*Geometry_*.luau')): module('vacuum/shared',path.stem)
 for tier in range(1,6): module('vacuum/shared',f'MK{tier}Geometry')
-for directory,names in [('dust/server',['DustService']),('dust/client',['DustVisualIndex','DustBackend','DustRenderer']),
+for directory,names in [('dust/server',['DustService']),('dust/client',['DustVisualIndex','DustContour','DustBackend','DustRenderer']),
     ('vacuum/server',['VacuumInventory','CoinLedger','EconomyService','CosmeticPassConfig','CosmeticService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService']),
     ('vacuum/client',['VacuumVisuals']),('base/server',['BasePlacementUtils','BaseModelFactory']),('vacuum/server',['VacuumShopTerminal'])]:
     for name in names: module(directory,name)
@@ -86,8 +86,11 @@ assert(a:GetAttribute("DustCapacity")==75 and a.Character:FindFirstChild(Definit
 print("PASS: actual pre-construction terminal E callback, owner/distance validation, forged payload rejection, insufficient funds, exactly 75 Coins and rapid duplicate purchase safety")
 
 local states={modules.DustState.new(),modules.DustState.new()}
-Replicated.DustfallDust.DustChanges.OnClientEvent:Connect(function(_,cells)
- for _,state in states do for _,cell in cells do state:remove(cell[1],cell[2],cell[3]) end end
+Replicated.DustfallDust.DustChanges.OnClientEvent:Connect(function(version,cells)
+ for _,state in states do
+  modules.DustGrid.eachChange(cells,function(face,x,y,mask) state:cover(face,x,y,mask) end)
+  state.version=version
+ end
 end)
 local totalPrice=0
 for _,item in Definitions.Ordered do

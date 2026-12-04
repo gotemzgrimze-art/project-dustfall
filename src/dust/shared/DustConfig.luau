@@ -1,9 +1,9 @@
 return {
 	CellsPerFace = 512,
 	ChunkCells = 16,
-	MeanDepth = 0.65,
-	MinDepth = 0.4,
-	MaxDepth = 1.0,
+	MeanDepth = 0.90,
+	MinDepth = 0.60,
+	MaxDepth = 1.15,
 	Color = Color3.fromRGB(153,152,154),
 	NearDistance = 28,
 	FarLevel = 4,

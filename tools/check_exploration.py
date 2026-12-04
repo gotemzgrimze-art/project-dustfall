@@ -158,7 +158,11 @@ local returning,returnRoot=newPlayer(1,0);store.records.player_1=snapshot
 Players.LocalPlayer=returning;Players.PlayerAdded:Fire(returning);advance(.5)
 assert(returning:GetAttribute('CleaningReady') and returning:GetAttribute('CleanScore')==score+#cells)
 local restored=0
-State.eachMask(State.surface(savedMasks),function(face,x,y) assert(Dust.state:removed(face,x,y));restored+=1 end)
+State.eachCoverage(State.surface(savedMasks),function(face,x,y,mask)
+ local expected=mask or modules.DustGrid.All
+ assert(Dust.state:mask(face,x,y)==expected)
+ restored+=modules.DustGrid.pop(expected)/16
+end)
 assert(restored==score+#cells and Stats.world.removed==restored)
 assert(not Dust.confirm(returning,lastCells,'Manual'))
 local request=Replicated.DustfallDust.MapSnapshot

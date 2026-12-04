@@ -14,7 +14,7 @@ prefix=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Ass
 parts=[prefix,(root/'tools/gameplay_runtime.luau').read_text()]
 for directory,names in [('moon/shared',['PlanetConfig','PlanetSurfaceUtilities','PlanetRegionGenerator','CraterGenerator','PlanetHeight']),
                         ('dust/shared',['DustConfig','DustGrid','DustState','DustPlanner','DustSurface']),
-                        ('dust/client',['DustVisualIndex','DustBackend','DustRenderer'])]:
+                        ('dust/client',['DustVisualIndex','DustContour','DustBackend','DustRenderer'])]:
     for name in names:
         source=(root/f'src/{directory}/{name}.luau').read_text()
         parts.append(f'modules["{name}"]=(function()\n{source}\nend)()')
@@ -102,6 +102,28 @@ assert(done and raced.state:removed(3,256,256))
 assert(raced.faces[3]:RemoveCell(256,256))
 raced.faces[3]:Destroy(); raced.folder:Destroy()
 print("PASS: cleaning during an async coarse-face build survives replacement without repainting the cleaned cell")
+local footprint=quad(256,256,1)
+local smooth
+task.spawn(function() smooth=assert(Backend.mesh({footprint},folder)) end)
+advance(.01)
+assert(smooth:RemoveCell(256,256,function(q)
+ q.mask=0x0660
+ return q
+end))
+local live=folder:GetChildren()[1].Mesh
+local roof,wall=0,0
+for _,face in live.faces do
+ local a,b,c=live.vertices[face[1]],live.vertices[face[2]],live.vertices[face[3]]
+ local n=(b-a):Cross(c-a)
+ if math.abs(n.Y)>1e-8 then roof+=math.abs(n.Y)/2 else wall+=n.Magnitude/2 end
+end
+assert(roof>=.75 and roof<.8 and wall>0,"Partial redraw must preserve occupied dust and expose rounded thickness")
+smooth:Destroy()
+local smoothFallback=Backend.wedges({footprint},folder)
+assert(smoothFallback:RemoveCell(256,256,function(q) q.mask=0x0660;return q end))
+assert(#folder:GetDescendants()>4)
+smoothFallback:Destroy()
+print("PASS: mesh and wedge backends redraw a fractional hole locally with no excess area removed")
 print("NOT TESTED: native rendered appearance, GPU updates, memory allocation limits, terrain seams or device frame rate")
 ''')
 with tempfile.TemporaryDirectory(prefix='dustfall-visual-check-') as directory:

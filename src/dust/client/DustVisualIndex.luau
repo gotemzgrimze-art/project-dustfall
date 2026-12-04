@@ -18,7 +18,7 @@ local function child(q,x,y,size)
 	end
 	return {point(x,y),point(x+size,y),point(x+size,y+size),point(x,y+size),face=q.face,x=x,y=y,size=size}
 end
-function Index:remove(x,y)
+function Index:remove(x,y,replace)
 	local record
 	for level=0,9 do
 		local size=2^level
@@ -28,7 +28,10 @@ function Index:remove(x,y)
 	if not record then return true end -- Already absent, or removed during this build.
 	local siblings={}
 	local function split(q)
-		if q.size==1 then return end
+		if q.size==1 then
+			if replace then table.insert(siblings,replace(q)) end
+			return
+		end
 		local half=q.size/2
 		for _,offset in {{0,0},{half,0},{half,half},{0,half}} do
 			local leaf=child(q,q.x+offset[1],q.y+offset[2],half)
@@ -37,7 +40,7 @@ function Index:remove(x,y)
 		end
 	end
 	split(record.q)
-	if self.capacity and not self.capacity(record.group,#siblings-1) then return false end
+	if self.capacity and not self.capacity(record.group,#siblings-1,replace~=nil) then return false end
 	self.erase(record.visual,record.group)
 	self.leaves[key(record.q.x,record.q.y,record.q.size)]=nil
 	for _,q in siblings do self:insert(q,record.group) end

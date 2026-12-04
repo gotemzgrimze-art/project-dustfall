@@ -371,6 +371,7 @@ function cf:Lerp(other,alpha)
 end
 Config.Sound.MotorId='fixture://motor-hook'
 Config.Sound.SuctionId='fixture://suction-hook'
+local playerScripts=Instance.new('Folder');playerScripts.Name='PlayerScripts';playerScripts.Parent=Players.LocalPlayer
 local effectScript=Instance.new('LocalScript')
 local proxy=record.proxy
 ''')

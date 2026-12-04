@@ -15,7 +15,7 @@ function Planner.face(face,state,focus,sample,settings)
 		local mid=sample(face,x+size/2,y+size/2)
 		local near=focus and (mid.position-focus).Magnitude<settings.near+(a.position-c.position).Magnitude/2
 		local error=(mid.position-(a.position+b.position+c.position+d.position)/4).Magnitude
-		local split=removed>0 or level<Config.FarLevel or (near and level<Config.MaxLevel)
+		local split=removed>0 or (near and state:hasPartial(face,x,y,size)) or level<Config.FarLevel or (near and level<Config.MaxLevel)
 			or (#quads<settings.budget and level<settings.farLevel and error>Config.SurfaceError)
 		if size>1 and split then
 			local half=size/2

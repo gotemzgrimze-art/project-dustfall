@@ -1,0 +1,87 @@
+local Players=game:GetService("Players")
+local Run=game:GetService("RunService")
+local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallMoon")
+local Config=require(Shared:WaitForChild("PlanetConfig"))
+local Surface=require(Shared:WaitForChild("PlanetSurfaceUtilities"))
+local player=Players.LocalPlayer
+
+local fallback={
+	R15={Idle=507766666,Walk=507777826,Run=507767714,Jump=507765000,Fall=507767968},
+	R6={Idle=180435571,Walk=180426354,Run=180426354,Jump=125750702,Fall=180436148},
+}
+local current
+local function release()
+	if not current then return end
+	for _,track in current.tracks do track:Stop(0);track:Destroy() end
+	for _,clip in current.clips do clip:Destroy() end
+	if current.animate and current.animate.Parent then current.animate.Enabled=current.enabled end
+	current=nil
+end
+
+local function load(character,humanoid,animator)
+	local animate=character:FindFirstChild("Animate")
+	local rig=fallback[humanoid.RigType.Name] or fallback.R15
+	local tracks,clips={},{}
+	for _,name in {"Idle","Walk","Run","Jump","Fall","Land"} do
+		local folder=animate and animate:FindFirstChild(string.lower(name))
+		local animation=folder and folder:FindFirstChildWhichIsA("Animation",true)
+		local id=animation and animation.AnimationId
+		if (not id or id=="") and rig[name] then id="rbxassetid://"..rig[name] end
+		if not id or id=="" then continue end
+		local clip=Instance.new("Animation")
+		clip.AnimationId=id
+		local ok,track=pcall(animator.LoadAnimation,animator,clip)
+		if ok then
+			table.insert(clips,clip)
+			track.Priority=if name=="Idle" then Enum.AnimationPriority.Idle else Enum.AnimationPriority.Movement
+			track.Looped=name~="Jump" and name~="Land"
+			tracks[name]=track
+		else
+			clip:Destroy()
+		end
+	end
+	local enabled=animate and animate:IsA("LocalScript") and animate.Enabled
+	if enabled then
+		animate.Enabled=false
+		for _,track in animator:GetPlayingAnimationTracks() do
+			if track.Priority==Enum.AnimationPriority.Core then track:Stop(0.12) end
+		end
+	end
+	current={character=character,tracks=tracks,clips=clips,animate=animate,enabled=enabled}
+end
+
+local update=Run.Heartbeat:Connect(function()
+	local character=player.Character
+	local root=character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+	local animator=humanoid and humanoid:FindFirstChildOfClass("Animator")
+	if not root or not root:GetAttribute("PlanetControllerReady") or not animator or humanoid.Health<=0 then
+		release()
+		return
+	end
+	if not current or current.character~=character or current.animate~=character:FindFirstChild("Animate") then
+		release()
+		load(character,humanoid,animator)
+	end
+	local speed=Surface.tangent(root.AssemblyLinearVelocity,Surface.up(root.Position)).Magnitude
+	local motion=root:GetAttribute("PlanetMotion")
+	local now=os.clock()
+	if motion=="Running" and current.motion=="Freefall" and current.tracks.Land then current.landUntil=now+0.16 end
+	current.motion=motion
+	local name=if motion=="Jumping" then "Jump" elseif motion=="Freefall" then "Fall"
+		elseif (current.landUntil or 0)>now then "Land"
+		elseif speed<0.55 then "Idle" elseif speed<Config.Movement.WalkAnimationSpeed+0.8 then "Walk" else "Run"
+	local track=current.tracks[name]
+	if current.name~=name then
+		local previous=current.tracks[current.name]
+		if previous then previous:Stop(0.13) end
+		current.name=name
+		if track then track:Play(0.13) end
+	end
+	if track and (name=="Walk" or name=="Run") then
+		local reference=if name=="Walk" then Config.Movement.WalkAnimationSpeed else Config.Movement.WalkSpeed
+		track:AdjustSpeed(math.clamp(speed/reference,0.25,1.6))
+	end
+	if Run:IsStudio() and root:GetAttribute("PlanetAnimation")~=name then root:SetAttribute("PlanetAnimation",name) end
+end)
+script.Destroying:Once(function() update:Disconnect();release() end)

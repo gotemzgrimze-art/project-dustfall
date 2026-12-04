@@ -116,7 +116,7 @@ local function create(record)
 		local hit=workspace:Raycast(nozzle,-frame.UpVector*2,params)
 		if not hit or hit.Instance~=workspace.Terrain then return 0 end
 		limit=math.min(limit,Config.Capacity-io.cargo(),Config.MaxCounter-robot.collected)
-		local removed=Dust.cleanAt(hit.Position,Config.Radius,limit,function(point)
+		local removed=Dust.sweep(hit.Position,nil,Config.Radius,limit,function(point)
 			if not Progression.region(record.owner,point) then return false end
 			local delta=point-nozzle
 			if delta.Magnitude>Config.Radius or delta:Dot(frame.LookVector)<-1 then return false end

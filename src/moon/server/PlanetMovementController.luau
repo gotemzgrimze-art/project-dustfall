@@ -4,6 +4,7 @@ local Surface = require(Shared.PlanetSurfaceUtilities)
 local Height = require(Shared.PlanetHeight)
 local Gravity = require(script.Parent.PlanetGravityController)
 local Spawn = require(script.Parent.PlanetSpawnService)
+local studio=game:GetService("RunService"):IsStudio()
 local Controller = {}
 local states = {}
 
@@ -14,17 +15,20 @@ function Controller.attach(player, character)
 	Controller.remove(player)
 	root.Anchored = true
 	humanoid.EvaluateStateMachine,humanoid.AutoRotate = false,false
+	if not humanoid:FindFirstChildOfClass("Animator") then
+		Instance.new("Animator").Parent=humanoid
+	end
 	local function configurePart(part)
 		if part:IsA("BasePart") then
 			part.CanCollide = part == root
-			if part == root then part.CustomPhysicalProperties = PhysicalProperties.new(1,0,0,0,0) end
+			if part == root then part.CustomPhysicalProperties = PhysicalProperties.new(1,0.3,0,1,1) end
 		end
 	end
 	for _, part in character:GetDescendants() do configurePart(part) end
 	local collisionConnection = character.DescendantAdded:Connect(configurePart)
 	local manager = Instance.new("ControllerManager")
 	manager.Name,manager.RootPart = "PlanetLocomotion",root
-	manager.BaseMoveSpeed,manager.BaseTurnSpeed = Config.Movement.WalkSpeed,10
+	manager.BaseMoveSpeed,manager.BaseTurnSpeed = Config.Movement.WalkSpeed,Config.Movement.TurnSpeed
 	manager.Parent = character
 	local sensor = Instance.new("ControllerPartSensor")
 	sensor.Name = "PlanetGroundSensor"
@@ -34,8 +38,8 @@ function Controller.attach(player, character)
 	local ground = Instance.new("GroundController")
 	ground.Name = "PlanetGround"
 	ground.GroundOffset = Surface.characterOffset(character,root,humanoid)
-	ground.AccelerationTime,ground.DecelerationTime = 0.12,0.10
-	ground.Friction,ground.FrictionWeight = 4,100
+	ground.AccelerationTime,ground.DecelerationTime = Config.Movement.GroundAccelerationTime,Config.Movement.GroundDecelerationTime
+	ground.Friction,ground.FrictionWeight = Config.Movement.GroundFriction,10
 	ground.BalanceMaxTorque,ground.BalanceSpeed = 1e7,18
 	ground.Parent = manager
 	local air = Instance.new("AirController")
@@ -54,7 +58,7 @@ function Controller.attach(player, character)
 	ray.RespectCanCollide = true
 	ray.FilterDescendantsInstances = {workspace.Terrain}
 	states[player] = {root=root,humanoid=humanoid,character=character,manager=manager,sensor=sensor,
-		ground=ground,air=air,force=force,ray=ray,move=Vector3.zero,inputTime=0,lastInput=0,
+		ground=ground,air=air,force=force,ray=ray,move=Vector3.zero,inputTime=-math.huge,lastInput=-math.huge,
 		lastJump=-math.huge,jumpUntil=0,ignoreGround=0,grounded=false,recoveries=0,collisionConnection=collisionConnection}
 	root.Anchored = false
 	root:SetNetworkOwner(nil)
@@ -73,9 +77,11 @@ function Controller.input(player,action,value)
 	if not state or state.humanoid.Health <= 0 then return end
 	local now = os.clock()
 	if action == "Move" then
-		if now-state.lastInput < 1/35 or not finite(value) then return end
+		if not finite(value) then return end
+		local magnitude=value.Magnitude
+		if magnitude >= 0.01 and now-state.lastInput < 1/(Config.Movement.InputHz+20) then return end
 		state.lastInput,state.inputTime = now,now
-		state.move = value/math.max(1,value.Magnitude)
+		state.move = if magnitude<0.01 then Vector3.zero else value/math.max(1,magnitude)
 	elseif action == "Jump" then
 		if now-state.lastJump < Config.Movement.JumpCooldown then return end
 		-- Buffer a press briefly, but never turn a held key into repeated jumps.
@@ -89,7 +95,9 @@ function Controller.checkpoint(player,direction)
 	local up = Spawn.place(state.character,state.ground.GroundOffset,direction)
 	state.manager.UpDirection = up
 	state.manager.FacingDirection = Surface.forward(state.root.CFrame.LookVector,up)
-	state.ignoreGround,state.jumpUntil,state.move = os.clock()+0.15,0,Vector3.zero
+	state.ignoreGround,state.jumpUntil,state.move,state.grounded = os.clock()+0.15,0,Vector3.zero,false
+	state.manager.MovingDirection=Vector3.zero
+	state.root:SetAttribute("Grounded",false)
 	state.manager.ActiveController = state.air
 	state.sensor.SensedPart = nil
 end
@@ -116,22 +124,23 @@ function Controller.step(dt)
 		if not root.Parent or state.humanoid.Health <= 0 then continue end
 		local up = Gravity.step(root,state.force)
 		local radius = (root.Position-Config.Center).Magnitude
+		local surfaceHeight=Height.sample(up)
 		if radius > Config.Radius+Config.Movement.RecoveryHeight
-			or radius < Height.sample(up)-16 then
+			or radius < surfaceHeight-16 then
 			state.recoveries += 1
 			root:SetAttribute("RecoveryCount",state.recoveries)
 			warn("Dustfall: surface recovery for "..player.Name.."; inspect collision if repeated")
 			Controller.checkpoint(player,Config.SpawnDirection)
 			continue
 		end
-		local smoothUp = Surface.unit(state.manager.UpDirection:Lerp(up,1-math.exp(-dt*18)),up)
+		local smoothUp = Surface.unit(state.manager.UpDirection:Lerp(up,1-math.exp(-dt*Config.Movement.OrientationResponse)),up)
 		state.manager.UpDirection = smoothUp
-		state.ground.GroundOffset=Surface.characterOffset(state.character,root,state.humanoid)
 		local floors={workspace.Terrain}
 		local bases=workspace:FindFirstChild("DustfallBases")
 		if bases then table.insert(floors,bases) end
 		state.ray.FilterDescendantsInstances=floors
-		local hit = workspace:Raycast(root.Position,-up*(state.ground.GroundOffset+Config.Movement.GroundMargin),state.ray)
+		local margin=if state.grounded then Config.Movement.GroundExitMargin else Config.Movement.GroundMargin
+		local hit = workspace:Raycast(root.Position,-up*(state.ground.GroundOffset+margin),state.ray)
 		local floorOK = hit and hit.Normal:Dot(up) >= math.cos(math.rad(Config.Movement.MaxSlopeDegrees))
 		state.grounded = floorOK and now >= state.ignoreGround and root.AssemblyLinearVelocity:Dot(hit.Normal) <= 3 or false
 		if state.grounded then
@@ -145,11 +154,10 @@ function Controller.step(dt)
 			state.manager.ActiveController = state.air
 		end
 		if state.grounded and now < state.jumpUntil then
-			local normal = hit.Normal
-			local speed = root.AssemblyLinearVelocity:Dot(normal)
+			local speed = root.AssemblyLinearVelocity:Dot(up)
 			state.manager.ActiveController = state.air
 			state.sensor.SensedPart = nil
-			root:ApplyImpulse(normal*(Config.Movement.JumpVelocity-speed)*root.AssemblyMass)
+			root:ApplyImpulse(up*(Config.Movement.JumpVelocity-speed)*root.AssemblyMass)
 			state.lastJump,state.ignoreGround,state.jumpUntil = now,now+0.2,0
 			state.grounded = false
 		end
@@ -163,9 +171,23 @@ function Controller.step(dt)
 		else
 			state.manager.FacingDirection = Surface.forward(state.manager.FacingDirection,smoothUp)
 		end
-		state.air.MoveMaxForce = root.AssemblyMass*12
+		state.air.MoveMaxForce = root.AssemblyMass*Config.Movement.AirAcceleration
+		local animation=if state.grounded then "Running" elseif now-state.lastJump<0.20 then "Jumping" else "Freefall"
+		if state.animation~=animation then
+			if state.humanoid.ChangeState then
+				if animation=="Running" and state.animation=="Freefall" then state.humanoid:ChangeState(Enum.HumanoidStateType.Landed) end
+				state.humanoid:ChangeState(Enum.HumanoidStateType[animation])
+			end
+			state.animation=animation
+			root:SetAttribute("PlanetMotion",animation)
+		end
+		if studio and now>=(state.diagnosticAt or 0) then
+			state.diagnosticAt=now+.2
+			root:SetAttribute("PlanetGroundDistance",hit and (hit.Position-root.Position).Magnitude or -1)
+			root:SetAttribute("PlanetMoveInput",move)
+		end
 		root:SetAttribute("Grounded",state.grounded)
-		root:SetAttribute("Altitude",radius-Height.sample(up))
+		root:SetAttribute("Altitude",radius-surfaceHeight)
 	end
 end
 

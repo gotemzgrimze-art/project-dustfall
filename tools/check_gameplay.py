@@ -39,6 +39,7 @@ for tier in range(1,6):
     module('vacuum/shared',f'MK{tier}Geometry')
 module('dust/server','DustService')
 module('dust/client','DustVisualIndex')
+module('dust/client','DustContour')
 module('dust/client','DustBackend')
 module('dust/client','DustRenderer')
 for name in ('VacuumInventory','CoinLedger','EconomyService','CosmeticPassConfig','CosmeticService','SellService','VacuumModel','PassEntitlementService','EquipmentService','MissionService','ProgressionService'):
@@ -46,6 +47,7 @@ for name in ('VacuumInventory','CoinLedger','EconomyService','CosmeticPassConfig
 module('vacuum/client','VacuumVisuals')
 module('moon/client','HUDModel')
 module('moon/client','SellButtonController')
+parts.append('local nativeTypeof=typeof; local function typeof(value) return if getmetatable(value)==mt then "Vector3" else nativeTypeof(value) end')
 for name in ('PlanetGravityController','PlanetSpawnService','PlanetMovementController'):
     module('moon/server',name)
 for name in ('BasePlacementUtils','BaseModelFactory','ConstructionAnimationController','PurchasePadController'):
@@ -113,6 +115,11 @@ for id,chunk in serverDust.state.chunks do
  assert(buffer.tostring(first.state.chunks[id])==buffer.tostring(chunk))
  assert(buffer.tostring(second.state.chunks[id])==buffer.tostring(chunk))
 end
+for id,chunk in serverDust.state.partial do
+ assert(modules.DustGrid.packPartial(first.state.partial[id])==modules.DustGrid.packPartial(chunk))
+ assert(modules.DustGrid.packPartial(second.state.partial[id])==modules.DustGrid.packPartial(chunk))
+end
+assert(first.state.coverage==serverDust.state.coverage and second.state.coverage==serverDust.state.coverage)
 assert(next(first.dirty)==nil,"Fine-cell collection should not rebuild a whole face")
 tool.Deactivated:Fire()
 before=serverDust.state.version; frames(.5)
@@ -183,7 +190,7 @@ local scripts=Instance.new("Folder"); scripts.Name="PlayerScripts"; scripts.Pare
 local moon=Instance.new("Folder"); moon.Name="MoonRuntime"; moon.Parent=scripts
 moon.properties.LiquidGlassHUD="LiquidGlassHUD"
 modules.LiquidGlassHUD={get=function() return {notifyBase=function() end} end}
-startBaseClient(); frames(.12)
+startBaseClient(); frames(.26)
 local disc=plot.pad:FindFirstChild("Green_3",true)
 assert(disc.Color==modules.BaseConfig.Colors.Green)
 local definition=plot.definition
@@ -377,6 +384,11 @@ print("PASS: actual spawn handlers replace old tools on two character resets whi
 local movement=modules.PlanetMovementController
 movement.attach(a,a.Character); movement.attach(a,a.Character)
 local activeRoot=a.Character.HumanoidRootPart
+local motionHumanoid=a.Character:FindFirstChildOfClass("Humanoid")
+Enum.HumanoidStateType={Running="Running",Jumping="Jumping",Freefall="Freefall",Landed="Landed"}
+local phases={}
+function motionHumanoid:ChangeState(state) table.insert(phases,state) end
+function activeRoot:ApplyImpulse(impulse) self.AssemblyLinearVelocity+=impulse/self.AssemblyMass end
 local forces,sensors,managers=0,0,0
 for _,child in activeRoot:GetChildren() do
  if child.Name=="RadialGravity" then forces+=1 end
@@ -388,6 +400,26 @@ activeRoot.CFrame=modules.PlanetSurfaceUtilities.frame(vec(0,603,0),Vector3.yAxi
 movement.step(1/60)
 assert(activeRoot:GetAttribute("Grounded") and activeRoot.PlanetGroundSensor.SensedMaterial==Enum.Material.Rock)
 assert(activeRoot.RadialGravity.Force:Dot(Vector3.yAxis)<0)
+local manager=a.Character.PlanetLocomotion
+assert(activeRoot:GetAttribute("PlanetMotion")=="Running")
+movement.input(a,"Move",vec(.4,0,0)); movement.step(1/60)
+assert(math.abs(manager.MovingDirection.Magnitude-.4)<1e-6)
+movement.input(a,"Move",Vector3.zero); movement.step(1/60)
+assert(manager.MovingDirection.Magnitude==0 and manager.ActiveController.Name=="PlanetGround")
+workspace.Gravity=196.2
+movement.step(1/60)
+assert(math.abs(activeRoot.RadialGravity.Force.Y/activeRoot.AssemblyMass-workspace.Gravity+modules.PlanetConfig.Movement.Gravity)<1e-6)
+workspace.Gravity=0
+movement.input(a,"Jump");movement.step(1/60)
+assert(activeRoot:GetAttribute("PlanetMotion")=="Jumping" and not activeRoot:GetAttribute("Grounded"))
+assert(math.abs(activeRoot.AssemblyLinearVelocity.Y-modules.PlanetConfig.Movement.JumpVelocity)<1e-6)
+activeRoot.CFrame=modules.PlanetSurfaceUtilities.frame(vec(0,607,0),Vector3.yAxis)
+advance(.25);movement.step(1/60)
+assert(activeRoot:GetAttribute("PlanetMotion")=="Freefall")
+activeRoot.CFrame=modules.PlanetSurfaceUtilities.frame(vec(0,603,0),Vector3.yAxis)
+activeRoot.AssemblyLinearVelocity=vec(0,-4,0)
+movement.step(1/60)
+assert(phases[#phases-1]=="Landed" and phases[#phases]=="Running")
 movement.remove(a)
 assert(not activeRoot:FindFirstChild("RadialGravity") and not a.Character:FindFirstChild("PlanetLocomotion"))
 print("PASS: actual movement attachment is idempotent, retains one radial force/controller/sensor, supplies ground material and cleans up on removal")
@@ -426,6 +458,53 @@ assert(count==1)
 Players.PlayerAdded:Fire(a); advance(.01)
 assert(attempts==2,"Duplicate player startup must not load/attach another character")
 print("PASS: actual Moon startup retries a failed initial character load, leaves global gravity zero, and ignores duplicate player initialization")
+''')
+parts.append(r'''
+local rig=a.Character
+Players.LocalPlayer=a
+local animationRoot=rig.HumanoidRootPart
+local animationHumanoid=rig:FindFirstChildOfClass("Humanoid")
+animationHumanoid.RigType={Name="R15"}
+Enum.AnimationPriority={Core="Core",Idle="Idle",Movement="Movement"}
+local animate=Instance.new("LocalScript"); animate.Name="Animate";animate.Enabled=true;animate.Parent=rig
+local idle=Instance.new("Folder");idle.Name="idle";idle.Parent=animate
+local avatarClip=Instance.new("Animation");avatarClip.AnimationId="fixture://avatar-idle";avatarClip.Parent=idle
+local animator=animationHumanoid:FindFirstChildOfClass("Animator")
+local tracks={}
+function animator:GetPlayingAnimationTracks() return {} end
+function animator:LoadAnimation(clip)
+ local track={id=clip.AnimationId,plays=0,stops=0,dead=false}
+ function track:Play() self.plays+=1 end
+ function track:Stop() self.stops+=1 end
+ function track:Destroy() self.dead=true end
+ function track:AdjustSpeed(speed) self.speed=speed end
+ table.insert(tracks,track)
+ return track
+end
+local avatarScript=Instance.new("LocalScript")
+''')
+source=(root/'src/moon/client/PlanetAvatarAnimation.client.luau').read_text()
+parts.append("do local script=avatarScript\n"+source+"\nend")
+parts.append(r'''
+local heartbeat=services.RunService.Heartbeat
+animationRoot:SetAttribute("PlanetMotion","Running")
+animationRoot.AssemblyLinearVelocity=Vector3.zero
+heartbeat:Fire(1/60);heartbeat:Fire(1/60)
+assert(#tracks==5 and tracks[1].id=="fixture://avatar-idle" and tracks[1].plays==1 and not animate.Enabled)
+animationRoot.AssemblyLinearVelocity=vec(5,0,0)
+heartbeat:Fire(1/60);heartbeat:Fire(1/60)
+assert(tracks[2].plays==1 and tracks[2].speed>0 and tracks[1].stops==1)
+animationRoot.AssemblyLinearVelocity=vec(16,0,0)
+heartbeat:Fire(1/60)
+assert(tracks[3].plays==1 and tracks[2].stops==1)
+animationRoot:SetAttribute("PlanetMotion","Jumping");heartbeat:Fire(1/60)
+animationRoot:SetAttribute("PlanetMotion","Freefall");heartbeat:Fire(1/60)
+assert(tracks[4].plays==1 and tracks[5].plays==1)
+animationRoot:SetAttribute("PlanetControllerReady",false);heartbeat:Fire(1/60)
+assert(animate.Enabled and #tracks==5)
+for _,track in tracks do assert(track.dead) end
+avatarScript:Destroy()
+print("PASS: actual avatar bridge retains avatar idle, switches walk/run/jump/fall once per transition and releases tracks when character readiness ends")
 ''')
 with tempfile.TemporaryDirectory(prefix='dustfall-gameplay-check-') as directory:
     harness=Path(directory)/'check.luau'

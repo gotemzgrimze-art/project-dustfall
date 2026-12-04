@@ -17,13 +17,14 @@ local Service={world={removed=0,regions={0,0,0,0,0},heat={}}}
 local loaded,records,last={},{},{}
 local reset,notice,started
 local function worldCells(cells)
-	for _,cell in cells do
-		local region=Cleaning.region(cell[1],cell[2],cell[3])
-		Service.world.regions[region]+=1;Service.world.removed+=1
+	Grid.eachChange(cells,function(face,x,y,mask)
+		local amount=Grid.pop(mask)/16
+		local region=Cleaning.region(face,x,y)
+		Service.world.regions[region]+=amount;Service.world.removed+=amount
 		local size=Config.CellsPerFace/Map.HeatResolution
-		local id=(cell[1]-1)*Map.HeatResolution^2+math.floor(cell[3]/size)*Map.HeatResolution+math.floor(cell[2]/size)+1
-		Service.world.heat[id]=(Service.world.heat[id] or 0)+1
-	end
+		local id=(face-1)*Map.HeatResolution^2+math.floor(y/size)*Map.HeatResolution+math.floor(x/size)+1
+		Service.world.heat[id]=(Service.world.heat[id] or 0)+amount
+	end)
 end
 local function restore(player)
 	local record={}
@@ -36,12 +37,12 @@ local function restore(player)
 	local regions={0,0,0,0,0}
 	local visited=0
 	-- Verify stored region allocation once at load, not in every summary or frame.
-	Cleaning.eachMask(surface,function(face,x,y)
-		regions[Cleaning.region(face,x,y)]+=1;visited+=1
+	Cleaning.eachCoverage(surface,function(face,x,y,mask)
+		regions[Cleaning.region(face,x,y)]+=Grid.pop(mask or Grid.All)/16;visited+=1
 		if visited%Map.RestoreBatch==0 then task.wait() end
 	end)
 	for region=1,5 do assert(regions[region]==surface.regions[region],"Saved restoration region mismatch; progress not reset") end
-	Dust.restore(surface,Cleaning.eachMask,nil,Map.RestoreBatch)
+	Dust.restore(surface,Cleaning.eachCoverage,nil,Map.RestoreBatch)
 	reset:FireAllClients(Dust.state:snapshot())
 	if player.Parent~=Players or records[player]~=record then return end
 	loaded[player]=true

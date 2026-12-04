@@ -51,7 +51,7 @@ for face=1,6 do
   local f,xx,yy=Grid.cell(direction)
   assert(f==face and xx==x and yy==y)
   local depth=Surface.depth(direction)
-  assert(depth>=.4 and depth<=1)
+  assert(depth>=Config.MinDepth and depth<=Config.MaxDepth)
   depthSum+=depth
  end end
  local a=Grid.direction(face,250,250)
@@ -64,7 +64,7 @@ for face=1,6 do
  assert(state:count(face,0,0,16)==1)
 end
 assert(state.version==6)
-assert(math.abs(depthSum/32856-.65)<.01,"average depth drifted")
+assert(math.abs(depthSum/32856-.90)<.01,"average depth drifted")
 for face=1,6 do
  for y=0,511 do for x=0,511 do
   local id,bit=Grid.address(face,x,y)
@@ -100,7 +100,7 @@ for face=1,6 do
  end
 end
 print("PASS: 32,856 cell roundtrips, six-face winding/seams, depth range, sparse bitmaps, snapshots, duplicate removal")
-print("PASS: exhaustive chunk-address inverse for all 1,572,864 cells; mean depth within 0.01 of 0.65")
+print("PASS: exhaustive chunk-address inverse for all 1,572,864 cells; mean depth within 0.01 of 0.90")
 
 local function sample(face,x,y)
  local direction=Grid.direction(face,x,y)

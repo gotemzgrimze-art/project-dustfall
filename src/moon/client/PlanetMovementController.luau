@@ -4,6 +4,7 @@ local Actions = game:GetService("ContextActionService")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage").DustfallMoon
 local Surface = require(Shared.PlanetSurfaceUtilities)
+local Config = require(Shared.PlanetConfig)
 local Movement = {}
 
 function Movement.start(cameraController,remote)
@@ -21,22 +22,23 @@ function Movement.start(cameraController,remote)
 	Actions:SetPosition("DustfallNormalJump",UDim2.new(1,-150,1,-160))
 	Input.WindowFocusReleased:Connect(function() focused=false; jumpHeld=false; remote:FireServer("Move",Vector3.zero) end)
 	Input.WindowFocused:Connect(function() focused=true end)
-	local elapsed = 0
+	local elapsed,lastMovement = 0,Vector3.zero
 	RunService:BindToRenderStep("DustfallMoonCameraAndInput",Enum.RenderPriority.Camera.Value+1,function(dt)
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if not root or not root:GetAttribute("PlanetControllerReady") or not humanoid or humanoid.Health<=0 then return end
 		cameraController.step(root,dt)
-		elapsed += dt
-		if elapsed < 1/20 then return end
-		elapsed = 0
 		local up = Surface.up(root.Position)
 		local forward = Surface.forward(workspace.CurrentCamera.CFrame.LookVector,up)
 		local right = forward:Cross(up).Unit
 		local input = controls:GetMoveVector()
 		local movement = right*input.X-forward*input.Z
-		if Input:GetFocusedTextBox() or not focused then movement=Vector3.zero end
+		if Input:GetFocusedTextBox() or not focused or movement.Magnitude<0.035 then movement=Vector3.zero end
+		elapsed += dt
+		local released=movement.Magnitude==0 and lastMovement.Magnitude>0
+		if not released and (elapsed<1/Config.Movement.InputHz or movement.Magnitude==0) then return end
+		elapsed,lastMovement=0,movement
 		remote:FireServer("Move",movement)
 	end)
 end

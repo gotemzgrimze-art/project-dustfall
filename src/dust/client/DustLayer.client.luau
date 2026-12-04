@@ -146,6 +146,23 @@ while gui.Parent do
 	local complete=0
 	for _ in built do complete+=1 end
 	hud:SetDustDiagnostics(complete,renderer.mesh,player:GetAttribute("DebugDustCollected") or 0,
-		renderer.state.version/(6*Config.CellsPerFace^2))
-	task.wait(if worked then 0.05 else Config.RefreshSeconds)
+		renderer.state.coverage/(6*Config.CellsPerFace^2))
+	if RunService:IsStudio() and player:GetAttribute("StudioDustDiagnostics") and focus then
+		local face,x,y=Grid.cell((focus-Planet.Center).Unit)
+		local chunk=Grid.address(face,x,y)
+		local detail=renderer.lastChange or {records=0,chunks=0,seconds=0}
+		local tool=character:FindFirstChildOfClass("Tool")
+		local equipment=game:GetService("ReplicatedStorage").DustfallVacuum:FindFirstChild("EquipmentDefinitions")
+		local item=equipment and tool and require(equipment).ById[tool:GetAttribute("EquipmentId")]
+		local size=Config.ChunkCells
+		local localAmount=renderer.state.counts[chunk] or 0
+		for _,mask in renderer.state.partial[chunk] or {} do localAmount+=Grid.pop(mask)/16 end
+		local fullChunks=0
+		for _ in renderer.state.chunks do fullChunks+=1 end
+		player:SetAttribute("StudioDustReadout",string.format(
+			"Chunk %d · brush %.1f studs · last batch %d units\n Changes across %d chunks · coverage here %.1f%%\n Delta redraw %.2f ms · mask payload ≈ %d bytes\n Renderer %s",
+			chunk,item and item.Radius or 0,detail.records,detail.chunks,localAmount/size^2*100,detail.seconds*1000,
+			fullChunks*64+renderer.state.partialTotal*6,if renderer.mesh then "EditableMesh" else "Wedges"))
+	end
+	task.wait(if worked or player:GetAttribute("StudioDustDiagnostics") then 0.05 else Config.RefreshSeconds)
 end

@@ -17,8 +17,8 @@ end
 
 function Gravity.step(root,force)
 	local up = Surface.up(root.Position)
-	-- Constant inward acceleration remains active in every locomotion state.
-	force.Force = -up*Config.Movement.Gravity*root.AssemblyMass
+	-- Cancel Roblox gravity if the place's setting changes at runtime.
+	force.Force = (Vector3.yAxis*(workspace.Gravity or 0)-up*Config.Movement.Gravity)*root.AssemblyMass
 	local velocity = root.AssemblyLinearVelocity
 	local inwardSpeed = velocity:Dot(up)
 	if inwardSpeed < -Config.Movement.MaxFallSpeed then

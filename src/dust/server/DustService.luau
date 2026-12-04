@@ -1,6 +1,7 @@
 local Shared = game:GetService("ReplicatedStorage").DustfallDust
 local Moon = game:GetService("ReplicatedStorage").DustfallMoon
 local Planet = require(Moon.PlanetConfig)
+local Config = require(Shared.DustConfig)
 local Grid = require(Shared.DustGrid)
 local Surface = require(Shared.DustSurface)
 local State = require(Shared.DustState)
@@ -77,6 +78,80 @@ function Service.cleanAt(position,radius,limit,eligible,actor)
 	return removed
 end
 
+-- Rasterize a short swept capsule on the cube sphere. The mask samples are
+-- accounting fractions, never client input. Sixteen new samples buy one Dust.
+function Service.sweep(position,previous,radius,limit,eligible,actor)
+	if limit<1 or (actor.kind~="Manual" and actor.kind~="Robot")
+		or (authorize and not authorize(actor.player)) then return {} end
+	local tip=(position-Planet.Center).Unit
+	local start=if previous and (previous-position).Magnitude<=math.min(8,radius*2)
+		then (previous-Planet.Center).Unit else tip
+	local span=tip-start
+	local spanSquared=span:Dot(span)
+	local scale=Planet.Radius
+	local nearby={}
+	local max=Config.CellsPerFace
+	for face,axes in Grid.Faces do
+		local a,b=start:Dot(axes[1]),tip:Dot(axes[1])
+		if math.max(a,b)<0.55 then continue end
+		local function project(v,axis,denominator)
+			return (v:Dot(axis)/denominator+1)*max/2
+		end
+		local x0,x1=project(start,axes[2],a),project(tip,axes[2],b)
+		local y0,y1=project(start,axes[3],a),project(tip,axes[3],b)
+		local pad=radius*1.17+0.5
+		for y=math.max(0,math.floor(math.min(y0,y1)-pad)),math.min(max-1,math.floor(math.max(y0,y1)+pad)) do
+			for x=math.max(0,math.floor(math.min(x0,x1)-pad)),math.min(max-1,math.floor(math.max(x0,x1)+pad)) do
+				local mask=Service.state:mask(face,x,y)
+				if mask==Grid.All then continue end
+				for bit=0,15 do
+					local flag=2^bit
+					if bit32.band(mask,flag)~=0 then continue end
+					local direction=Grid.direction(face,x+(bit%4+0.5)/4,y+(math.floor(bit/4)+0.5)/4)
+					local t=if spanSquared>0 then math.clamp((direction-start):Dot(span)/spanSquared,0,1) else 1
+					local residual=direction-(start+span*t)
+					local distance=residual:Dot(residual)*scale^2
+					local edge=radius*(0.978+0.022*math.noise(direction.X*281,direction.Y*281,direction.Z*281))
+					if distance<edge^2 then
+						table.insert(nearby,{face,x,y,flag,distance+(1-t)*0.045,direction,t})
+					end
+				end
+			end
+		end
+	end
+	table.sort(nearby,function(a,b) return a[5]<b[5] end)
+	local removed,group,byKey={},{},{}
+	local approved=0
+	for _,sample in nearby do
+		local face,x,y,flag=sample[1],sample[2],sample[3],sample[4]
+		if Service.state.partialTotal>=Grid.MaxPartial-16 and Service.state:mask(face,x,y)==0 then continue end
+		local point=Surface.ground(sample[6])
+		if eligible and not eligible(point,sample[7]) then continue end
+		local id,bit=Grid.address(face,x,y)
+		local key=id*256+bit
+		local delta=byKey[key]
+		if delta then delta[4]=bit32.bor(delta[4],flag)
+		else
+			delta={face,x,y,flag}
+			byKey[key]=delta
+			table.insert(group,delta)
+		end
+		approved+=1
+		if approved==16 then
+			for _,change in group do Service.state:cover(change[1],change[2],change[3],change[4]) end
+			table.insert(removed,{face,x,y,0,point,group})
+			Service.state.version+=1
+			if #removed>=limit then break end
+			group,byKey,approved={},{},0
+		end
+	end
+	if #removed>0 then
+		pending[removed]={player=actor.player,kind=actor.kind}
+		publish(removed,false)
+	end
+	return removed
+end
+
 -- Construction removes surface cells without touching inventory or issuing rewards.
 function Service.clearFootprint(frame,width,depth,owner)
 	assert(width>0 and width<=50 and depth>0 and depth<=60,"Unbounded construction footprint")
@@ -92,7 +167,11 @@ function Service.clearFootprint(frame,width,depth,owner)
 		if math.abs(localPoint.X)<=width/2+1.5 and math.abs(localPoint.Z)<=depth/2+1.5 then
    local cell={face,xx,yy,0,point}
    table.insert(footprint,cell)
-   if Service.state:remove(face,xx,yy) then table.insert(removed,cell) end
+   local previous=Service.state:mask(face,xx,yy)
+   if Service.state:remove(face,xx,yy) then
+    if previous==0 then table.insert(removed,cell)
+    else table.insert(removed,{face,xx,yy,0,point,{{face,xx,yy,bit32.bxor(previous,Grid.All)}}}) end
+   end
   end
 	end end
 	if #removed>0 then publish(removed,true) end
@@ -106,9 +185,13 @@ end
 function Service.restore(surface,each,progress,batchSize)
  local batch={}
  local visited=0
- each(surface,function(face,x,y)
+ each(surface,function(face,x,y,mask)
   visited+=1
-  if Service.state:remove(face,x,y) then table.insert(batch,{face,x,y}) end
+  local delta=bit32.band(mask or Grid.All,bit32.bnot(Service.state:mask(face,x,y)))
+  if Service.state:cover(face,x,y,delta)>0 then
+   Service.state.version+=1
+   table.insert(batch,if delta==Grid.All then {face,x,y} else {face,x,y,nil,nil,{{face,x,y,delta}}})
+  end
   if visited%(batchSize or 8192)==0 then
    if #batch>0 then publish(batch,true,true);batch={} end
    if progress then progress(visited) end

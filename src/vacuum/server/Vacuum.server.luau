@@ -43,7 +43,7 @@ Cosmetics.start()
 Events.start()
 
 local function stop(state)
-	state.active,state.tokens=false,0
+	state.active,state.tokens,state.brushHit=false,0,nil
 	state.rateSince=os.clock()
 	if state.tool then state.tool:SetAttribute("SuctionActive",false) end
 end
@@ -154,7 +154,7 @@ RunService.PreSimulation:Connect(function(dt)
 		local activeElapsed=math.min(elapsed,math.max(0,now-(state.rateSince or now)))
 		state.rateSince=now
 		state.tokens=Budget.advance(state.tokens,activeElapsed,Progression.rate(player,definition.Rate),active,.15)
-		if state.tokens<1 then continue end
+		if not active then state.brushHit=nil; continue end
 		local up=(root.Position-Planet.Center).Unit
 		local origin=state.nozzle.WorldPosition
 		local ray=RaycastParams.new()
@@ -166,24 +166,36 @@ RunService.PreSimulation:Connect(function(dt)
 		-- A short nozzle-forward probe angled down in the local planetary frame.
 		local direction=state.nozzle.WorldCFrame.LookVector*1.1-up*2
 		local hit=workspace:Raycast(origin,direction.Unit*definition.Radius,ray)
-		if not hit or hit.Instance~=workspace.Terrain or (hit.Position-origin).Magnitude>definition.Radius then continue end
+		if not hit or hit.Instance~=workspace.Terrain or (hit.Position-origin).Magnitude>definition.Radius then state.brushHit=nil; continue end
+		if state.tokens<1 then
+			state.brushHit=state.brushHit or {position=hit.Position,origin=origin,forward=state.nozzle.WorldCFrame.LookVector}
+			continue
+		end
 		-- Temporary EventDust has its own authoritative resource ledger. Only one
 		-- layer can pay for a vacuum tick; permanent masks never see this result.
 		local eventAmount,eventState=Events.collect(player,origin,hit.Position,definition.Radius,
 			math.min(math.floor(state.tokens),Inventory.room(player)),state.nozzle.WorldCFrame.LookVector)
 		if eventAmount>0 then
+			state.brushHit=nil
 			state.tokens-=eventAmount
 			Inventory.collect(player,eventAmount)
 			Progression.collected(player,eventAmount)
 			Events.confirmCollected(player,eventAmount,eventState)
 			continue
 		end
-		local removed=Dust.cleanAt(hit.Position,definition.Radius,math.min(math.floor(state.tokens),Inventory.room(player)),function(point)
-			local delta=point-origin
-			if delta.Magnitude>definition.Radius or delta:Dot(state.nozzle.WorldCFrame.LookVector)<-0.25 then return false end
+		local previous=state.brushHit
+		local forward=state.nozzle.WorldCFrame.LookVector
+		state.brushHit={position=hit.Position,origin=origin,forward=forward}
+		if previous and ((previous.position-hit.Position).Magnitude>math.min(8,definition.Radius*2)
+			or (previous.origin-origin).Magnitude>8 or previous.forward:Dot(forward)<0.3) then previous=nil end
+		local removed=Dust.sweep(hit.Position,previous and previous.position,definition.Radius,math.min(math.floor(state.tokens),Inventory.room(player)),function(point,t)
+			local sampleOrigin=if previous then previous.origin:Lerp(origin,t) else origin
+			local sampleForward=if previous then previous.forward:Lerp(forward,t).Unit else forward
+			local delta=point-sampleOrigin
+			if delta.Magnitude>definition.Radius or delta:Dot(sampleForward)<-0.25 then return false end
 			local allowed,index,required=Progression.region(player,point)
 			if not allowed then Progression.locked(player,index,required);return false end
-			local obstruction=workspace:Raycast(origin,delta,ray)
+			local obstruction=workspace:Raycast(sampleOrigin,delta,ray)
 			return not obstruction or (obstruction.Position-point).Magnitude<0.5
 		end,{player=player,kind="Manual"})
 		if #removed>0 then
