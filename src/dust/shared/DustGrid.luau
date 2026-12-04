@@ -34,6 +34,15 @@ function Grid.cell(direction)
 	return face,math.clamp(math.floor(x),0,Config.CellsPerFace-1),math.clamp(math.floor(y),0,Config.CellsPerFace-1)
 end
 
+-- Resolve a fractional cube-face coordinate even across a face edge.
+function Grid.microAddress(face,x,y)
+	if x<0 or y<0 or x>=Config.CellsPerFace or y>=Config.CellsPerFace then
+		face,x,y=Grid.coordinates(Grid.direction(face,x,y))
+	end
+	local xx,yy=math.floor(x),math.floor(y)
+	return face,xx,yy,math.clamp(math.floor((y-yy)*4),0,3)*4+math.clamp(math.floor((x-xx)*4),0,3)
+end
+
 function Grid.address(face,x,y)
 	local size = Config.ChunkCells
 	local width = Config.CellsPerFace/size

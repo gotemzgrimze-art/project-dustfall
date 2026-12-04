@@ -43,7 +43,7 @@ Cosmetics.start()
 Events.start()
 
 local function stop(state)
-	state.active,state.tokens,state.brushHit=false,0,nil
+	state.active,state.tokens,state.brushTrace=false,0,nil
 	state.rateSince=os.clock()
 	if state.tool then state.tool:SetAttribute("SuctionActive",false) end
 end
@@ -149,48 +149,73 @@ RunService.PreSimulation:Connect(function(dt)
 			active=active and Entitlements.allowed(player)
 		end
 		state.tool:SetAttribute("SuctionActive",active)
-		if not collect then continue end
 		local now=os.clock()
-		local activeElapsed=math.min(elapsed,math.max(0,now-(state.rateSince or now)))
-		state.rateSince=now
-		state.tokens=Budget.advance(state.tokens,activeElapsed,Progression.rate(player,definition.Rate),active,.15)
-		if not active then state.brushHit=nil; continue end
+		if collect then
+			local activeElapsed=math.min(elapsed,math.max(0,now-(state.rateSince or now)))
+			state.rateSince=now
+			state.tokens=Budget.advance(state.tokens,activeElapsed,Progression.rate(player,definition.Rate),active,.15)
+		end
+		if not active then state.brushTrace=nil; continue end
+		if not collect and now-(state.brushSampleAt or -math.huge)<1/30 then continue end
+		state.brushSampleAt=now
 		local up=(root.Position-Planet.Center).Unit
 		local origin=state.nozzle.WorldPosition
+		local forward=state.nozzle.WorldCFrame.LookVector
 		local ray=RaycastParams.new()
 		ray.FilterType=Enum.RaycastFilterType.Include
 		ray.FilterDescendantsInstances={workspace.Terrain}
 		local bases=workspace:FindFirstChild("DustfallBases")
 		if bases then ray.FilterDescendantsInstances={workspace.Terrain,bases} end
 		ray.RespectCanCollide=true
-		-- A short nozzle-forward probe angled down in the local planetary frame.
-		local direction=state.nozzle.WorldCFrame.LookVector*1.1-up*2
+		-- Sample turns between credit ticks. A missed or obstructed probe
+		-- splits the path even if no whole Dust unit was available that frame.
+		local direction=forward*1.1-up*2
 		local hit=workspace:Raycast(origin,direction.Unit*definition.Radius,ray)
-		if not hit or hit.Instance~=workspace.Terrain or (hit.Position-origin).Magnitude>definition.Radius then state.brushHit=nil; continue end
-		if state.tokens<1 then
-			state.brushHit=state.brushHit or {position=hit.Position,origin=origin,forward=state.nozzle.WorldCFrame.LookVector}
-			continue
+		if not hit or hit.Instance~=workspace.Terrain or (hit.Position-origin).Magnitude>definition.Radius then state.brushTrace=nil; continue end
+		local trace=state.brushTrace or {}
+		local previous=trace[#trace]
+		local node={position=hit.Position,origin=origin,forward=forward}
+		if previous and ((previous.position-hit.Position).Magnitude>math.min(8,definition.Radius*2)
+			or (previous.origin-origin).Magnitude>8 or previous.forward:Dot(forward)<0.3) then
+			trace={}
+			previous=nil
 		end
+		if previous and (previous.position-hit.Position).Magnitude<0.12 and previous.forward:Dot(forward)>0.995 then
+			trace[#trace]=node
+		else
+			table.insert(trace,node)
+			if #trace>6 then table.remove(trace,1) end
+		end
+		local length=0
+		for index=#trace,2,-1 do
+			length+=(trace[index].position-trace[index-1].position).Magnitude
+			if length>8 then
+				trace=table.move(trace,index,#trace,1,{})
+				break
+			end
+		end
+		state.brushTrace=trace
+		if not collect or state.tokens<1 then continue end
 		-- Temporary EventDust has its own authoritative resource ledger. Only one
 		-- layer can pay for a vacuum tick; permanent masks never see this result.
 		local eventAmount,eventState=Events.collect(player,origin,hit.Position,definition.Radius,
 			math.min(math.floor(state.tokens),Inventory.room(player)),state.nozzle.WorldCFrame.LookVector)
 		if eventAmount>0 then
-			state.brushHit=nil
+			state.brushTrace=nil
 			state.tokens-=eventAmount
 			Inventory.collect(player,eventAmount)
 			Progression.collected(player,eventAmount)
 			Events.confirmCollected(player,eventAmount,eventState)
 			continue
 		end
-		local previous=state.brushHit
-		local forward=state.nozzle.WorldCFrame.LookVector
-		state.brushHit={position=hit.Position,origin=origin,forward=forward}
-		if previous and ((previous.position-hit.Position).Magnitude>math.min(8,definition.Radius*2)
-			or (previous.origin-origin).Magnitude>8 or previous.forward:Dot(forward)<0.3) then previous=nil end
-		local removed=Dust.sweep(hit.Position,previous and previous.position,definition.Radius,math.min(math.floor(state.tokens),Inventory.room(player)),function(point,t)
-			local sampleOrigin=if previous then previous.origin:Lerp(origin,t) else origin
-			local sampleForward=if previous then previous.forward:Lerp(forward,t).Unit else forward
+		state.brushTrace={node}
+		local path={}
+		for index,sample in trace do path[index]=sample.position end
+		local removed=Dust.sweepPath(path,definition.Radius,math.min(math.floor(state.tokens),Inventory.room(player)),function(point,t,index)
+			local start=trace[index]
+			local finish=trace[index+1] or start
+			local sampleOrigin=start.origin:Lerp(finish.origin,t)
+			local sampleForward=start.forward:Lerp(finish.forward,t).Unit
 			local delta=point-sampleOrigin
 			if delta.Magnitude>definition.Radius or delta:Dot(sampleForward)<-0.25 then return false end
 			local allowed,index,required=Progression.region(player,point)

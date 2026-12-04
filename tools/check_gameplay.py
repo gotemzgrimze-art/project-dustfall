@@ -406,6 +406,18 @@ movement.input(a,"Move",vec(.4,0,0)); movement.step(1/60)
 assert(math.abs(manager.MovingDirection.Magnitude-.4)<1e-6)
 movement.input(a,"Move",Vector3.zero); movement.step(1/60)
 assert(manager.MovingDirection.Magnitude==0 and manager.ActiveController.Name=="PlanetGround")
+local raycast=workspace.Raycast
+function workspace:Raycast(origin,direction,params)
+ local hit=raycast(self,origin,direction,params)
+ if hit and origin==activeRoot.Position then hit.Normal=vec(.6,.8,0) end
+ return hit
+end
+activeRoot.AssemblyLinearVelocity=vec(10,0,0)
+movement.step(1/60)
+assert(activeRoot:GetAttribute("Grounded"),"A voxel-normal change detached an uphill mover")
+workspace.Raycast=raycast
+activeRoot.AssemblyLinearVelocity=Vector3.zero
+movement.step(1/60)
 workspace.Gravity=196.2
 movement.step(1/60)
 assert(math.abs(activeRoot.RadialGravity.Force.Y/activeRoot.AssemblyMass-workspace.Gravity+modules.PlanetConfig.Movement.Gravity)<1e-6)
@@ -417,8 +429,9 @@ activeRoot.CFrame=modules.PlanetSurfaceUtilities.frame(vec(0,607,0),Vector3.yAxi
 advance(.25);movement.step(1/60)
 assert(activeRoot:GetAttribute("PlanetMotion")=="Freefall")
 activeRoot.CFrame=modules.PlanetSurfaceUtilities.frame(vec(0,603,0),Vector3.yAxis)
-activeRoot.AssemblyLinearVelocity=vec(0,-4,0)
+activeRoot.AssemblyLinearVelocity=vec(5,-50,0)
 movement.step(1/60)
+assert(activeRoot.AssemblyLinearVelocity.X==5 and activeRoot.AssemblyLinearVelocity.Y==-modules.PlanetConfig.Movement.MaxLandingSpeed)
 assert(phases[#phases-1]=="Landed" and phases[#phases]=="Running")
 movement.remove(a)
 assert(not activeRoot:FindFirstChild("RadialGravity") and not a.Character:FindFirstChild("PlanetLocomotion"))
@@ -497,6 +510,9 @@ assert(tracks[2].plays==1 and tracks[2].speed>0 and tracks[1].stops==1)
 animationRoot.AssemblyLinearVelocity=vec(16,0,0)
 heartbeat:Fire(1/60)
 assert(tracks[3].plays==1 and tracks[2].stops==1)
+animationRoot.AssemblyLinearVelocity=vec(9,0,0)
+heartbeat:Fire(1/60)
+assert(tracks[3].stops==0,"Near-threshold speed churn restarted the run track")
 animationRoot:SetAttribute("PlanetMotion","Jumping");heartbeat:Fire(1/60)
 animationRoot:SetAttribute("PlanetMotion","Freefall");heartbeat:Fire(1/60)
 assert(tracks[4].plays==1 and tracks[5].plays==1)

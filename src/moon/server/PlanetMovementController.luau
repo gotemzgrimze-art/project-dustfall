@@ -7,6 +7,7 @@ local Spawn = require(script.Parent.PlanetSpawnService)
 local studio=game:GetService("RunService"):IsStudio()
 local Controller = {}
 local states = {}
+local slopeLimit=math.cos(math.rad(Config.Movement.MaxSlopeDegrees))
 
 function Controller.attach(player, character)
 	local humanoid = character:WaitForChild("Humanoid",10)
@@ -100,6 +101,7 @@ function Controller.checkpoint(player,direction)
 	state.root:SetAttribute("Grounded",false)
 	state.manager.ActiveController = state.air
 	state.sensor.SensedPart = nil
+	state.supportNormal=nil
 end
 
 function Controller.remove(player)
@@ -141,19 +143,37 @@ function Controller.step(dt)
 		state.ray.FilterDescendantsInstances=floors
 		local margin=if state.grounded then Config.Movement.GroundExitMargin else Config.Movement.GroundMargin
 		local hit = workspace:Raycast(root.Position,-up*(state.ground.GroundOffset+margin),state.ray)
-		local floorOK = hit and hit.Normal:Dot(up) >= math.cos(math.rad(Config.Movement.MaxSlopeDegrees))
-		state.grounded = floorOK and now >= state.ignoreGround and root.AssemblyLinearVelocity:Dot(hit.Normal) <= 3 or false
+		local wasGrounded=state.grounded
+		local floorOK=hit and hit.Normal:Dot(up)>=slopeLimit
+		-- Use the previous support plane when already standing. A normal from
+		-- the next voxel can otherwise classify uphill travel as a new jump.
+		local separationNormal=if wasGrounded then state.supportNormal or up else hit and hit.Normal or up
+		local away=root.AssemblyLinearVelocity:Dot(separationNormal)
+		state.grounded=floorOK and now>=state.ignoreGround
+			and away<=(if wasGrounded then Config.Movement.GroundReleaseSpeed else 3) or false
+		local jumped=state.grounded and now<state.jumpUntil
+		if state.grounded and not wasGrounded and not jumped then
+			-- Cap only the normal impact on initial contact, preserving travel
+			-- along the floor. GroundController supplies the actual support.
+			local impact=-root.AssemblyLinearVelocity:Dot(hit.Normal)
+			local limit=Config.Movement.MaxLandingSpeed
+			if impact>limit then root:ApplyImpulse(hit.Normal*(impact-limit)*root.AssemblyMass) end
+		end
 		if state.grounded then
 			state.sensor.SensedPart = hit.Instance
+			local blend=1-math.exp(-dt*Config.Movement.GroundNormalResponse)
+			state.supportNormal=if wasGrounded and state.supportNormal
+				then Surface.unit(state.supportNormal:Lerp(hit.Normal,blend),hit.Normal) else hit.Normal
 			state.sensor.HitNormal = hit.Normal
 			state.sensor.SensedMaterial = hit.Material
 			state.sensor.HitFrame = Surface.frame(hit.Position,hit.Normal)
 			state.manager.ActiveController = state.ground
 		else
 			state.sensor.SensedPart = nil
+			state.supportNormal=nil
 			state.manager.ActiveController = state.air
 		end
-		if state.grounded and now < state.jumpUntil then
+		if jumped then
 			local speed = root.AssemblyLinearVelocity:Dot(up)
 			state.manager.ActiveController = state.air
 			state.sensor.SensedPart = nil
@@ -163,7 +183,7 @@ function Controller.step(dt)
 		end
 		local move = if now-state.inputTime < Config.Movement.InputTimeout then state.move else Vector3.zero
 		-- Ground projection follows actual crater slopes; gravity remains radial.
-		local movementUp = if state.grounded then hit.Normal else up
+		local movementUp = if state.grounded then state.supportNormal else up
 		local tangent = Surface.tangent(move,movementUp)
 		state.manager.MovingDirection = if tangent.Magnitude>0.001 then tangent.Unit*math.min(1,move.Magnitude) else Vector3.zero
 		if tangent.Magnitude > 0.05 then

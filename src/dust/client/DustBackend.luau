@@ -177,6 +177,11 @@ function Backend.wedges(quads,parent)
 		else
 			triangle(q[1].position,q[2].position,q[3].position,folder,color,parts)
 			triangle(q[1].position,q[3].position,q[4].position,folder,color,parts)
+			for i in q.cutEdges or {} do
+				local j=i%4+1
+				triangle(q[i].position,q[i].ground,q[j].position,folder,color,parts)
+				triangle(q[i].ground,q[j].ground,q[j].position,folder,color,parts)
+			end
 		end
 		return parts
 	end,function(parts) for _,part in parts do part:Destroy() end end)

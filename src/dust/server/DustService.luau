@@ -81,39 +81,62 @@ end
 -- Rasterize a short swept capsule on the cube sphere. The mask samples are
 -- accounting fractions, never client input. Sixteen new samples buy one Dust.
 function Service.sweep(position,previous,radius,limit,eligible,actor)
-	if limit<1 or (actor.kind~="Manual" and actor.kind~="Robot")
+	local path=if previous and (previous-position).Magnitude<=math.min(8,radius*2)
+		then {previous,position} else {position}
+	return Service.sweepPath(path,radius,limit,eligible,actor)
+end
+
+function Service.sweepPath(path,radius,limit,eligible,actor)
+	if #path==0 or #path>6 or limit<1 or (actor.kind~="Manual" and actor.kind~="Robot")
 		or (authorize and not authorize(actor.player)) then return {} end
-	local tip=(position-Planet.Center).Unit
-	local start=if previous and (previous-position).Magnitude<=math.min(8,radius*2)
-		then (previous-Planet.Center).Unit else tip
-	local span=tip-start
-	local spanSquared=span:Dot(span)
+	local directions,segments={},{}
+	local length=0
+	for index,position in path do
+		local direction=(position-Planet.Center).Unit
+		directions[index]=direction
+		if index>1 then
+			local step=(position-path[index-1]).Magnitude
+			length+=step
+			if step>math.min(8,radius*2) or length>8 then return {} end
+			local start=directions[index-1]
+			local span=direction-start
+			table.insert(segments,{start,span,span:Dot(span)})
+		end
+	end
+	if #segments==0 then segments[1]={directions[1],Vector3.zero,0} end
 	local scale=Planet.Radius
 	local nearby={}
 	local max=Config.CellsPerFace
 	for face,axes in Grid.Faces do
-		local a,b=start:Dot(axes[1]),tip:Dot(axes[1])
-		if math.max(a,b)<0.55 then continue end
-		local function project(v,axis,denominator)
-			return (v:Dot(axis)/denominator+1)*max/2
+		local xmin,xmax,ymin,ymax=math.huge,-math.huge,math.huge,-math.huge
+		for _,direction in directions do
+			local dot=direction:Dot(axes[1])
+			if dot<0.55 then continue end
+			local x=(direction:Dot(axes[2])/dot+1)*max/2
+			local y=(direction:Dot(axes[3])/dot+1)*max/2
+			xmin,xmax=math.min(xmin,x),math.max(xmax,x)
+			ymin,ymax=math.min(ymin,y),math.max(ymax,y)
 		end
-		local x0,x1=project(start,axes[2],a),project(tip,axes[2],b)
-		local y0,y1=project(start,axes[3],a),project(tip,axes[3],b)
 		local pad=radius*1.17+0.5
-		for y=math.max(0,math.floor(math.min(y0,y1)-pad)),math.min(max-1,math.floor(math.max(y0,y1)+pad)) do
-			for x=math.max(0,math.floor(math.min(x0,x1)-pad)),math.min(max-1,math.floor(math.max(x0,x1)+pad)) do
+		for y=math.max(0,math.floor(ymin-pad)),math.min(max-1,math.floor(ymax+pad)) do
+			for x=math.max(0,math.floor(xmin-pad)),math.min(max-1,math.floor(xmax+pad)) do
 				local mask=Service.state:mask(face,x,y)
 				if mask==Grid.All then continue end
 				for bit=0,15 do
 					local flag=2^bit
 					if bit32.band(mask,flag)~=0 then continue end
 					local direction=Grid.direction(face,x+(bit%4+0.5)/4,y+(math.floor(bit/4)+0.5)/4)
-					local t=if spanSquared>0 then math.clamp((direction-start):Dot(span)/spanSquared,0,1) else 1
-					local residual=direction-(start+span*t)
-					local distance=residual:Dot(residual)*scale^2
+					local best,t,segmentIndex=math.huge,1,1
+					for index,segment in segments do
+						local offset=direction-segment[1]
+						local projected=if segment[3]>0 then math.clamp(offset:Dot(segment[2])/segment[3],0,1) else 1
+						local residual=offset-segment[2]*projected
+						local distance=residual:Dot(residual)*scale^2
+						if distance<best then best,t,segmentIndex=distance,projected,index end
+					end
 					local edge=radius*(0.978+0.022*math.noise(direction.X*281,direction.Y*281,direction.Z*281))
-					if distance<edge^2 then
-						table.insert(nearby,{face,x,y,flag,distance+(1-t)*0.045,direction,t})
+					if best<edge^2 then
+						table.insert(nearby,{face,x,y,flag,best+(1-t)*0.045,direction,t,segmentIndex})
 					end
 				end
 			end
@@ -126,7 +149,7 @@ function Service.sweep(position,previous,radius,limit,eligible,actor)
 		local face,x,y,flag=sample[1],sample[2],sample[3],sample[4]
 		if Service.state.partialTotal>=Grid.MaxPartial-16 and Service.state:mask(face,x,y)==0 then continue end
 		local point=Surface.ground(sample[6])
-		if eligible and not eligible(point,sample[7]) then continue end
+		if eligible and not eligible(point,sample[7],sample[8]) then continue end
 		local id,bit=Grid.address(face,x,y)
 		local key=id*256+bit
 		local delta=byKey[key]

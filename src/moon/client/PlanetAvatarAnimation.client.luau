@@ -64,13 +64,18 @@ local update=Run.Heartbeat:Connect(function()
 		load(character,humanoid,animator)
 	end
 	local speed=Surface.tangent(root.AssemblyLinearVelocity,Surface.up(root.Position)).Magnitude
-	local motion=root:GetAttribute("PlanetMotion")
+	local motion=root:GetAttribute("PlanetMotion") or (if root:GetAttribute("Grounded") then "Running" else "Freefall")
 	local now=os.clock()
 	if motion=="Running" and current.motion=="Freefall" and current.tracks.Land then current.landUntil=now+0.16 end
 	current.motion=motion
+	local threshold=Config.Movement.WalkAnimationSpeed
+	-- Hysteresis prevents a track restart when slope speed oscillates around
+	-- the idle/walk or walk/run transition.
+	local idleLimit=if current.name=="Idle" then 0.75 else 0.45
+	local runLimit=if current.name=="Run" then threshold-0.8 else threshold+0.8
 	local name=if motion=="Jumping" then "Jump" elseif motion=="Freefall" then "Fall"
 		elseif (current.landUntil or 0)>now then "Land"
-		elseif speed<0.55 then "Idle" elseif speed<Config.Movement.WalkAnimationSpeed+0.8 then "Walk" else "Run"
+		elseif speed<idleLimit then "Idle" elseif speed<runLimit then "Walk" else "Run"
 	local track=current.tracks[name]
 	if current.name~=name then
 		local previous=current.tracks[current.name]
