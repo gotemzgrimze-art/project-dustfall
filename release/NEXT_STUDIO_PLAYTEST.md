@@ -1,25 +1,22 @@
 # Next Studio playtest
 
-Use branch `feature/owner-admin-panel` and gameplay commit `8a1a5d2b39667f3aa6bf60b3251f8dcc83c11183`. This handoff follows that commit on the same branch. The gameplay tree starts from audit commit `3d97ead`.
+Use the revision of `feature/owner-admin-panel` that added this version of the guide. Its production fixes and regression tests are in [commit `07e7597d479adeab1d9dd408de521d5689e5a0c8`](https://github.com/gotemzgrimze-art/project-dustfall/commit/07e7597d479adeab1d9dd408de521d5689e5a0c8). The setup below resolves and prints the full handoff SHA so you can include it in any bug report.
 
 ## Open the test build
 
-From the repository folder:
+Run these commands in PowerShell from a folder where `dustfall-studio-audit` does not already exist.
 
 ```powershell
-git switch feature/owner-admin-panel
-git switch --detach 8a1a5d2b39667f3aa6bf60b3251f8dcc83c11183
-git log -1 --oneline
-rojo build default.project.json --output Dustfall-PreStudio.rbxlx
-```
-
-Open `Dustfall-PreStudio.rbxlx` in Roblox Studio and press **F5** for a clean build and runtime check. For the full cleaning and rejoin test, synchronize into an existing isolated test experience that has Studio API access:
-
-```powershell
+git clone --branch feature/owner-admin-panel https://github.com/gotemzgrimze-art/project-dustfall.git dustfall-studio-audit
+Set-Location dustfall-studio-audit
+$revision = git log -1 --format=%H HEAD -- release/NEXT_STUDIO_PLAYTEST.md
+git switch --detach $revision
+git rev-parse HEAD
+rojo build default.project.json --output "$env:TEMP\Dustfall-PreStudio.rbxlx"
 rojo serve default.project.json --port 34872
 ```
 
-With Play stopped, open that test place and connect the Rojo plugin to `localhost:34872`. Then press **F5**. Choose one install path and check that the place has a single Moon runtime. A local, unpublished place may block DataStore calls and keep the profile from becoming ready. The real save test requires the separate test place and its `_Studio` DataStore suffix. If Studio reports a profile or API error, save the Output and use the isolated test place for the persistence steps.
+Open the existing isolated test place with Studio API access enabled. With Play stopped, connect the Rojo plugin to `localhost:34872`, check that there is a single Moon runtime, then press **F5**. Run all playtest steps in this synced place with its `_Studio` DataStore suffix. The `rojo build` output is a build check. If the profile does not become ready, capture the Studio Output before continuing.
 
 Press **F7** inside Play to cycle **Movement → Dust → Hidden**. The overlay works in Studio without editing configuration. To enable the existing six checkpoint buttons in the Settings menu, set `StudioDiagnostics = true` in `src/moon/shared/PlanetConfig.luau` and rebuild or resync before Play. The checkpoints include top, sides and bottom.
 
@@ -28,7 +25,7 @@ Press **F7** inside Play to cycle **Movement → Dust → Hidden**. The overlay 
 - Use a flat area first. Hold **W** for two seconds, release, then reverse direction. Repeat diagonally. Alt-tab while holding movement and check that the avatar stops after focus is lost. With a controller, try a partial stick input.
 - Repeat near a crater rim and at the bottom checkpoint. Jump uphill and land on a lower slope. Reset once and repeat the release test.
 - Expected behavior is that input drops to zero on release, tangent speed falls promptly, the avatar stays upright relative to the Moon and jumping points outward. Capture any extended coast, snap, repeated Grounded changes, hard bounce or sinking.
-- Compare the same run with zero added delay and **50 ms inbound plus 50 ms outbound**, then optionally add jitter. In Studio, use **Test → Device Simulator → Network**, set the values and select **Apply**. Record the settings and measured ping. The F7 movement readout shows sampled input and speed, so a short screen recording with the key release visible is more useful for timing than the overlay alone. [Roblox Network Simulator](https://create.roblox.com/docs/studio/network-simulator)
+- Compare the same run with zero added delay and **50 ms inbound plus 50 ms outbound**, then optionally add jitter. In Studio, use **Test → Device Simulator → Network**, set the values and select **Apply**. Record the settings and measured ping. F7 shows sampled input and speed, physics owner, recovery count, and client frame interval. Record the key release and the stop together to measure response time. [Roblox Network Simulator](https://create.roblox.com/docs/studio/network-simulator)
 
 ## 2. Check animations
 
@@ -44,7 +41,7 @@ For a second visual pass, test the wedge fallback in an isolated copy where Robl
 
 ## 4. Save and reload the same trail
 
-Use the same isolated test experience, account and Studio test store. Record Coins, stored Dust, Clean Score and the location of a distinctive curve across a chunk border. Stop Play and allow the save to finish, then start Play again. Return to the same location. The cut should match and the scores and inventory should reload. If this test profile already has an older square clearing, confirm it is still present. Recheck overlapping passes, then sell and verify the usual 1:1 Coins conversion. An old empty strip should not award Dust or XP again.
+Use the same isolated test experience, account and Studio test store. Record Coins, stored Dust, Clean Score and the location of a distinctive curve across a chunk border. Check F7 Dust for the last save status and profile size. Stop Play, allow the save to finish, then start Play again. Return to the same location. The cut should match and the scores and inventory should reload. If this test profile already has an older square clearing, confirm it is still present. Recheck overlapping passes, then sell and verify the usual 1:1 Coins conversion. An old empty strip should not award Dust or XP again.
 
 ## 5. Capture a useful bug report
 
@@ -58,8 +55,6 @@ The server still owns the character assembly through `SetNetworkOwner(nil)`. Cla
 
 The new renderer uses the existing 4×4 coverage masks to taper dust shoulders inside approved cleared samples. Mean and configured bounds remain **0.90**, **0.60** and **1.15 studs**. Fast passes prioritize coverage along the stroke before widening it, with the same server budget. Some microcell steps can still be seen close up, old square clearings retain their saved footprint, and movement faster than available suction can still leave narrower paths or gaps. Native movement feel, animation playback, terrain shading, mobile memory and live persistence need this Studio test.
 
-### Automated results
+### Automated coverage
 
-Rojo 7.7.1 built the isolated gameplay snapshot to `/tmp/dustfall-prestudio.rbxlx`. All active Luau files compiled and all 35 repository suites passed on that snapshot. The geometry preview suite also produced all five PNGs. An early preview run exposed a multiple-return error in the new contour's triangle clipping. That error was fixed before regeneration and the final suite. There were no failures in the final run, and native Studio gameplay was not run.
-
-The final suites cover real movement input release and ownership setup, avatar transitions and respawn, one-credit fast straight and diagonal passes, an open one-sample throat, shared-edge vertex agreement, spherical coverage and legacy masks, capacity and rewards, durable save reconstruction, robot collection and event dust.
+The headless suites exercise movement input release and ownership setup, avatar transitions and respawn, F7's two pages and cleanup, fast brush budgets, cube-corner addressing, exact partial dust deltas, malformed vacuum requests, legacy masks, durable save reconstruction, robot collection, and event dust. Studio physics, rendering, performance, and live persistence still require the checks above. [Readiness audit](FINAL_PRE_STUDIO_READINESS_AUDIT.md)

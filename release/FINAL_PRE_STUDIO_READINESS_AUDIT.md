@@ -2,7 +2,7 @@
 
 ## Audit scope
 
-Development branch `feature/owner-admin-panel` at `45fe9ff`, using the dust polish in [`8a1a5d2`](https://github.com/gotemzgrimze-art/project-dustfall/commit/8a1a5d2) and the playtest handoff in [`22b2b94`](https://github.com/gotemzgrimze-art/project-dustfall/commit/22b2b94) as references. The fixes below were implemented and tested locally. This commit publishes the report.
+The audit started from `45fe9ff` on `feature/owner-admin-panel`, using the dust polish in [`8a1a5d2`](https://github.com/gotemzgrimze-art/project-dustfall/commit/8a1a5d2) and the original handoff in [`22b2b94`](https://github.com/gotemzgrimze-art/project-dustfall/commit/22b2b94) as references. The production fixes and regression tests are in [`07e7597d479adeab1d9dd408de521d5689e5a0c8`](https://github.com/gotemzgrimze-art/project-dustfall/commit/07e7597d479adeab1d9dd408de521d5689e5a0c8).
 
 ## Confirmed issues and fixes
 
@@ -26,4 +26,4 @@ Development branch `feature/owner-admin-panel` at `45fe9ff`, using the dust poli
 2. Compare slow curves and full-speed strokes across a chunk boundary in both mesh and fallback rendering modes. Record visible seams, redraw spikes, and memory growth. Full-speed passes can still narrow or leave gaps when they exceed the server's suction budget.
 3. In the isolated Studio test place, verify an older clearing and a new curved trail after rejoining. Revisit both and confirm that neither grants extra Dust or XP. The save format, profile locking, and 3.5 MB profile guard were preserved.
 
-Follow the [Studio playtest guide](NEXT_STUDIO_PLAYTEST.md) for setup and capture instructions. Use the workspace containing the audit fixes to test these changes.
+Follow the [Studio playtest guide](NEXT_STUDIO_PLAYTEST.md) to check out the exact handoff revision, build it, and capture diagnostics.
