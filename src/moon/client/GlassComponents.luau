@@ -3,6 +3,9 @@ local Theme=require(script.Parent.LiquidGlassTheme)
 local Glass={}
 local animations=setmetatable({},{__mode="k"})
 local animationCleanup=setmetatable({},{__mode="k"})
+local buttonWhite=Color3.fromRGB(255,255,255)
+local buttonFill=Theme.Colors.Deep:Lerp(Theme.Colors.Tint,0.18)
+local buttonTransparency=0.08
 
 function Glass.animate(object,properties,duration)
 	if not animationCleanup[object] then
@@ -39,17 +42,21 @@ function Glass.panel(parent,name,size,position,button)
 	frame.Name,frame.Size,frame.Position=name,size,position
 	frame.BorderSizePixel=0
 	frame.ZIndex=2
-	frame.BackgroundColor3=Color3.new(1,1,1)
+	frame.BackgroundColor3=if button then buttonFill else Color3.new(1,1,1)
 	frame.Parent=parent
 	corner(frame,if button then Theme.ButtonRadius else Theme.Radius)
-	local gradient=Instance.new("UIGradient")
-	gradient.Rotation=105
-	gradient.Color=ColorSequence.new({
-		ColorSequenceKeypoint.new(0,Theme.Colors.Deep:Lerp(Theme.Colors.Tint,0.29)),
-		ColorSequenceKeypoint.new(0.5,Theme.Colors.Deep:Lerp(Theme.Colors.Tint,0.08)),
-		ColorSequenceKeypoint.new(1,Theme.Colors.Deep),
-	})
-	gradient.Parent=frame
+	-- A gradient on a TextButton also shades the text. Buttons keep the
+	-- gradient on the reflection and border layers below.
+	if not button then
+		local gradient=Instance.new("UIGradient")
+		gradient.Rotation=105
+		gradient.Color=ColorSequence.new({
+			ColorSequenceKeypoint.new(0,Theme.Colors.Deep:Lerp(Theme.Colors.Tint,0.29)),
+			ColorSequenceKeypoint.new(0.5,Theme.Colors.Deep:Lerp(Theme.Colors.Tint,0.08)),
+			ColorSequenceKeypoint.new(1,Theme.Colors.Deep),
+		})
+		gradient.Parent=frame
+	end
 	local stroke=Instance.new("UIStroke")
 	stroke.Name="ReflectiveBorder"
 	stroke.Color=Theme.Colors.White
@@ -95,7 +102,7 @@ function Glass.panel(parent,name,size,position,button)
 	frame.Destroying:Once(function() shadow:Destroy() end)
 	Glass.bind(frame,function()
 		local policy=Theme.preferences()
-		frame.BackgroundTransparency=Theme.Transparency*policy.transparency
+		frame.BackgroundTransparency=(if button then buttonTransparency else Theme.Transparency)*policy.transparency
 		stroke.Transparency=if policy.transparency==0 then 0.65 else 0.48
 		reflection.Visible=not policy.simple and policy.transparency>0
 		syncShadow()
@@ -104,11 +111,20 @@ function Glass.panel(parent,name,size,position,button)
 end
 
 function Glass.text(parent,name,text,size,position,fontSize,color)
+	local ancestor=parent
+	while ancestor do
+		if ancestor:IsA("GuiButton") then
+			color=buttonWhite
+			break
+		end
+		ancestor=ancestor.Parent
+	end
 	local label=Instance.new("TextLabel")
 	label.Name,label.Text=name,text
 	label.Size,label.Position=size,position
 	label.BackgroundTransparency=1
 	label.TextColor3=color or Theme.Colors.White
+	label.TextTransparency=0
 	label.Font=Enum.Font.GothamMedium
 	label.TextSize=fontSize or 15
 	label.TextXAlignment=Enum.TextXAlignment.Left
@@ -126,18 +142,17 @@ function Glass.button(parent,name,text,size,position,accent)
 	button.Text=text
 	button.Font=Enum.Font.GothamMedium
 	button.TextSize=14
-	button.TextColor3=Theme.Colors.White
+	button.TextColor3=buttonWhite
+	button.TextTransparency=0
 	local scale=Instance.new("UIScale")
 	scale.Parent=button
 	local selected,hovered=false,false
 	accent=accent or Theme.Colors.Cyan
 	local stroke=button.ReflectiveBorder
-	local gradient=button:FindFirstChildOfClass("UIGradient")
-	local defaultGradient=gradient.Color
 	local function update()
 		local policy=Theme.preferences()
-		gradient.Color=if selected then ColorSequence.new(Theme.Colors.Deep:Lerp(accent,0.28),Theme.Colors.Deep) else defaultGradient
-		Glass.animate(button,{BackgroundTransparency=math.max(0,(Theme.Transparency-(if hovered then 0.06 else 0))*policy.transparency)},Theme.Animation.Hover)
+		button.BackgroundColor3=if selected then Theme.Colors.Deep:Lerp(accent,0.18) else buttonFill
+		Glass.animate(button,{BackgroundTransparency=(buttonTransparency-(if hovered then 0.06 else 0))*policy.transparency},Theme.Animation.Hover)
 		Glass.animate(stroke,{Color=if selected then accent else Theme.Colors.White,Transparency=if selected or hovered then 0.24 else 0.48},Theme.Animation.Hover)
 	end
 	button.MouseEnter:Connect(function() hovered=true; update() end)
@@ -152,7 +167,24 @@ function Glass.button(parent,name,text,size,position,accent)
 	button.InputEnded:Connect(function() Glass.animate(scale,{Scale=1},0.12) end)
 	button.Activated:Connect(function() Glass.animate(scale,{Scale=1},0.12) end)
 	Glass.bind(button,update)
-	return button,function(value) selected=value; update() end
+	return button,function(value)
+		if selected==value then return end
+		selected=value
+		update()
+	end
+end
+
+function Glass.touchButton(button)
+	if not button then return end
+	button.ImageColor3=Color3.fromRGB(102,112,128)
+	for _,label in button:GetDescendants() do
+		if label:IsA("TextLabel") then
+			label.TextColor3=buttonWhite
+			label.TextTransparency=0
+			label.TextStrokeColor3=Theme.Colors.Deep
+			label.TextStrokeTransparency=0
+		end
+	end
 end
 
 function Glass.progress(parent,name,position,size)

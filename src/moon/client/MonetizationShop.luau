@@ -128,7 +128,6 @@ function Shop:refresh()
 			elseif record.pass and status=="Unavailable" then "ACCESS CHECK UNAVAILABLE"
 			elseif player:GetAttribute("CoinsReady")~=true then "PROFILE LOADING…"
 			elseif record.pass and not canPrompt then "VERIFYING ACCESS…" else string.format("BUY · %d ROBUX",info.price)
-		record.button.TextTransparency=if canPrompt or owned then 0 else .4
 		if record.equip then
 			local equipped=player:GetAttribute("EquippedVacuumId")==Config.Prismatic.EquipmentId
 			local enabled=active and not equipped and self.equip~=nil and player:GetAttribute("CoinsReady")==true and not player:GetAttribute("EquipmentBusy")

@@ -90,6 +90,5 @@ function Controller:refresh()
 	self.action=action
 	self.button.Text=label
 	self.button.Active,self.button.Selectable=action~=nil and self.request~=nil,action~=nil and self.request~=nil
-	self.button.TextTransparency=if action then 0 else .4
 end
 return Controller

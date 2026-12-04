@@ -21,6 +21,12 @@ function Movement.start(cameraController,remote)
 	end,true,3000,Enum.KeyCode.Space,Enum.KeyCode.ButtonA)
 	Actions:SetTitle("DustfallNormalJump","Jump")
 	Actions:SetPosition("DustfallNormalJump",UDim2.new(1,-150,1,-160))
+	if Input.TouchEnabled then
+		task.spawn(function()
+			local button=Actions:GetButton("DustfallNormalJump")
+			if button then require(script.Parent.GlassComponents).touchButton(button) end
+		end)
+	end
 	Input.WindowFocusReleased:Connect(function()
 		focused,jumpHeld=false,false
 		if lastMovement.Magnitude>0 then remote:FireServer("Move",Vector3.zero) end

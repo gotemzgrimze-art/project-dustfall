@@ -155,7 +155,6 @@ function Shop:refresh()
 		record.status.Text=state.status..(if id==self.selected then "  ·  SELECTED" else "")
 		record.button.Text=state.label
 		record.button.Active,record.button.Selectable=state.enabled and self.request~=nil,state.enabled and self.request~=nil
-		record.button.TextTransparency=if state.enabled then 0 else .4
 		if id==self.selected and state.label=="SELL DUST FIRST" and self.status then
 			self.status.Text="SELL DUST BEFORE EQUIPPING THIS VACUUM."
 		end

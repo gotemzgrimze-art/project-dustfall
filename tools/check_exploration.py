@@ -213,7 +213,8 @@ local Glass={panel=function(parent,name,size,position)
 end,text=function(parent,name,text,size,position)
  local p=Instance.new('TextLabel');p.Name=name;p.Text=text;p.Size=size;p.Position=position;p.Parent=parent;return p
 end,button=function(parent,name,text,size,position)
- local p=Instance.new('TextButton');p.Name=name;p.Text=text;p.Size=size;p.Position=position;p.Parent=parent;return p
+ local p=Instance.new('TextButton');p.Name=name;p.Text=text;p.Size=size;p.Position=position;p.Parent=parent
+ return p,function(value) p:SetAttribute('SelectedStyle',value) end
 end}
 modules.GlassComponents,modules.LiquidGlassTheme=Glass,Theme
 move(returning,returnRoot,Vector3.yAxis)

@@ -205,7 +205,7 @@ print("PASS: concurrent same/different receipts serialize with ordinary dust sel
 ''')
 parts.append(r'''
 local UDim={new=function(...) return {...} end}
-local Theme={Colors={Coins=color(255,213,138),Secondary=color(173,197,212),Cyan=color(131,241,230),Warning=color(246,184,93),White=color(243,250,255)},preferences=function() return {reducedMotion=false} end}
+local Theme={Colors={Coins=color(255,213,138),Secondary=color(173,197,212),Cyan=color(131,241,230),Warning=color(246,184,93),White=color(243,250,255),Deep=color(38,60,82)},preferences=function() return {reducedMotion=false} end}
 local Glass={panel=function(parent,name,size,position)
  local p=Instance.new("Frame");p.Name=name;p.Size=size;p.Position=position;p.Parent=parent;return p
 end,text=function(parent,name,text,size,position)

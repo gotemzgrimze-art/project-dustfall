@@ -17,13 +17,15 @@ local function label(parent,name,text,pos,size,textSize,color)
 end
 local header=label(panel,"Header","DUSTFALL / EXPANSION",UDim2.fromOffset(22,12),UDim2.new(1,-80,0,30),18,Color3.fromRGB(93,212,208));header.Font=Enum.Font.GothamBold
 local subtitle=label(panel,"Subtitle","",UDim2.fromOffset(22,43),UDim2.new(1,-42,0,25),13,Color3.fromRGB(179,199,210))
-local close=Instance.new("TextButton");close.Name="Close";close.Text="×";close.Font=Enum.Font.GothamBold;close.TextSize=24;close.TextColor3=Color3.new(1,1,1);close.BackgroundColor3=Color3.fromRGB(50,78,100);close.Position=UDim2.new(1,-52,0,14);close.Size=UDim2.fromOffset(34,34);close.Parent=panel;Instance.new("UICorner",close).CornerRadius=UDim.new(1,0)
+local buttonWhite=Color3.fromRGB(255,255,255)
+local buttonFill=Color3.fromRGB(36,57,76)
+local close=Instance.new("TextButton");close.Name="Close";close.Text="×";close.Font=Enum.Font.GothamBold;close.TextSize=24;close.TextColor3=buttonWhite;close.TextTransparency=0;close.BackgroundColor3=buttonFill;close.Position=UDim2.new(1,-52,0,14);close.Size=UDim2.fromOffset(34,34);close.Parent=panel;Instance.new("UICorner",close).CornerRadius=UDim.new(1,0)
 local content=Instance.new("ScrollingFrame");content.Name="Content";content.Position=UDim2.fromOffset(22,78);content.Size=UDim2.new(1,-44,1,-135);content.CanvasSize=UDim2.new();content.AutomaticCanvasSize=Enum.AutomaticSize.Y;content.ScrollBarThickness=4;content.BackgroundTransparency=1;content.BorderSizePixel=0;content.Parent=panel
 local layout=Instance.new("UIListLayout",content);layout.Padding=UDim.new(0,9);layout.SortOrder=Enum.SortOrder.LayoutOrder
 local status=label(panel,"Status","",UDim2.new(0,22,1,-49),UDim2.new(1,-44,0,32),13,Color3.fromRGB(246,184,93))
 local currentKind
 local function button(parent,text,order,callback)
-	local b=Instance.new("TextButton");b.LayoutOrder=order;b.Size=UDim2.new(1,-4,0,42);b.BackgroundColor3=Color3.fromRGB(50,78,100);b.BackgroundTransparency=.12;b.Text=text;b.TextColor3=Color3.new(1,1,1);b.TextSize=14;b.Font=Enum.Font.GothamSemibold;b.Parent=parent;Instance.new("UICorner",b).CornerRadius=UDim.new(0,10)
+	local b=Instance.new("TextButton");b.LayoutOrder=order;b.Size=UDim2.new(1,-4,0,42);b.BackgroundColor3=buttonFill;b.BackgroundTransparency=.12;b.Text=text;b.TextColor3=buttonWhite;b.TextTransparency=0;b.TextSize=14;b.Font=Enum.Font.GothamSemibold;b.Parent=parent;Instance.new("UICorner",b).CornerRadius=UDim.new(0,10)
 	local s=Instance.new("UIStroke",b);s.Color=Color3.fromRGB(93,212,208);s.Transparency=.72
 	b.Activated:Connect(callback);return b
 end

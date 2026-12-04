@@ -5,6 +5,7 @@ These headless checks do not measure Roblox text layout, visuals or interaction.
 import argparse
 import ast
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -12,6 +13,20 @@ parser=argparse.ArgumentParser()
 parser.add_argument("--luau-dir",type=Path,required=True)
 args=parser.parse_args()
 root=Path(__file__).resolve().parents[1]
+button_writes=re.compile(r"\b(?:button|sell|chip)\.(?:TextColor3|TextTransparency)\b|"
+                         r"Glass\.animate\([^,\n]*(?:button|sell|chip),\s*\{\s*(?:TextColor3|TextTransparency)\s*=")
+button_creation=re.compile(r"""Instance\.new\(\s*["'](?:TextButton|ImageButton)["']""")
+for file in (root/"src").rglob("*.luau"):
+    if file.name=="GlassComponents.luau":
+        continue
+    source=file.read_text(encoding="utf-8")
+    assert not button_writes.search(source), f"Button state overrides white text in {file.relative_to(root)}"
+    if file.name=="Expansion.client.luau":
+        assert "local buttonWhite=Color3.fromRGB(255,255,255)" in source
+        for name in ("close","b"):
+            assert f"{name}.TextColor3=buttonWhite;{name}.TextTransparency=0" in source
+    else:
+        assert not button_creation.search(source), f"Use Glass.button for white text in {file.relative_to(root)}"
 files=[root/f"src/moon/client/{name}.luau" for name in ("LiquidGlassTheme","GlassComponents","HUDModel","HUDLayout","LiquidGlassHUD")]
 subprocess.run([str(args.luau_dir/"luau-compile"),"--null",*map(str,files)],check=True)
 tree=ast.parse((root/"tools/check_moon.py").read_text())
@@ -102,6 +117,83 @@ quality.SavedQualityLevel.Value=0
 inputService.TouchEnabled,inputService.KeyboardEnabled=true,false
 assert(Theme.preferences().simple)
 print("PASS: actual theme policy honors transparency, reduced motion, preference changes, low-quality and touch simplification")
+''')
+parts.append((root/"tools/gameplay_runtime.luau").read_text())
+parts.append(r'''
+modules.LiquidGlassTheme=Theme
+local UDim={new=function(...) return {...} end}
+local ColorSequenceKeypoint,NumberSequenceKeypoint=UDim,UDim
+Enum.ApplyStrokeMode={Border="Border"}
+Enum.UserInputType={MouseButton1="MouseButton1",Touch="Touch"}
+local isA=methods.IsA
+function methods:IsA(class)
+ if class=="GuiButton" then return self.ClassName=="TextButton" or self.ClassName=="ImageButton" end
+ return isA(self,class)
+end
+local newInstance=Instance.new
+function Instance.new(class)
+ local object=newInstance(class)
+ if object:IsA("GuiButton") then
+  for _,name in {"MouseEnter","MouseLeave","SelectionGained","SelectionLost","InputBegan","InputEnded"} do
+   object[name]=signal()
+  end
+ end
+ return object
+end
+''')
+source=(root/"src/moon/client/GlassComponents.luau").read_text()
+parts.append(f'local Glass=(function()\n{source}\nend)()')
+parts.append(r'''
+local container=Instance.new("Frame")
+local white=Color3.fromRGB(255,255,255)
+local function sameColor(a,b) return a[1]==b[1] and a[2]==b[2] and a[3]==b[3] end
+local function contrast(color)
+ local luminance=0
+ for i,weight in {0.2126,0.7152,0.0722} do
+  local channel=color[i]/255
+  luminance+=weight*(if channel<=0.04045 then channel/12.92 else ((channel+0.055)/1.055)^2.4)
+ end
+ return 1.05/(0.05+luminance)
+end
+guiService.PreferredTransparency=1
+quality.SavedQualityLevel.Value=8
+inputService.TouchEnabled,inputService.KeyboardEnabled=false,true
+local button,selectButton=Glass.button(container,"Test","ACTIVATE",UDim2.fromOffset(120,44),UDim2.new(),white)
+local nested=Instance.new("Frame");nested.Parent=button
+local badge=Glass.text(nested,"Badge","C",UDim2.fromOffset(16,16),UDim2.new(),11,Theme.Colors.Coins)
+local description=Glass.text(container,"Description","Detail",UDim2.fromOffset(120,20),UDim2.new(),12,Theme.Colors.Coins)
+assert(sameColor(description.TextColor3,Theme.Colors.Coins))
+local function checkState()
+ assert(sameColor(button.TextColor3,white) and button.TextTransparency==0)
+ assert(sameColor(badge.TextColor3,white) and badge.TextTransparency==0)
+ assert(not button:FindFirstChildOfClass("UIGradient"),"A button gradient would tint white glyphs")
+ local background=button.BackgroundColor3:Lerp(white,button.BackgroundTransparency)
+ if button.Reflection.Visible then background=background:Lerp(white,1-button.Reflection.BackgroundTransparency) end
+ assert(contrast(background)>=4.5,"Button fill against a white backdrop has insufficient contrast")
+end
+advance(.15);checkState()
+selectButton(true);advance(.15);checkState()
+button.MouseEnter:Fire();advance(.15);checkState()
+button.InputBegan:Fire({UserInputType=Enum.UserInputType.MouseButton1})
+advance(.15);checkState()
+assert(button:FindFirstChildOfClass("UIScale").Scale<1)
+button.InputEnded:Fire();button.MouseLeave:Fire();advance(.15);checkState()
+button.Active=false;selectButton(false);advance(.15);checkState()
+Theme.setOverride("Opaque",true);advance(.15);checkState()
+Theme.setOverride("Opaque",false)
+quality.SavedQualityLevel.Value=0
+inputService.TouchEnabled,inputService.KeyboardEnabled=true,false
+preferenceSignal:Fire()
+button.Active=true
+button.InputBegan:Fire({UserInputType=Enum.UserInputType.Touch});checkState()
+button.SelectionGained:Fire();checkState()
+button.SelectionLost:Fire();checkState()
+local touchButton=Instance.new("ImageButton")
+local touchTitle=Instance.new("TextLabel");touchTitle.Parent=touchButton
+Glass.touchButton(touchButton)
+assert(sameColor(touchTitle.TextColor3,white) and touchTitle.TextTransparency==0)
+assert(touchTitle.TextStrokeTransparency==0 and contrast(touchButton.ImageColor3)>=4.5)
+print("PASS: actual button and nested label colors stay opaque white in normal, selected, hover, pressed, disabled, focus, touch and opaque styles; fills maintain 4.5:1 modeled contrast")
 ''')
 with tempfile.TemporaryDirectory(prefix="dustfall-ui-check-") as directory:
     harness=Path(directory)/"check.luau"

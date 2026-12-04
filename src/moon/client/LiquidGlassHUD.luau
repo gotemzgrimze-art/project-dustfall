@@ -37,7 +37,6 @@ function HUD:refresh()
 	local pending=values.selling or self.sellPending
 	self.sellEnabled=values.canSell and self.sellConnected and not pending
 	self.sell.Text=if player:GetAttribute("EquipmentChanging") then "SWITCHING VACUUM…" elseif pending then "SAVING SALE…" elseif player:GetAttribute("CoinsReady")~=true then "COINS CONNECTING…" else string.format("SELL DUST — +%d COINS",values.earnings)
-	self.sell.TextTransparency=if self.sellEnabled then 0 else 0.45
 	self.sell.Active=self.sellEnabled==true
 	self.sell.Selectable=self.sellEnabled==true
 	self.sellSelect(values.full or self.sellEnabled==true)
@@ -260,10 +259,10 @@ function HUD.get()
 	self.storageBar=Glass.progress(self.storage,"StorageBar",UDim2.fromOffset(16,64),UDim2.new(1,-32,0,7))
 	self.sell,self.sellSelect=Glass.button(root,"SellDust","COINS CONNECTING…",UDim2.fromOffset(244,48),position,Theme.Colors.Coins)
 	self.sell.TextSize=12
-	local coin=Glass.text(self.sell,"CoinIcon","C",UDim2.fromOffset(16,18),UDim2.new(0,8,.5,-9),11,Theme.Colors.Coins)
+	local coin=Glass.text(self.sell,"CoinIcon","C",UDim2.fromOffset(16,18),UDim2.new(0,8,.5,-9),11)
 	coin.TextXAlignment=Enum.TextXAlignment.Center
-	coin.BackgroundColor3=Theme.Colors.Coins
-	coin.BackgroundTransparency=.85
+	coin.BackgroundColor3=Theme.Colors.Deep:Lerp(Theme.Colors.Coins,.18)
+	coin.BackgroundTransparency=0
 	local coinCorner=Instance.new("UICorner")
 	coinCorner.CornerRadius=UDim.new(1,0)
 	coinCorner.Parent=coin

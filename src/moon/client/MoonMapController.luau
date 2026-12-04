@@ -167,9 +167,9 @@ function Controller:contents()
 		self.details.TextTruncate=Enum.TextTruncate.None
 		local chips=self:row(48);self.chips={}
 		for index,milestone in Config.Milestones do
-			local chip=Glass.button(chips,"Milestone"..index,"",UDim2.new(.25,-4,1,0),UDim2.new((index-1)*.25,0,0,0))
+			local chip,select=Glass.button(chips,"Milestone"..index,"",UDim2.new(.25,-4,1,0),UDim2.new((index-1)*.25,0,0,0))
 			chip.TextSize,chip.TextWrapped,chip.Active=9,true,false
-			self.chips[index]=chip
+			self.chips[index]={button=chip,select=select}
 		end
 		local select=Glass.button(self:row(44),"SetWaypoint","SET WAYPOINT TO SELECTION",UDim2.fromScale(1,1),UDim2.new(),Theme.Colors.Cyan)
 		select.TextSize=12
@@ -226,8 +226,9 @@ function Controller:refresh()
 		for index,milestone in Config.Milestones do
 			local paid=snapshot.Paid[region.."_"..milestone.Percent]
 			local status=if paid then "COMPLETE" elseif index==1 or snapshot.Paid[region.."_"..Config.Milestones[index-1].Percent] then "IN PROGRESS" else "LOCKED"
-			self.chips[index].Text=milestone.Percent.."%\n"..status
-			self.chips[index].TextColor3=if paid then Theme.Colors.Cyan else Theme.Colors.Secondary
+			local chip=self.chips[index]
+			chip.button.Text=milestone.Percent.."%\n"..status
+			chip.select(paid==true)
 		end
 	end
 	if self.stats then

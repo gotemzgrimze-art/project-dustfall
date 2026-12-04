@@ -52,8 +52,9 @@ function Controller:refresh()
 		for level=self.lastLevel+1,view.level do
 			for _,message in Unlocks.milestones(level) do table.insert(self.queue,message) end
 		end
-		self.button.TextColor3=Theme.Colors.Cyan
-		Glass.animate(self.button,{TextColor3=Theme.Colors.White},.7)
+		local border=self.button.ReflectiveBorder
+		border.Color=Theme.Colors.Cyan
+		Glass.animate(border,{Color=Theme.Colors.White},.7)
 		self:showNext()
 	end
 	self.lastLevel=view.level

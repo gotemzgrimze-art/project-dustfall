@@ -80,7 +80,8 @@ drain=function()
 end
 drain()
 
-local hud=require(player.PlayerScripts:WaitForChild("MoonRuntime"):WaitForChild("LiquidGlassHUD")).get()
+local moonRuntime=player.PlayerScripts:WaitForChild("MoonRuntime")
+local hud=require(moonRuntime:WaitForChild("LiquidGlassHUD")).get()
 local gui=hud.gui
 
 local held=false
@@ -92,6 +93,12 @@ if Config.DebugEnabled and RunService:IsStudio() then
 	end,true,Enum.KeyCode.F)
 	Actions:SetTitle("DustDebugClean","Clean dust")
 	Actions:SetPosition("DustDebugClean",UDim2.new(1,-70,1,-160))
+	if game:GetService("UserInputService").TouchEnabled then
+		task.spawn(function()
+			local button=Actions:GetButton("DustDebugClean")
+			if button then require(moonRuntime.GlassComponents).touchButton(button) end
+		end)
+	end
 end
 game:GetService("UserInputService").WindowFocusReleased:Connect(function() held=false; intent:FireServer(false) end)
 task.spawn(function()

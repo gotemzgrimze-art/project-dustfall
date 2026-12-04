@@ -134,7 +134,6 @@ function Controller:refresh()
 		record.button.Active,record.button.Selectable=record.action~=nil and self.request~=nil,record.action~=nil and self.request~=nil
 		record.button.Text=if not ready then "LOADING PROFILE…" elseif claimed then "COMPLETED · REWARD CLAIMED" elseif busy then "SAVING CONTRACT…"
 			elseif not current then "LOCKED" elseif levelLocked then "REQUIRES LEVEL "..record.item.MinLevel elseif not active then "ACCEPT CONTRACT" elseif complete then "CLAIM REWARD" else "CONTRACT ACTIVE"
-		record.button.TextTransparency=if record.action then 0 else .4
 	end
 end
 return Controller

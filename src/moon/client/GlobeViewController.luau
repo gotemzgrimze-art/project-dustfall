@@ -10,6 +10,10 @@ local Regions=require(Replicated.DustfallMoon.PlanetRegionGenerator)
 local Unlocks=require(Replicated.DustfallVacuum.ProgressionUnlocks)
 local Glass=require(script.Parent.GlassComponents)
 local Theme=require(script.Parent.LiquidGlassTheme)
+local rarityColors={
+	Common=Color3.fromRGB(96,195,177),Uncommon=Color3.fromRGB(91,162,230),
+	Rare=Color3.fromRGB(184,116,230),Legendary=Theme.Colors.Coins,
+}
 local Globe={}
 Globe.__index=Globe
 local function decorate(part,region)
@@ -151,9 +155,10 @@ function Globe:setMarkers(markers)
 		if not found then button:Destroy();self.markers[id]=nil end
 	end
 	for _,marker in markers do if not self.markers[marker.Id] then
-		local button=Glass.button(self.overlay,marker.Id,marker.Symbol or "•",UDim2.fromOffset(28,28),UDim2.new(),Theme.Colors.Cyan)
+		local accent=rarityColors[marker.Rarity]
+		local button,select=Glass.button(self.overlay,marker.Id,marker.Symbol or "•",UDim2.fromOffset(28,28),UDim2.new(),accent)
 		button.TextSize=12
-		if marker.Rarity then button.TextColor3=({Common=Color3.fromRGB(96,195,177),Uncommon=Color3.fromRGB(91,162,230),Rare=Color3.fromRGB(184,116,230),Legendary=Theme.Colors.Coins})[marker.Rarity] or Theme.Colors.Cyan end
+		if accent then select(true) end
 		button.Activated:Connect(function()
 			for _,current in self.markerData do if current.Id==marker.Id then self.onMarker(current);return end end
 		end)

@@ -152,6 +152,7 @@ local function applyCosmeticEffect(model,id)
 end
 
 local elapsed=0
+local styledTouchButton
 RunService.Heartbeat:Connect(function(dt)
 	elapsed+=dt
 	if elapsed<.2 then return end
@@ -160,7 +161,18 @@ RunService.Heartbeat:Connect(function(dt)
 	if mine and not isVacuum(mine) then mine=nil end
 	bind(mine)
 	local touchButton=Actions:GetButton("DustfallVacuumHold")
-	if touchButton then touchButton.Visible=mine~=nil end
+	if touchButton then
+		touchButton.Visible=mine~=nil
+		if touchButton~=styledTouchButton then
+			local scripts=player:FindFirstChild("PlayerScripts")
+			local moon=scripts and scripts:FindFirstChild("MoonRuntime")
+			local glass=moon and moon:FindFirstChild("GlassComponents")
+			if glass then
+				require(glass).touchButton(touchButton)
+				styledTouchButton=touchButton
+			end
+		end
+	end
 	if held and mine then intent:FireServer(true) end
 	local seen={}
 	for _,owner in Players:GetPlayers() do
