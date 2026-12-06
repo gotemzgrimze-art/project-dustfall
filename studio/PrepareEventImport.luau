@@ -18,12 +18,26 @@ copy.Name=modelName
 local bounds,size=copy:GetBoundingBox()
 assert(size.X>0 and size.Y>0 and size.Z>0 and size.X<30 and size.Y<30 and size.Z<30,"Unexpected event prop scale")
 local origin=CFrame.new(bounds.Position-bounds.UpVector*size.Y/2)*(bounds-bounds.Position)
+local prefix=modelName.."__"
+local found={}
 local count=0
 for _,piece in copy:GetDescendants() do
  if piece:IsA("BasePart") then
   piece.CFrame=origin:ToObjectSpace(piece.CFrame)
   piece.Anchored=true;piece.CanCollide=false;piece.CanTouch=false;piece.CanQuery=false
-  if piece:IsA("MeshPart") then count+=1 end
+  if piece:IsA("MeshPart") then
+   local node=piece
+   local component
+   while node~=copy do
+    local candidate=node.Name:gsub("_Node$","")
+    if candidate:sub(1,#prefix)==prefix then component=candidate;break end
+    node=node.Parent
+   end
+   assert(component,"Selected GLB does not match event asset "..modelName..": "..piece.Name)
+   assert(not found[component],"Duplicate event mesh component "..component)
+   found[component]=true
+   count+=1
+  end
  end
 end
 assert(count>0,"No MeshParts in imported model")
