@@ -22,9 +22,26 @@ function Service.region(player,point)
 	return Economy.progression(player).level>=required,first,required
 end
 function Service.locked(player,index,required)
-	if notices and os.clock()-(last[player] or -math.huge)>=3 then
-		last[player]=os.clock()
-		notices:FireClient(player,string.upper(Unlocks.RegionNames[index]).." — LEVEL "..required.." REQUIRED")
-	end
+	Service.feedback(player,"RegionLocked",index,required)
+end
+function Service.feedback(player,reason,index,required)
+	if not notices or player.Parent~=Players then return false end
+	local messages={
+		StorageFull={"STORAGE FULL — SELL YOUR DUST",4},
+		RegionLocked={string.format("REGION LOCKED — LEVEL %d REQUIRED",required or 1),5},
+		AlreadyClean={"ALREADY CLEAN — MOVE TO DUSTY TERRAIN",2},
+		AimAtDust={"AIM AT DUST — POINT THE NOZZLE TOWARD THE SURFACE",2},
+		ProfileLoading={"PROFILE LOADING — CLEANING TEMPORARILY UNAVAILABLE",6},
+	}
+	local message=messages[reason]
+	if not message then return false end
+	local history=last[player]
+	if not history then history={};last[player]=history end
+	local now=os.clock()
+	local priority=message[2]
+	if now-(history._last or -math.huge)<3 and priority<=(history._priority or 0) then return false end
+	history._last,history._priority=now,priority
+	notices:FireClient(player,message[1],message[2])
+	return true
 end
 return Service

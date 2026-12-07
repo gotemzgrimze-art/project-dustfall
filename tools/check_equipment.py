@@ -217,7 +217,7 @@ hud.shop=modules.EquipmentShop.new(hud);advance(.02)
 local body=Instance.new("Frame");body.Parent=hud.menu
 hud.shop:render(body);advance(.5)
 local cards=hud.shop.cards
-assert(cards.MK1.button.Text=="EQUIP" and cards.MK2.button.Text=="EQUIPPED" and cards.MK3.button.Text=="NOT ENOUGH COINS")
+assert(cards.MK1.button.Text=="EQUIP" and cards.MK2.button.Text=="EQUIPPED" and cards.MK3.button.Text=="NEED 300 MORE COINS")
 assert(#hud.shop.previews==5 and hud.shop.largeModel,"All cards and selected tool have actual 3D previews")
 for i=1,4 do Inventory.collect(a,75);Sell.request(a);advance(1) end
 assert(a:GetAttribute("Coins")==300 and cards.MK3.button.Text=="BUY — 300 COINS")

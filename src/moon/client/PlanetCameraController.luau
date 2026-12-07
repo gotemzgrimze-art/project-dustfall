@@ -2,6 +2,7 @@ local Shared = game:GetService("ReplicatedStorage").DustfallMoon
 local Config = require(Shared.PlanetConfig)
 local Surface = require(Shared.PlanetSurfaceUtilities)
 local Input = game:GetService("UserInputService")
+local Preferences=require(script.Parent.ClientPreferences)
 local Camera = {}
 local lastRoot,position
 local up,forward = Vector3.yAxis,-Vector3.zAxis
@@ -30,8 +31,9 @@ function Camera.start()
 	end)
 	Input.InputChanged:Connect(function(input,processed)
 		if input.UserInputType == Enum.UserInputType.MouseMovement and dragging then
-			yaw -= input.Delta.X*0.0045
-			pitch = math.clamp(pitch+input.Delta.Y*0.0045,-1.15,1.15)
+			local sensitivity=Preferences.get("CameraSensitivity")
+			yaw -= input.Delta.X*0.0045*sensitivity
+			pitch = math.clamp(pitch+input.Delta.Y*0.0045*sensitivity,-1.15,1.15)
 		elseif input.UserInputType == Enum.UserInputType.MouseWheel and not processed then
 			zoom = math.clamp(zoom-input.Position.Z*2,Config.Camera.MinDistance,Config.Camera.MaxDistance)
 		end
@@ -42,8 +44,9 @@ function Camera.start()
 	end)
 	Input.TouchMoved:Connect(function(touch)
 		if touch~=touchLook then return end
-		yaw -= touch.Delta.X*0.0045
-		pitch = math.clamp(pitch+touch.Delta.Y*0.0045,-1.15,1.15)
+		local sensitivity=Preferences.get("CameraSensitivity")
+		yaw -= touch.Delta.X*0.0045*sensitivity
+		pitch = math.clamp(pitch+touch.Delta.Y*0.0045*sensitivity,-1.15,1.15)
 	end)
 	Input.TouchEnded:Connect(function(touch) if touch==touchLook then touchLook=nil end end)
 end
@@ -68,8 +71,9 @@ function Camera.step(root,dt)
 	if Input.GamepadEnabled then
 		for _, input in Input:GetGamepadState(Enum.UserInputType.Gamepad1) do
 			if input.KeyCode==Enum.KeyCode.Thumbstick2 and input.Position.Magnitude>0.15 then
-				yaw -= input.Position.X*dt*2
-				pitch = math.clamp(pitch-input.Position.Y*dt*2,-1.15,1.15)
+				local sensitivity=Preferences.get("CameraSensitivity")
+				yaw -= input.Position.X*dt*2*sensitivity
+				pitch = math.clamp(pitch-input.Position.Y*dt*2*sensitivity,-1.15,1.15)
 			end
 		end
 	end

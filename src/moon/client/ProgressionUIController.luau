@@ -2,6 +2,7 @@ local Players=game:GetService("Players")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum")
 local Levels=require(Shared.LevelConfig)
 local Unlocks=require(Shared.ProgressionUnlocks)
+local Preferences=require(script.Parent.ClientPreferences)
 local Glass=require(script.Parent.GlassComponents)
 local Theme=require(script.Parent.LiquidGlassTheme)
 local Controller={}
@@ -17,8 +18,16 @@ function Controller.new(hud)
 	limits.MinTextSize,limits.MaxTextSize,limits.Parent=9,11,self.button
 	self.button.Activated:Connect(function() hud:open("Progression") end)
 	self.bar=Glass.progress(hud.location,"XPBar",UDim2.fromOffset(16,94),UDim2.new(1,-32,0,5))
-	for _,name in {"TotalXP","ProgressionReady"} do
+	self.nextLabel=Glass.text(hud.location,"NextUnlock","",UDim2.new(1,-24,0,13),UDim2.fromOffset(12,102),9,Theme.Colors.White)
+	self.nextLabel.TextTruncate=Enum.TextTruncate.AtEnd
+	for _,name in {"TotalXP","ProgressionReady","PlayerLevel"} do
 		table.insert(hud.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
+	end
+	for _,item in require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig).Buildings do
+		table.insert(hud.connections,player:GetAttributeChangedSignal(item.SaveKey):Connect(function() self:refresh() end))
+	end
+	for _,item in require(Shared.EquipmentDefinitions).Ordered do
+		table.insert(hud.connections,player:GetAttributeChangedSignal("VacuumOwned_"..item.Id):Connect(function() self:refresh() end))
 	end
 	table.insert(hud.connections,game:GetService("UserInputService").InputBegan:Connect(function(input)
 		if hud.selected=="Progression" and (input.KeyCode==Enum.KeyCode.Escape or input.KeyCode==Enum.KeyCode.ButtonB) then hud:close() end
@@ -27,7 +36,7 @@ function Controller.new(hud)
 	task.spawn(function()
 		local remote=Shared:WaitForChild("ProgressionNotice")
 		if not hud.gui.Parent then return end
-		table.insert(hud.connections,remote.OnClientEvent:Connect(function(message) hud:notifyBase(message) end))
+		table.insert(hud.connections,remote.OnClientEvent:Connect(function(message,priority) hud:notifyBase(message,priority) end))
 	end)
 	self:refresh()
 	return self
@@ -43,10 +52,18 @@ function Controller:refresh()
 	local player=Players.LocalPlayer
 	local total=player:GetAttribute("TotalXP")
 	local ready=player:GetAttribute("ProgressionReady")==true and Levels.valid(total)
-	if not ready then self.button.Text="LEVEL · CONNECTING…";self.bar(nil,false);self.lastLevel=nil;return end
+	if not ready then
+		self.button.Text="LEVEL · CONNECTING…"
+		self.bar(nil,false)
+		self.nextLabel.Visible=Preferences.get("NextUnlockVisible")==true
+		self.nextLabel.Text="NEXT UNLOCK · PROFILE CONNECTING…"
+		self.lastLevel=nil
+		return
+	end
 	local view=Levels.view(total)
 	self.button.Text=if view.maximum then "LEVEL "..view.level.." · MAX LEVEL" else string.format("LEVEL %d · %d / %d XP",view.level,view.current,view.required)
 	self.bar(if view.maximum then 1 else view.current/view.required,false)
+	self:refreshNext(total,view.level)
 	if self.lastLevel and view.level>self.lastLevel then
 		table.insert(self.queue,"LEVEL UP · LEVEL "..view.level)
 		for level=self.lastLevel+1,view.level do
@@ -59,6 +76,30 @@ function Controller:refresh()
 	end
 	self.lastLevel=view.level
 	if self.detail then self.detail.Text=self:details(total) end
+end
+function Controller:refreshNext(total,level)
+	if not self.nextLabel then return end
+	self.nextLabel.Visible=Preferences.get("NextUnlockVisible")==true
+	if not self.nextLabel.Visible then return end
+	local candidates={}
+	local function add(required,title)
+		if required>level then table.insert(candidates,{level=required,title=title}) end
+	end
+	for index,required in Unlocks.Regions do if required>level then add(required,Unlocks.RegionNames[index]) end end
+	for _,item in require(Shared.EquipmentDefinitions).Ordered do
+		if item.Id~="MK1" and Players.LocalPlayer:GetAttribute("VacuumOwned_"..item.Id)~=true then add(item.MinLevel,item.Name) end
+	end
+	local base=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
+	for _,item in base.Buildings do
+		local prerequisitesMet=true
+		for _,key in item.Prerequisites do if Players.LocalPlayer:GetAttribute(key)~=true then prerequisitesMet=false;break end end
+		if prerequisitesMet and Players.LocalPlayer:GetAttribute(item.SaveKey)~=true then add(item.MinLevel,item.Name) end
+	end
+	table.sort(candidates,function(a,b) if a.level==b.level then return a.title<b.title end return a.level<b.level end)
+	local nextItem=candidates[1]
+	if not nextItem then self.nextLabel.Text=if level>=Levels.MaxLevel then "ALL LEVEL UNLOCKS REACHED" else "NO UPCOMING UNLOCK";return end
+	local remaining=math.max(0,Levels.threshold(nextItem.level)-total)
+	self.nextLabel.Text=string.format("NEXT · %s · LEVEL %d · %d XP TO GO",nextItem.title,nextItem.level,remaining)
 end
 function Controller:details(total)
 	local view=Levels.view(total)

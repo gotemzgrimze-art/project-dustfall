@@ -201,12 +201,14 @@ for index,required in Unlocks.Regions do
  end
 end
 -- Real vacuum requests on locked Dust Plains must leave dust visible/unchanged.
+table.clear(shared.ProgressionNotice.messages) -- Isolate this locked-region notice from earlier storage-full feedback.
 move(a,rootA,direction);local lockedVersion=Dust.state.version;xp=a:GetAttribute('TotalXP')
 shared.VacuumIntent.OnServerEvent:Fire(a,true)
 frames(2,function(i) if i%10==0 then shared.VacuumIntent.OnServerEvent:Fire(a,true) end end)
 shared.VacuumIntent.OnServerEvent:Fire(a,false)
 assert(Dust.state.version==lockedVersion and a:GetAttribute('TotalXP')==xp and a:GetAttribute('Dust')==0)
 assert(#shared.ProgressionNotice.messages>0 and #shared.ProgressionNotice.messages<=1)
+assert(shared.ProgressionNotice.messages[1].args[1]=='REGION LOCKED — LEVEL 5 REQUIRED')
 -- Find an actual boundary; the same cleanAt predicate keeps locked cells intact.
 local unlocked=modules.PlanetRegionGenerator.Definitions[1].Direction
 local boundary
@@ -281,6 +283,7 @@ end,progress=function(parent,name)
  local p=Instance.new('Frame');p.Name=name;p.Parent=parent;return function(value) p.ratio=value end
 end,animate=function(object,properties) for key,value in properties do object[key]=value end end}
 modules.GlassComponents,modules.LiquidGlassTheme=Glass,Theme
+modules.ClientPreferences={get=function(key) return key~='NextUnlockVisible' or true end}
 Players.LocalPlayer=worker
 local hud={connections={},gui=Instance.new('ScreenGui'),location=Instance.new('Frame')}
 hud.gui.Parent=workspace;hud.location.Parent=hud.gui

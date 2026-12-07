@@ -24,6 +24,16 @@ local container,notices
 local function notify(plot,message)
 	if plot.owner.Parent==Players then notices:FireClient(plot.owner,message) end
 end
+local function blocked(plot,message)
+	local now=os.clock()
+	if now-(plot.lastBlockedAt or -math.huge)<2 then return end
+	plot.lastBlockedAt=now
+	notify(plot,message)
+end
+local function requirementName(saveKey)
+	for _,item in Config.Buildings do if item.SaveKey==saveKey then return item.Name end end
+	return tostring(saveKey):gsub("Built$",""):upper()
+end
 
 local function foundation(plot,model)
 	local endFrame=Placement.ground(plot.frame,Vector3.new(0,0,-23))
@@ -131,9 +141,17 @@ end
 function Service.buy(plot,lane)
 	lane=lane or plot
 	local definition=lane.definition
-	if plot.busy or plot.cancelled or not definition or not Rules.available(definition,plot.purchased) or not Economy.ready(plot.owner) then return end
-	if Economy.progression(plot.owner).level<definition.MinLevel then return end
-	if definition.Price>(plot.owner:GetAttribute("Coins") or 0) then return end
+	if plot.cancelled or not definition then return end
+	if plot.busy then blocked(plot,"CONSTRUCTION SAVING · PLEASE WAIT");return end
+	if plot.purchased[definition.SaveKey] then blocked(plot,"ALREADY BUILT · "..definition.Name);return end
+	for _,key in definition.Prerequisites do
+		if not plot.purchased[key] then blocked(plot,"BUILD UNAVAILABLE · REQUIRES "..requirementName(key));return end
+	end
+	if not Economy.ready(plot.owner) then blocked(plot,"PROFILE LOADING · CONSTRUCTION TEMPORARILY UNAVAILABLE");return end
+	local level=Economy.progression(plot.owner).level
+	if level<definition.MinLevel then blocked(plot,string.format("REQUIRES LEVEL %d · YOU ARE LEVEL %d",definition.MinLevel,level));return end
+	local coins=plot.owner:GetAttribute("Coins") or 0
+	if definition.Price>coins then blocked(plot,string.format("NEED %d MORE COINS FOR %s",definition.Price-coins,definition.Name));return end
 	plot.busy=true
 	lane.pad:SetAttribute("Busy",true)
 	task.spawn(function()
@@ -156,7 +174,13 @@ function Service.buy(plot,lane)
 			if reason=="InsufficientCoins" or reason=="Prerequisite" or reason=="LevelRequired" then
 				plot.busy=false
 				lane.pad:SetAttribute("Busy",false)
-				notify(plot,"Construction unavailable")
+				if reason=="InsufficientCoins" then
+					blocked(plot,string.format("NEED %d MORE COINS FOR %s",math.max(0,definition.Price-(plot.owner:GetAttribute("Coins") or 0)),definition.Name))
+				elseif reason=="LevelRequired" then
+					blocked(plot,string.format("REQUIRES LEVEL %d",definition.MinLevel))
+				else
+					for _,key in definition.Prerequisites do if not (Economy.base(plot.owner) or {purchased={}}).purchased[key] then blocked(plot,"BUILD UNAVAILABLE · REQUIRES "..requirementName(key));break end end
+				end
 				return
 			end
 			notify(plot,"Saving construction…")

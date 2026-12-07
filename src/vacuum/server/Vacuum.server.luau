@@ -143,6 +143,13 @@ intent.OnServerEvent:Connect(function(player,...)
 	if now-state.lastPacket<0.08 then return end
 	state.lastPacket=now
 	if not valid(player,state) then return end
+	if not Economy.ready(player) or player:GetAttribute("CleaningReady")~=true then
+		if player:GetAttribute("CleaningRestoreFailed")~=true then
+		Progression.feedback(player,"ProfileLoading")
+		end
+		return
+	end
+	if Inventory.room(player)<=0 then Progression.feedback(player,"StorageFull");return end
 	if not state.active or now-state.lastIntent>Config.HoldTimeout then state.rateSince=now end
 	if not state.active and state.definition.Premium then Entitlements.refreshIfDue(player) end
 	state.active,state.lastIntent=true,now
@@ -161,7 +168,12 @@ RunService.PreSimulation:Connect(function(dt)
 		if not valid(player,state) then stop(state); Model.releasePose(state); continue end
 		Economy.tutorialEvent(player,"Equip")
 		Model.pose(character,state.tool,root,state)
-		local active=Economy.ready(player) and state.active and os.clock()-state.lastIntent<=Config.HoldTimeout and Inventory.room(player)>0
+		if state.active and Inventory.room(player)<=0 then
+			Progression.feedback(player,"StorageFull")
+			stop(state)
+			continue
+		end
+		local active=Economy.ready(player) and player:GetAttribute("CleaningReady")==true and state.active and os.clock()-state.lastIntent<=Config.HoldTimeout and Inventory.room(player)>0
 		if definition.Premium then
 			Entitlements.refreshIfDue(player)
 			active=active and Entitlements.allowed(player)
@@ -189,7 +201,11 @@ RunService.PreSimulation:Connect(function(dt)
 		-- splits the path even if no whole Dust unit was available that frame.
 		local direction=forward*1.1-up*2
 		local hit=workspace:Raycast(origin,direction.Unit*definition.Radius,aimRay)
-		if not hit or hit.Instance~=workspace.Terrain or (hit.Position-origin).Magnitude>definition.Radius then state.brushTrace=nil; continue end
+		if not hit or hit.Instance~=workspace.Terrain or (hit.Position-origin).Magnitude>definition.Radius then
+			state.brushTrace=nil
+			Progression.feedback(player,"AimAtDust")
+			continue
+		end
 		local trace=state.brushTrace or {}
 		local previous=trace[#trace]
 		local node={position=hit.Position,origin=origin,forward=forward}
@@ -232,6 +248,7 @@ RunService.PreSimulation:Connect(function(dt)
 		local path={}
 		for index,sample in trace do path[index]=sample.position end
 		local budget=math.min(math.floor(state.tokens),Inventory.room(player))
+		local regionBlocked=false
 		local removed=Dust.sweepPath(path,definition.Radius,budget,function(point,t,index)
 			local start=trace[index]
 			local finish=trace[index+1] or start
@@ -240,7 +257,7 @@ RunService.PreSimulation:Connect(function(dt)
 			local delta=point-sampleOrigin
 			if delta.Magnitude>definition.Radius or delta:Dot(sampleForward)<-0.25 then return false end
 			local allowed,index,required=Progression.region(player,point)
-			if not allowed then Progression.locked(player,index,required);return false end
+			if not allowed then regionBlocked=true;Progression.locked(player,index,required);return false end
 			local obstruction=workspace:Raycast(sampleOrigin,delta,aimRay)
 			return not obstruction or (obstruction.Position-point).Magnitude<0.5
 		end,{player=player,kind="Manual"})
@@ -254,6 +271,8 @@ RunService.PreSimulation:Connect(function(dt)
 			Missions.collected(player,#removed)
 			Progression.collected(player,#removed)
 			Dust.confirm(player,removed,"Manual")
+		elseif not regionBlocked and length>=0.65 then
+			Progression.feedback(player,"AlreadyClean")
 		end
 	end
 end)

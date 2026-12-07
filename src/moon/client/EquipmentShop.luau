@@ -8,7 +8,7 @@ local Shop={}
 Shop.__index=Shop
 
 function Shop.new(hud)
-	local self=setmetatable({hud=hud,cards={},previews={},generation=0,selected="MK1"},Shop)
+	local self=setmetatable({hud=hud,cards={},previews={},generation=0,selected="MK1",awaiting={},acknowledged={}},Shop)
 	local player=Players.LocalPlayer
 	for _,name in {"Coins","CoinsReady","Dust","EquippedVacuumId","EquipmentBusy","PlayerLevel"} do
 		table.insert(hud.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
@@ -29,6 +29,10 @@ function Shop.new(hud)
 				if hud.selected~="Tools" or not hud.menu.Visible then hud:open("Tools") end
 				return
 			end
+			if id then
+				self.acknowledged[id]=true
+				if status~="Pending" then self.awaiting[id]=nil;self.acknowledged[id]=nil end
+			end
 			local messages={LevelRequired="LEVEL REQUIREMENT NOT MET",Purchased="VACUUM PURCHASED · SELECT EQUIP TO USE IT",Equipped="VACUUM EQUIPPED",Owned="ALREADY OWNED",
 				SellFirst="SELL DUST BEFORE EQUIPPING THIS VACUUM.",VisitShop="APPROACH YOUR VACUUM SHOP TO BUY EQUIPMENT.",
 				InsufficientCoins="NOT ENOUGH COINS",NotOwned="PURCHASE THIS VACUUM FIRST",Busy="FINISH SELLING BEFORE SWITCHING",
@@ -48,7 +52,7 @@ function Shop:clear()
 	self.previews={}
 	if self.largeModel then self.visuals.destroy(self.largeModel); self.largeModel=nil end
 	self.cards={}
-	self.balance,self.status,self.large=nil,nil,nil
+	self.balance,self.status,self.large,self.comparison=nil,nil,nil,nil
 end
 
 function Shop:viewport(parent,name,size,position)
@@ -101,30 +105,44 @@ function Shop:render(parent)
 	self.status.TextWrapped=true
 	self.status.TextTruncate=Enum.TextTruncate.None
 	self.message="Buy at your outdoor base workstation. Equip owned vacuums anywhere."
-	local feature=Glass.panel(parent,"SelectedEquipment",UDim2.new(1,-12,0,190),UDim2.new())
+	local feature=Glass.panel(parent,"SelectedEquipment",UDim2.new(1,-12,0,234),UDim2.new())
 	feature.LayoutOrder=#parent:GetChildren()
-	self.large=self:viewport(feature,"LargePreview",UDim2.new(1,0,1,0),UDim2.new())
+	self.large=self:viewport(feature,"LargePreview",UDim2.new(1,0,1,-52),UDim2.new())
+	self.comparison=Glass.text(feature,"EquipmentComparison","",UDim2.new(1,-16,0,48),UDim2.new(0,8,1,-48),10,Theme.Colors.White)
+	self.comparison.TextWrapped=true
+	self.comparison.TextTruncate=Enum.TextTruncate.None
 	local generation=self.generation
 	local small={}
 	for _,item in Definitions.Ordered do
-		local card=Glass.panel(parent,item.Id,UDim2.new(1,-12,0,222),UDim2.new())
+		local card=Glass.panel(parent,item.Id,UDim2.new(1,-12,0,230),UDim2.new())
 		card.LayoutOrder=#parent:GetChildren()
 		local world=self:viewport(card,"Preview",UDim2.fromOffset(106,112),UDim2.fromOffset(6,8))
 		local title=Glass.button(card,"Select",item.Name,UDim2.new(1,-130,0,56),UDim2.fromOffset(118,10))
 		title.TextSize,title.TextWrapped=12,true
 		title.Activated:Connect(function() self:select(item.Id) end)
-		local stats=Glass.text(card,"Statistics",string.format("%d DUST CAPACITY\n%d DUST / SECOND\n%g STUD RADIUS",item.Capacity,item.Rate,item.Radius),UDim2.new(1,-130,0,66),UDim2.fromOffset(118,69),12,Theme.Colors.Secondary)
+		local stats=Glass.text(card,"Statistics",string.format("CAPACITY · %d\nRATE · %g DUST / S\nRADIUS · %g STUDS\nPRICE · %s  |  LEVEL · %d",item.Capacity,item.Rate,item.Radius,if item.Premium then "PASS" else string.format("%d COINS",item.Price),item.MinLevel),UDim2.new(1,-130,0,84),UDim2.fromOffset(118,66),11,Theme.Colors.Secondary)
 		stats.TextWrapped=true
 		stats.TextTruncate=Enum.TextTruncate.None
-		local status=Glass.text(card,"Ownership","",UDim2.new(1,-24,0,20),UDim2.fromOffset(12,140),12,Theme.Colors.Cyan)
-		local button=Glass.button(card,"PurchaseOrEquip","",UDim2.new(1,-24,0,44),UDim2.fromOffset(12,168),Theme.Colors.Warning)
+		local status=Glass.text(card,"Ownership","",UDim2.new(1,-24,0,20),UDim2.fromOffset(12,147),12,Theme.Colors.Cyan)
+		local button=Glass.button(card,"PurchaseOrEquip","",UDim2.new(1,-24,0,42),UDim2.fromOffset(12,174),Theme.Colors.Warning)
 		button.TextSize=12
 		local record={item=item,status=status,button=button}
 		self.cards[item.Id]=record
 		button.Activated:Connect(function()
-			if not record.state or not record.state.enabled or not self.request then return end
+			if not record.state or not record.state.enabled or not self.request or self.awaiting[item.Id] then return end
+			local action=record.state.action
 			self.selected=item.Id
-			self.request:FireServer(record.state.action,item.Id)
+			self.awaiting[item.Id]=true
+			self.acknowledged[item.Id]=false
+			self:refresh()
+			self.request:FireServer(action,item.Id)
+			task.delay(5,function()
+				if self.awaiting[item.Id] and self.acknowledged[item.Id]==false and self.hud.gui.Parent then
+					self.awaiting[item.Id],self.acknowledged[item.Id]=nil,nil
+					self.message="NO EQUIPMENT RESPONSE · TRY AGAIN"
+					self:refresh()
+				end
+			end)
 		end)
 		table.insert(small,{id=item.Id,world=world})
 	end
@@ -148,9 +166,13 @@ function Shop:refresh()
 	local player=Players.LocalPlayer
 	if self.balance then self.balance.Text="VACUUM SHOP · "..tostring(player:GetAttribute("Coins") or "—").." COINS" end
 	if self.status then self.status.Text=self.message or "" end
+	if self.comparison then
+		local equipped=Definitions.ById[player:GetAttribute("EquippedVacuumId")]
+		self.comparison.Text=Model.compare(Definitions.ById[self.selected],equipped)
+	end
 	for id,record in self.cards do
 		local state=Model.card(record.item,player:GetAttribute("VacuumOwned_"..id)==true,player:GetAttribute("EquippedVacuumId"),
-			player:GetAttribute("Coins") or 0,player:GetAttribute("CoinsReady")==true,player:GetAttribute("EquipmentBusy")==true,player:GetAttribute("Dust") or 0,player:GetAttribute("PlayerLevel") or 1)
+			player:GetAttribute("Coins") or 0,player:GetAttribute("CoinsReady")==true,player:GetAttribute("EquipmentBusy")==true or self.awaiting[id]~=nil,player:GetAttribute("Dust") or 0,player:GetAttribute("PlayerLevel") or 1)
 		record.state=state
 		record.status.Text=state.status..(if id==self.selected then "  ·  SELECTED" else "")
 		record.button.Text=state.label

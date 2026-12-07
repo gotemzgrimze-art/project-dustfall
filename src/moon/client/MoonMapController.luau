@@ -29,7 +29,8 @@ function Controller.new(hud)
 	table.insert(hud.connections,Input.InputBegan:Connect(function(input,processed)
 		if Input:GetFocusedTextBox() then return end
 		if hud.selected=="Map" and (input.KeyCode==Enum.KeyCode.Escape or input.KeyCode==Enum.KeyCode.ButtonB) then hud:close()
-		elseif not processed and input.KeyCode==Enum.KeyCode.M then hud:open("Map") end
+		elseif not processed and input.KeyCode==Enum.KeyCode.M then hud:open("Map")
+		elseif not processed and input.KeyCode==Enum.KeyCode.H then self:markHome() end
 	end))
 	hud.gui.Destroying:Once(function() self.dead=true;self:clear();self.radar.panel:Destroy() end)
 	task.spawn(function()
@@ -102,6 +103,22 @@ function Controller:destination(marker)
 	self.waypoint:set(marker.Name,marker.Position)
 	self.message="WAYPOINT SET · "..marker.Name
 	self:refresh();self:tick();self.hud:refresh()
+end
+function Controller:markHome()
+	if #self.markers==0 then self.markers=Landmarks.list(Players.LocalPlayer) end
+	for _,marker in self.markers do
+		if marker.Mine and (marker.Kind=="Base" or marker.Kind=="Site") then
+			self:destination(marker)
+			self.message="HOME WAYPOINT SET · WALK TO THE BASE"
+			self.hud:notifyBase("HOME WAYPOINT SET · WALK TO THE BASE")
+			self:refresh()
+			return true
+		end
+	end
+	self.message="HOME WAYPOINT UNAVAILABLE · BASE SITE NOT READY"
+	self.hud:notifyBase(self.message)
+	self:refresh()
+	return false
 end
 function Controller:destinationList()
  if not self.destinationHost then return end
@@ -178,6 +195,9 @@ function Controller:contents()
 			self.waypoint:direction(if self.picked then "Custom map location" else Regions.Definitions[self.selected].Name,direction)
 			self.message="WAYPOINT SET";self:refresh();self:tick();self.hud:refresh()
 		end)
+		local home=Glass.button(self:row(42),"MarkHome","⌂  MARK BASE AS WAYPOINT  ·  H",UDim2.fromScale(1,1),UDim2.new())
+		home.TextSize=12
+		home.Activated:Connect(function() self:markHome() end)
 		self.destinationHost=self:row(0)
 		self.destinationHost.AutomaticSize=Enum.AutomaticSize.Y
 		self.destinationSignature=nil

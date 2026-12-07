@@ -9,9 +9,19 @@ function Shop.card(item,owned,equipped,coins,ready,busy,dust,level)
 		if dust>item.Capacity then label="SELL DUST FIRST"
 		else label,action,enabled="EQUIP","Equip",true end
 	elseif (level or 1)<(item.MinLevel or 1) then label="UNLOCKS AT LEVEL "..item.MinLevel
-	elseif coins<item.Price then label="NOT ENOUGH COINS"
+	elseif coins<item.Price then label=string.format("NEED %d MORE COINS",item.Price-coins)
 	else label,action,enabled=string.format("BUY — %d COINS",item.Price),"Buy",true end
 	return {label=label,action=action,enabled=enabled==true,
-		status=if owned then "OWNED" elseif item.Price==0 then "FREE" else string.format("%d COINS",item.Price)}
+		missingCoins=math.max(0,item.Price-coins),requiredLevel=item.MinLevel or 1,
+		status=if owned then "OWNED" elseif item.Price==0 then "FREE" else string.format("PRICE · %d COINS",item.Price)}
+end
+function Shop.compare(selected,equipped)
+	if not selected then return "SELECT A VACUUM TO COMPARE" end
+	if not equipped then return "EQUIPPED VACUUM DATA UNAVAILABLE" end
+	local function change(a,b) return if b>=a then string.format("+%g",b-a) else string.format("%g",b-a) end
+	return string.format("EQUIPPED %s → SELECTED %s\nCAPACITY %d → %d (%s) · RATE %g → %g (%s / S)\nRADIUS %g → %g STUDS (%s)\nPRICE %s · REQUIRED LEVEL %d",
+		equipped.Id,selected.Id,equipped.Capacity,selected.Capacity,change(equipped.Capacity,selected.Capacity),
+		equipped.Rate,selected.Rate,change(equipped.Rate,selected.Rate),equipped.Radius,selected.Radius,
+		change(equipped.Radius,selected.Radius),if selected.Premium then "PASS" else string.format("%d COINS",selected.Price),selected.MinLevel or 1)
 end
 return Shop

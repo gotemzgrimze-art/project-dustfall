@@ -1,0 +1,25 @@
+local Settings=require("../src/moon/shared/SettingsModel")
+local Shop=require("../src/vacuum/shared/EquipmentShopModel")
+
+assert(Settings.normalize("MusicVolume",2)==1)
+assert(Settings.normalize("MusicVolume",-.4)==0)
+assert(Settings.normalize("CameraSensitivity",.01)==.5)
+assert(Settings.normalize("UIScale",1.23)==1.2)
+assert(Settings.normalize("EffectsVolume",0/0)==1)
+assert(Settings.adjust("UIScale",1,1)==1.05)
+assert(Settings.adjust("UIScale",.8,-1)==.8)
+assert(Settings.format("ReducedMotion",true)=="ON")
+assert(Settings.format("MusicVolume",.8)=="80%")
+
+local mk2={Id="MK2",Capacity=75,Rate=8,Radius=3,Price=75,MinLevel=3}
+local unaffordable=Shop.card(mk2,false,"MK1",15,true,false,0,3)
+assert(unaffordable.enabled==false and unaffordable.missingCoins==60)
+assert(unaffordable.label=="NEED 60 MORE COINS" and unaffordable.requiredLevel==3)
+local locked=Shop.card(mk2,false,"MK1",100,true,false,0,2)
+assert(locked.enabled==false and locked.label=="UNLOCKS AT LEVEL 3")
+local equipped={Id="MK1",Capacity=30,Rate=5,Radius=2.5}
+local comparison=Shop.compare(mk2,equipped)
+assert(comparison:find("CAPACITY 30 → 75 (+45)",1,true))
+assert(comparison:find("RATE 5 → 8 (+3 / S)",1,true))
+assert(comparison:find("PRICE 75 COINS · REQUIRED LEVEL 3",1,true))
+print("PASS: client settings clamp/step/format; equipment comparison and exact level/coin requirements")

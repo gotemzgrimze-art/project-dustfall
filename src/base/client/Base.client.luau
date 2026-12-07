@@ -25,7 +25,22 @@ local function refresh()
 						part.LocalTransparencyModifier=if state=="Green" then .035+.025*math.sin(os.clock()*3) else 0
 					elseif part:IsA("TextLabel") and part.Name=="PriceLabel" then
 						part.TextColor3=color
-						part.Text=if not mine then "PRIVATE BASE\n"..(base:GetAttribute("OwnerName") or "Visitor") elseif (player:GetAttribute("PlayerLevel") or 1)<definition.MinLevel then "BUILD "..definition.Name.."\n"..definition.Price.." COINS\nREQUIRES LEVEL "..definition.MinLevel elseif pad:GetAttribute("Busy") then "SAVING CONSTRUCTION…" else "BUILD "..definition.Name.."\n"..(if definition.Price==0 then "FREE" else definition.Price.." COINS")..(if definition.MinLevel>1 then "\nREQUIRES LEVEL "..definition.MinLevel else "")
+						local missing
+						for _,key in definition.Prerequisites do
+							if purchased[key]~=true then
+								for _,candidate in Config.Buildings do if candidate.SaveKey==key then missing=candidate.Name;break end end
+								missing=missing or tostring(key):gsub("Built$",""):upper()
+								break
+							end
+						end
+						local coins=player:GetAttribute("Coins") or 0
+						part.Text=if not mine then "PRIVATE BASE\n"..(base:GetAttribute("OwnerName") or "Visitor")
+							elseif purchased[definition.SaveKey] then "COMPLETE\n"..definition.Name
+							elseif missing then "BUILD "..definition.Name.."\nREQUIRES "..missing
+							elseif (player:GetAttribute("PlayerLevel") or 1)<definition.MinLevel then "BUILD "..definition.Name.."\nREQUIRES LEVEL "..definition.MinLevel
+							elseif pad:GetAttribute("Busy") then "SAVING CONSTRUCTION…"
+							elseif definition.Price>coins then "BUILD "..definition.Name.."\nNEED "..(definition.Price-coins).." MORE COINS"
+							else "BUILD "..definition.Name.."\n"..(if definition.Price==0 then "FREE" else definition.Price.." COINS")
 					end
 				end
 			end

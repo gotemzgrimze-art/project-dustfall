@@ -12,6 +12,9 @@ local MissionUI=require(script.Parent.MissionUIController)
 local RobotUI=require(script.Parent.RobotUIController)
 local ProgressionUI=require(script.Parent.ProgressionUIController)
 local MoonMap=require(script.Parent.MoonMapController)
+local Preferences=require(script.Parent.ClientPreferences)
+local SettingsModel=require(game:GetService("ReplicatedStorage").DustfallMoon.SettingsModel)
+local AudioSettings=require(script.Parent.AudioSettingsController)
 local Input=game:GetService("UserInputService")
 local HUD={}
 HUD.__index=HUD
@@ -57,9 +60,16 @@ function HUD:refresh()
 	end
 end
 
-function HUD:notifyBase(text)
-	self.baseNotice={text=text,untilTime=os.clock()+4}
+function HUD:notifyBase(text,priority)
+	priority=if typeof(priority)=="number" then math.clamp(priority,0,10) else 2
+	if self.baseNotice and os.clock()<self.baseNotice.untilTime and (self.baseNotice.priority or 2)>priority then return end
+	self.noticeVersion=(self.noticeVersion or 0)+1
+	local version=self.noticeVersion
+	self.baseNotice={text=text,untilTime=os.clock()+4,priority=priority}
 	self:refresh()
+	task.delay(4.05,function()
+		if self.gui.Parent and self.noticeVersion==version then self.baseNotice=nil;self:refresh() end
+	end)
 end
 
 function HUD:notifySale(text,earned)
@@ -120,6 +130,7 @@ function HUD:open(name)
 	self.robots:clear()
 	self.map:clear()
 	self.selected=name
+	self.settingRefreshers={}
 	for key,select in self.selectors do select(key==name) end
 	self.shopSelect(name=="Shop")
 	self.menu.Visible=true
@@ -164,13 +175,43 @@ function HUD:open(name)
 		local config=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetConfig)
 		paragraph(string.format("Current world: Moon\nRadius: %g studs\n\nAdditional planetary operations are not available in this build.",config.Radius))
 	else
-		paragraph("Interface preferences are local to this session. Roblox accessibility preferences remain respected.")
-		for _,item in {{"Opaque","Reduce transparency"},{"ReducedMotion","Reduce motion"},{"SimpleEffects","Simplify effects"}} do
-			local button=Glass.button(self.body,item[1],"",UDim2.new(1,-12,0,48),UDim2.new())
-			button.LayoutOrder=#self.body:GetChildren()
-			local function update() button.Text=item[2]..": "..(if Theme.Overrides[item[1]] then "On" else "Auto") end
+		paragraph("Local controls · changes apply immediately and are kept for this play session. Use − / + with touch, keyboard selection or gamepad.")
+		local function settingRow(title,key)
+			local row=Instance.new("Frame")
+			row.Name,row.Size,row.BackgroundTransparency="Setting_"..key,UDim2.new(1,-12,0,48),1
+			row.LayoutOrder=#self.body:GetChildren();row.Parent=self.body
+			local label=Glass.text(row,"Label",title,UDim2.new(.48,-6,1,0),UDim2.new(),12,Theme.Colors.White)
+			label.TextTruncate=Enum.TextTruncate.AtEnd
+			local value=Glass.text(row,"Value","",UDim2.new(.22,-2,1,0),UDim2.new(.56,0,0,0),12,Theme.Colors.Cyan)
+			value.TextXAlignment=Enum.TextXAlignment.Center
+			local minus=Glass.button(row,"Decrease","−",UDim2.new(.1,-2,0,40),UDim2.new(.78,0,0,4))
+			local plus=Glass.button(row,"Increase","+",UDim2.new(.1,-2,0,40),UDim2.new(.9,0,0,4))
+			minus.TextSize,plus.TextSize=18,18
+			local function update() value.Text=SettingsModel.format(key,Preferences.get(key)) end
+			minus.Activated:Connect(function() Preferences.adjust(key,-1) end)
+			plus.Activated:Connect(function() Preferences.adjust(key,1) end)
 			update()
-			button.Activated:Connect(function() Theme.setOverride(item[1],not Theme.Overrides[item[1]]); update() end)
+			return update
+		end
+		for _,item in {{"Music volume","MusicVolume"},{"Sound effects","EffectsVolume"},{"Interface scale","UIScale"},{"Camera sensitivity","CameraSensitivity"}} do
+			table.insert(self.settingRefreshers,settingRow(item[1],item[2]))
+		end
+		local function toggleRow(title,key)
+			local button=Glass.button(self.body,"Setting_"..key,"",UDim2.new(1,-12,0,44),UDim2.new())
+			button.LayoutOrder=#self.body:GetChildren()
+			local function update() button.Text=title..": "..SettingsModel.format(key,Preferences.get(key)) end
+			button.Activated:Connect(function() Preferences.set(key,not Preferences.get(key));update() end)
+			update()
+			table.insert(self.settingRefreshers,update)
+		end
+		toggleRow("Reduced motion","ReducedMotion")
+		toggleRow("Next unlock indicator","NextUnlockVisible")
+		for _,item in {{"Opaque surfaces","Opaque"},{"Simplify effects","SimpleEffects"}} do
+			local button=Glass.button(self.body,"Setting_"..item[2],"",UDim2.new(1,-12,0,44),UDim2.new())
+			button.LayoutOrder=#self.body:GetChildren()
+			local function update() button.Text=item[1]..": "..(if Theme.Overrides[item[2]] then "On" else "Auto") end
+			button.Activated:Connect(function() Theme.setOverride(item[2],not Theme.Overrides[item[2]]);update() end)
+			update()
 		end
 		local debug=require(game:GetService("ReplicatedStorage").DustfallDust.DustConfig).DebugEnabled
 		paragraph((self.diagnostic or "Dust renderer initializing").."\n"..(self.worldStatus or "Preparing Moon")..(if debug and game:GetService("RunService"):IsStudio() then "\nHold F in Studio to debug-clean dust (no inventory)." else ""))
@@ -220,7 +261,7 @@ function HUD.get()
 		local old=playerGui:FindFirstChild(name)
 		if old then old:Destroy() end
 	end
-	local self=setmetatable({selectors={},connections={},transition=0,navExpanded=false},HUD)
+	local self=setmetatable({selectors={},connections={},transition=0,navExpanded=false,settingRefreshers={}},HUD)
 	singleton=self
 	local gui=Instance.new("ScreenGui")
 	gui.Name,gui.ResetOnSpawn="MoonExplorationHUD",false
@@ -234,6 +275,9 @@ function HUD.get()
 	root.Size=UDim2.fromScale(1,1)
 	root.Parent=gui
 	self.root=root
+	self.interfaceScale=Instance.new("UIScale")
+	self.interfaceScale.Scale=Preferences.get("UIScale")
+	self.interfaceScale.Parent=root
 	local size,position=UDim2.fromOffset(240,74),UDim2.fromOffset(20,20)
 	self.location=Glass.panel(root,"Location",size,position)
 	self.locationTitle=Glass.text(self.location,"PlanetLevel","MOON   ·   LEVEL —",UDim2.new(1,-32,0,20),UDim2.fromOffset(16,10),12,Theme.Colors.Secondary)
@@ -314,6 +358,7 @@ function HUD.get()
 	self.body.AutomaticCanvasSize=Enum.AutomaticSize.Y
 	self.body.Parent=self.menu
 	self.storageFeedback=StorageFeedback.new(self)
+	AudioSettings.start()
 	self.shop=EquipmentShop.new(self)
 	self.monetization=MonetizationShop.new(self)
 	self.missions=MissionUI.new(self)
@@ -324,6 +369,12 @@ function HUD.get()
 	for _,name in {"Coins","CoinsReady","SellingDust","EquipmentChanging","Dust","DustCapacity","ZoneCleaningPercent"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end
+	table.insert(self.connections,Preferences.Changed:Connect(function(key,value)
+		if key=="UIScale" and self.interfaceScale then self.interfaceScale.Scale=value end
+		if key=="ReducedMotion" then Theme.setOverride("ReducedMotion",value) end
+		for _,refresh in self.settingRefreshers or {} do refresh() end
+		if self.progression then self.progression:refresh() end
+	end))
 	for _,definition in require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig).Buildings do
 		table.insert(self.connections,player:GetAttributeChangedSignal(definition.SaveKey):Connect(function() self:refresh() end))
 	end
