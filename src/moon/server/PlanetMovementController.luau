@@ -80,8 +80,11 @@ function Controller.input(player,action,value)
 	if action == "Move" then
 		if not finite(value) then return end
 		local magnitude=value.Magnitude
-		if magnitude >= 0.01 and now-state.lastInput < 1/(Config.Movement.InputHz+20) then return end
-		state.lastInput,state.inputTime = now,now
+		if magnitude >= 0.01 then
+			if now-state.lastInput < 1/(Config.Movement.InputHz+20) then return end
+			state.lastInput = now
+		end
+		state.inputTime = now
 		state.move = if magnitude<0.01 then Vector3.zero else value/math.max(1,magnitude)
 	elseif action == "Jump" then
 		if now-state.lastJump < Config.Movement.JumpCooldown then return end

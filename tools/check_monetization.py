@@ -300,6 +300,27 @@ print("PASS: actual storefront tabs/close/preview cleanup, real-price query stat
 # Exercise the real HUD shell; storefront internals above were run unmodified.
 module('moon/client','HUDModel')
 module('moon/client','HUDLayout')
+module('moon/shared','SettingsModel')
+parts.append(r'''
+local newInstance=Instance.new
+Instance.new=function(class)
+ local value=newInstance(class)
+ if class=="BindableEvent" then
+  value.Event=signal()
+  value.Fire=function(self,...) self.Event:Fire(...) end
+ end
+ return value
+end
+''')
+module('moon/client','ClientPreferences')
+parts.append(r'''
+services.SoundService=Instance.new("SoundService")
+local menuMusic=Instance.new("Sound");menuMusic.Name="MenuMusic"
+local motorAudio=Instance.new("Sound");motorAudio.Name="Drive"
+function game:GetDescendants() return {menuMusic,motorAudio} end
+game.DescendantAdded=signal()
+''')
+module('moon/client','AudioSettingsController')
 parts.append(r'''
 local constructor=Instance.new
 Instance.new=function(class)
@@ -319,14 +340,26 @@ modules.MonetizationShop={new=function() return {clear=function() end,render=fun
 modules.StorageFeedback={new=function() return {update=function() end} end}
 modules.MoonMapController={new=function() return {clear=function() end,render=function() end,refresh=function() end,guidance=function() end,radar={resize=function() end}} end}
 modules.RobotUIController={new=function() return {clear=function() end,render=function() end} end}
-modules.ProgressionUIController={new=function() return {clear=function() end,render=function() end} end}
+modules.ProgressionUIController={new=function() return {clear=function() end,render=function() end,refresh=function() end} end}
 modules.MissionUIController={new=function() return {clear=function() end,render=function() end} end}
 modules.SellButtonController={start=function() end}
+Enum.UserInputType=enum()
+local lastInput=Enum.UserInputType.Keyboard
+function services.UserInputService:GetLastInputType() return lastInput end
 local playerGui=Instance.new("PlayerGui");playerGui.Name="PlayerGui";playerGui.Parent=a
 ''')
 module('moon/client','LiquidGlassHUD')
 parts.append(r'''
 local shell=modules.LiquidGlassHUD.get()
+assert(menuMusic.SoundGroup.Volume==.8 and motorAudio.SoundGroup.Volume==1)
+modules.ClientPreferences.set("MusicVolume",.4)
+modules.ClientPreferences.set("EffectsVolume",.6)
+assert(math.abs(menuMusic.SoundGroup.Volume-.4)<1e-6 and math.abs(motorAudio.SoundGroup.Volume-.6)<1e-6)
+local lateMusic=Instance.new("Sound")
+lateMusic:SetAttribute("DustfallAudioType","Music")
+game.DescendantAdded:Fire(lateMusic)
+assert(lateMusic.SoundGroup==menuMusic.SoundGroup)
+print("PASS: actual AudioSettings grouping and independent volume updates, including a late sound")
 assert(modules.LiquidGlassHUD.get()==shell and shell.gui.ResetOnSpawn==false,"HUD singleton/reset policy")
 local icons=0
 for _,object in shell.root:GetDescendants() do if object:IsA("TextButton") and object.Name=="Shop" then icons+=1 end end
@@ -337,6 +370,13 @@ shell.shopIcon.Activated:Fire();advance(.01)
 assert(shell.selected==nil and not shell.menu.Visible)
 shell.shopIcon.Activated:Fire();a.CharacterAdded:Fire(a.Character)
 assert(modules.LiquidGlassHUD.get()==shell)
+shell:close()
+lastInput=Enum.UserInputType.Gamepad1
+services.GuiService.SelectedObject=shell.shopIcon
+shell:open("Planets")
+assert(services.GuiService.SelectedObject==shell.closeButton,"Menu did not move gamepad focus inside")
+services.UserInputService.InputBegan:Fire({KeyCode=Enum.KeyCode.ButtonB})
+assert(services.GuiService.SelectedObject==shell.shopIcon and shell.selected==nil,"Back did not restore gamepad focus")
 print("PASS: actual HUD constructs exactly one bag button, same window toggles open/closed, singleton and ResetOnSpawn=false survive a character reset")
 print("NOT TESTED: live Robux transactions, actual product IDs/regional offers, live refunds/trial expiry, native Studio GUI/input/mesh/audio/physics or cloud outages")
 ''')

@@ -248,8 +248,7 @@ RunService.PreSimulation:Connect(function(dt)
 		local path={}
 		for index,sample in trace do path[index]=sample.position end
 		local budget=math.min(math.floor(state.tokens),Inventory.room(player))
-		local regionBlocked=false
-		local removed=Dust.sweepPath(path,definition.Radius,budget,function(point,t,index)
+		local removed,outcome=Dust.sweepPath(path,definition.Radius,budget,function(point,t,index)
 			local start=trace[index]
 			local finish=trace[index+1] or start
 			local sampleOrigin=start.origin:Lerp(finish.origin,t)
@@ -257,7 +256,7 @@ RunService.PreSimulation:Connect(function(dt)
 			local delta=point-sampleOrigin
 			if delta.Magnitude>definition.Radius or delta:Dot(sampleForward)<-0.25 then return false end
 			local allowed,index,required=Progression.region(player,point)
-			if not allowed then regionBlocked=true;Progression.locked(player,index,required);return false end
+			if not allowed then Progression.locked(player,index,required);return false end
 			local obstruction=workspace:Raycast(sampleOrigin,delta,aimRay)
 			return not obstruction or (obstruction.Position-point).Magnitude<0.5
 		end,{player=player,kind="Manual"})
@@ -271,7 +270,7 @@ RunService.PreSimulation:Connect(function(dt)
 			Missions.collected(player,#removed)
 			Progression.collected(player,#removed)
 			Dust.confirm(player,removed,"Manual")
-		elseif not regionBlocked and length>=0.65 then
+		elseif outcome=="AlreadyClean" then
 			Progression.feedback(player,"AlreadyClean")
 		end
 	end

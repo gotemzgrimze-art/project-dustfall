@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory(prefix='dustfall-events-check-') as directory:
     subprocess.run([str(args.luau_dir/'luau'),str(path)],check=True)
 vacuum=(root/'src/vacuum/server/Vacuum.server.luau').read_text()
 start=vacuum.index('local eventAmount,eventState=Events.collect')
-end=vacuum.index('local removed=Dust.sweepPath',start)
+end=vacuum.index('Dust.sweepPath(',start)
 branch=vacuum[start:end]
 assert 'Inventory.collect(player,eventAmount)' in branch and 'Progression.collected(player,eventAmount)' in branch
 assert 'Events.confirmCollected(player,eventAmount,eventState)' in branch and 'continue' in branch

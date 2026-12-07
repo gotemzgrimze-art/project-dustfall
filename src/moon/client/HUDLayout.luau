@@ -1,16 +1,25 @@
 local Layout={}
 
+-- Reserve room for either the wide row or the taller stacked layout.
+function Layout.fitScale(width,height,wanted)
+	local scale=math.min(wanted,width/280,height/310)
+	scale=math.min(scale,math.max(width/600,height/450))
+	return scale
+end
+
 -- Pixel geometry is relative to a CoreUISafeInsets root, never raw screen size.
-function Layout.calculate(width,height,touch)
+function Layout.calculate(width,height,touch,scale)
+	scale=scale or 1
+	width,height=width/scale,height/scale
 	local margin=if width<600 then 12 else 20
-	local wide=width>=760
+	local wide=width>=760 or (width>=600 and height<440)
 	local collapsed=width<600 or height<520
 	local coinsWidth=if width<600 then 120 else 160
 	local locationWidth=math.min(248,width-coinsWidth-margin*3)
 	local progressWidth=if wide then math.min(280,width-locationWidth-coinsWidth-margin*4) else math.min(360,width-margin*2)
 	local progressY=if wide then margin else margin+126
 	local progressX=if wide then math.clamp((width-progressWidth)/2,margin*2+locationWidth,width-coinsWidth-margin*2-progressWidth) else (width-progressWidth)/2
-	local navY=if wide then margin+142 else progressY+84
+	local navY=if wide then margin+(if height<440 then 126 else 142) else progressY+84
 	local storageWidth=math.min(244,width-margin*2)
 	local storageX=width-margin-storageWidth
 	local storageY=height-margin-84

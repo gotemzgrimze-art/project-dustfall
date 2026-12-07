@@ -16,6 +16,7 @@ local Preferences=require(script.Parent.ClientPreferences)
 local SettingsModel=require(game:GetService("ReplicatedStorage").DustfallMoon.SettingsModel)
 local AudioSettings=require(script.Parent.AudioSettingsController)
 local Input=game:GetService("UserInputService")
+local Gui=game:GetService("GuiService")
 local HUD={}
 HUD.__index=HUD
 local singleton
@@ -105,6 +106,8 @@ function HUD:SetDustDiagnostics(faces,mesh,collected,progress)
 end
 
 function HUD:close()
+	local current=Gui.SelectedObject
+	local focusWasInMenu=current and current:IsDescendantOf(self.menu)
 	self.shop:clear()
 	self.monetization:clear()
 	self.missions:clear()
@@ -114,6 +117,15 @@ function HUD:close()
 	self.transition+=1
 	local token=self.transition
 	self.selected=nil
+	if focusWasInMenu then
+		local previous=self.focusBeforeMenu
+		if previous and previous.Parent and (not previous:IsDescendantOf(self.nav) or self.nav.Visible) then
+			Gui.SelectedObject=previous
+		else
+			Gui.SelectedObject=if self.navToggle.Visible then self.navToggle else self.shopIcon
+		end
+	end
+	self.focusBeforeMenu=nil
 	for _,select in self.selectors do select(false) end
 	self.shopSelect(false)
 	Glass.animate(self.menuScale,{Scale=0.985},Theme.Animation.Menu)
@@ -129,6 +141,10 @@ function HUD:open(name)
 	self.progression:clear()
 	self.robots:clear()
 	self.map:clear()
+	if Input:GetLastInputType()==Enum.UserInputType.Gamepad1 then
+		if not self.selected then self.focusBeforeMenu=Gui.SelectedObject end
+		Gui.SelectedObject=self.closeButton
+	end
 	self.selected=name
 	self.settingRefreshers={}
 	for key,select in self.selectors do select(key==name) end
@@ -169,23 +185,24 @@ function HUD:open(name)
 			table.insert(rows,(if Players.LocalPlayer:GetAttribute(definition.SaveKey) then "✓ " else "○ ")..definition.Name)
 		end
 		self.baseText=paragraph(table.concat(rows,"\n"))
-		paragraph("The collector and Sell Dust button share your 1 Dust = 1 Coin inventory. Build the Robot Garage for 3,000 Coins at Level 30 after the collector. Other expansions are not enabled.")
+		paragraph("The collector and Sell Dust button share your 1 Dust = 1 Coin inventory. Check the construction pads for the price, level and prerequisites of each upgrade.")
 	elseif name=="Robots" then self.robots:render(self.body)
 	elseif name=="Planets" then
 		local config=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetConfig)
 		paragraph(string.format("Current world: Moon\nRadius: %g studs\n\nAdditional planetary operations are not available in this build.",config.Radius))
 	else
-		paragraph("Local controls · changes apply immediately and are kept for this play session. Use − / + with touch, keyboard selection or gamepad.")
+		paragraph("Local controls · changes apply immediately and are kept for this play session. Use − / + to adjust a value. Interface scale fits the available screen.")
 		local function settingRow(title,key)
 			local row=Instance.new("Frame")
 			row.Name,row.Size,row.BackgroundTransparency="Setting_"..key,UDim2.new(1,-12,0,48),1
 			row.LayoutOrder=#self.body:GetChildren();row.Parent=self.body
-			local label=Glass.text(row,"Label",title,UDim2.new(.48,-6,1,0),UDim2.new(),12,Theme.Colors.White)
-			label.TextTruncate=Enum.TextTruncate.AtEnd
-			local value=Glass.text(row,"Value","",UDim2.new(.22,-2,1,0),UDim2.new(.56,0,0,0),12,Theme.Colors.Cyan)
+			local label=Glass.text(row,"Label",title,UDim2.new(1,-142,1,0),UDim2.new(),12,Theme.Colors.White)
+			label.TextWrapped=true
+			label.TextTruncate=Enum.TextTruncate.None
+			local value=Glass.text(row,"Value","",UDim2.fromOffset(44,44),UDim2.new(1,-138,0,2),12,Theme.Colors.Cyan)
 			value.TextXAlignment=Enum.TextXAlignment.Center
-			local minus=Glass.button(row,"Decrease","−",UDim2.new(.1,-2,0,40),UDim2.new(.78,0,0,4))
-			local plus=Glass.button(row,"Increase","+",UDim2.new(.1,-2,0,40),UDim2.new(.9,0,0,4))
+			local minus=Glass.button(row,"Decrease","−",UDim2.fromOffset(44,44),UDim2.new(1,-92,0,2))
+			local plus=Glass.button(row,"Increase","+",UDim2.fromOffset(44,44),UDim2.new(1,-44,0,2))
 			minus.TextSize,plus.TextSize=18,18
 			local function update() value.Text=SettingsModel.format(key,Preferences.get(key)) end
 			minus.Activated:Connect(function() Preferences.adjust(key,-1) end)
@@ -234,8 +251,14 @@ end
 function HUD:checkpoints(remote) self.checkpointRemote=remote end
 
 function HUD:resize()
-	if self.root.AbsoluteSize.X<280 or self.root.AbsoluteSize.Y<240 then return end
-	local layout=Layout.calculate(self.root.AbsoluteSize.X,self.root.AbsoluteSize.Y,Input.TouchEnabled)
+	local viewport=self.safeArea.AbsoluteSize
+	if viewport.X<280 or viewport.Y<240 then return end
+	local scale=Layout.fitScale(viewport.X,viewport.Y,Preferences.get("UIScale"))
+	-- Keep the outer frame at the actual safe-area size. Scale a logical
+	-- canvas inside it so right/bottom anchored controls stay on screen.
+	self.root.Size=UDim2.fromScale(1/scale,1/scale)
+	self.interfaceScale.Scale=scale
+	local layout=Layout.calculate(viewport.X,viewport.Y,Input.TouchEnabled,scale)
 	self.layout=layout
 	rectangle(self.location,layout.location)
 	rectangle(self.coins,layout.coins)
@@ -269,11 +292,17 @@ function HUD.get()
 	gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 	gui.Parent=playerGui
 	self.gui=gui
+	local safeArea=Instance.new("Frame")
+	safeArea.Name="SafeArea"
+	safeArea.BackgroundTransparency=1
+	safeArea.Size=UDim2.fromScale(1,1)
+	safeArea.Parent=gui
+	self.safeArea=safeArea
 	local root=Instance.new("Frame")
-	root.Name="SafeArea"
+	root.Name="Interface"
 	root.BackgroundTransparency=1
 	root.Size=UDim2.fromScale(1,1)
-	root.Parent=gui
+	root.Parent=safeArea
 	self.root=root
 	self.interfaceScale=Instance.new("UIScale")
 	self.interfaceScale.Scale=Preferences.get("UIScale")
@@ -347,7 +376,13 @@ function HUD.get()
 	self.menuScale.Parent=self.menu
 	self.menuTitle=Glass.text(self.menu,"Title","Equipment",UDim2.new(1,-100,0,32),UDim2.fromOffset(20,16),22)
 	local close=Glass.button(self.menu,"Close","×",UDim2.fromOffset(44,44),UDim2.new(1,-58,0,14))
+	self.closeButton=close
 	close.Activated:Connect(function() self:close() end)
+	table.insert(self.connections,Input.InputBegan:Connect(function(input)
+		-- The other panels already bind their own back actions.
+		if not Input:GetFocusedTextBox() and (self.selected=="Settings" or self.selected=="Base" or self.selected=="Planets")
+			and (input.KeyCode==Enum.KeyCode.Escape or input.KeyCode==Enum.KeyCode.ButtonB) then self:close() end
+	end))
 	self.body=Instance.new("ScrollingFrame")
 	self.body.Name="MenuBody"
 	self.body.Size,self.body.Position=UDim2.new(1,-40,1,-86),UDim2.fromOffset(20,72)
@@ -370,7 +405,7 @@ function HUD.get()
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end
 	table.insert(self.connections,Preferences.Changed:Connect(function(key,value)
-		if key=="UIScale" and self.interfaceScale then self.interfaceScale.Scale=value end
+		if key=="UIScale" then self:resize() end
 		if key=="ReducedMotion" then Theme.setOverride("ReducedMotion",value) end
 		for _,refresh in self.settingRefreshers or {} do refresh() end
 		if self.progression then self.progression:refresh() end
@@ -386,7 +421,7 @@ function HUD.get()
 	end
 	table.insert(self.connections,player.CharacterAdded:Connect(characterAdded))
 	if player.Character then characterAdded(player.Character) end
-	table.insert(self.connections,root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() self:resize() end))
+	table.insert(self.connections,safeArea:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() self:resize() end))
 	gui.Destroying:Once(function()
 		for _,connection in self.connections do connection:Disconnect() end
 		for _,connection in characterConnections do connection:Disconnect() end

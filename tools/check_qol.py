@@ -28,7 +28,7 @@ for key in ('MusicVolume','EffectsVolume','UIScale','CameraSensitivity','Reduced
     assert key in settings and key in hud
 assert 'GetDataStore' not in preferences and 'Preferences.get("CameraSensitivity")' in camera
 assert 'SoundGroup' in audio and 'DustfallLocalMusic' in audio and 'DustfallLocalEffects' in audio
-assert 'self.interfaceScale.Scale=value' in hud
+assert 'self.interfaceScale.Scale=scale' in hud and 'UDim2.fromScale(1/scale,1/scale)' in hud
 
 progression_ui=read('src/moon/client/ProgressionUIController.luau')
 unlock_defs=read('src/vacuum/shared/ProgressionUnlocks.luau')
@@ -45,7 +45,8 @@ assert 'add("Base","Base","FloorCollision")' in landmarks
 
 shop=read('src/moon/client/EquipmentShop.luau')
 shop_model=read('src/vacuum/shared/EquipmentShopModel.luau')
-assert 'Model.compare(Definitions.ById[self.selected],equipped)' in shop
+assert 'Model.compare(effective(Definitions.ById[self.selected]),effective(Definitions.ById[equippedId]))' in shop
+assert 'BaseConfig.handheldCapacity(item.Capacity,silo)' in shop
 assert 'item.Price' in shop and 'item.MinLevel' in shop and 'item.Capacity' in shop and 'item.Rate' in shop and 'item.Radius' in shop
 assert 'self.awaiting[item.Id]' in shop and 'local action=record.state.action' in shop and 'FireServer(action,item.Id)' in shop
 assert 'NEED %d MORE COINS' in shop_model and 'Shop.compare' in shop_model

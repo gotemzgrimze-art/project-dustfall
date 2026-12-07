@@ -99,7 +99,7 @@ function Controller:refreshNext(total,level)
 	local nextItem=candidates[1]
 	if not nextItem then self.nextLabel.Text=if level>=Levels.MaxLevel then "ALL LEVEL UNLOCKS REACHED" else "NO UPCOMING UNLOCK";return end
 	local remaining=math.max(0,Levels.threshold(nextItem.level)-total)
-	self.nextLabel.Text=string.format("NEXT · %s · LEVEL %d · %d XP TO GO",nextItem.title,nextItem.level,remaining)
+	self.nextLabel.Text=string.format("LV %d · %s · %d XP TO GO",nextItem.level,nextItem.title,remaining)
 end
 function Controller:details(total)
 	local view=Levels.view(total)
@@ -121,7 +121,10 @@ function Controller:details(total)
 	for _,tier in Unlocks.MissionTiers do table.insert(tiers,{tier[1],tier[2]..(if tier[1]>5 then " (FUTURE CONTENT)" else "")}) end
 	upcoming("NEXT MISSION TIER",tiers)
 	local buildings={}
-	for _,id in {"Storage","Solar","Workshop","Garage","Factory"} do table.insert(buildings,{Unlocks.Buildings[id],id..(if id=="Garage" then "" else " (FUTURE CONTENT)")}) end
+	for _,item in require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig).Buildings do
+		table.insert(buildings,{item.MinLevel,item.Name})
+	end
+	table.sort(buildings,function(a,b) return a[1]<b[1] end)
 	upcoming("NEXT BASE ELIGIBILITY",buildings)
 	table.insert(lines,"\n1 COLLECTED DUST = 1 XP. Selling and Robux purchases grant no XP. Level eligibility does not grant free equipment.")
 	return table.concat(lines,"\n\n")

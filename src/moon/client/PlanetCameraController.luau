@@ -4,7 +4,7 @@ local Surface = require(Shared.PlanetSurfaceUtilities)
 local Input = game:GetService("UserInputService")
 local Preferences=require(script.Parent.ClientPreferences)
 local Camera = {}
-local lastRoot,position
+local lastRoot,position,rayCharacter
 local up,forward = Vector3.yAxis,-Vector3.zAxis
 local yaw,pitch,zoom = 0,0.28,Config.Camera.Distance
 local dragging = false
@@ -82,7 +82,10 @@ function Camera.step(root,dt)
 	local focus = root.Position+up*1.4
 	local look = forward*math.cos(pitch)-up*math.sin(pitch)
 	local desired = focus-look*zoom
-	ray.FilterDescendantsInstances = {root.Parent}
+	if rayCharacter~=root.Parent then
+		rayCharacter=root.Parent
+		ray.FilterDescendantsInstances={rayCharacter}
+	end
 	local hit = workspace:Raycast(focus,desired-focus,ray)
 	if hit then desired=hit.Position+hit.Normal*0.6 end
 	position = if position then position:Lerp(desired,1-math.exp(-dt*Config.Camera.Response)) else desired

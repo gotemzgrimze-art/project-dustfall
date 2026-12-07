@@ -2,6 +2,7 @@ local Players=game:GetService("Players")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum")
 local Definitions=require(Shared.EquipmentDefinitions)
 local Model=require(Shared.EquipmentShopModel)
+local BaseConfig=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
 local Theme=require(script.Parent.LiquidGlassTheme)
 local Glass=require(script.Parent.GlassComponents)
 local Shop={}
@@ -10,7 +11,7 @@ Shop.__index=Shop
 function Shop.new(hud)
 	local self=setmetatable({hud=hud,cards={},previews={},generation=0,selected="MK1",awaiting={},acknowledged={}},Shop)
 	local player=Players.LocalPlayer
-	for _,name in {"Coins","CoinsReady","Dust","EquippedVacuumId","EquipmentBusy","PlayerLevel"} do
+	for _,name in {"Coins","CoinsReady","Dust","EquippedVacuumId","EquipmentBusy","PlayerLevel","DustSiloBuilt","StrengthMultiplier"} do
 		table.insert(hud.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end
 	for id in Definitions.ById do
@@ -120,13 +121,13 @@ function Shop:render(parent)
 		local title=Glass.button(card,"Select",item.Name,UDim2.new(1,-130,0,56),UDim2.fromOffset(118,10))
 		title.TextSize,title.TextWrapped=12,true
 		title.Activated:Connect(function() self:select(item.Id) end)
-		local stats=Glass.text(card,"Statistics",string.format("CAPACITY · %d\nRATE · %g DUST / S\nRADIUS · %g STUDS\nPRICE · %s  |  LEVEL · %d",item.Capacity,item.Rate,item.Radius,if item.Premium then "PASS" else string.format("%d COINS",item.Price),item.MinLevel),UDim2.new(1,-130,0,84),UDim2.fromOffset(118,66),11,Theme.Colors.Secondary)
+		local stats=Glass.text(card,"Statistics","",UDim2.new(1,-130,0,84),UDim2.fromOffset(118,66),11,Theme.Colors.Secondary)
 		stats.TextWrapped=true
 		stats.TextTruncate=Enum.TextTruncate.None
 		local status=Glass.text(card,"Ownership","",UDim2.new(1,-24,0,20),UDim2.fromOffset(12,147),12,Theme.Colors.Cyan)
 		local button=Glass.button(card,"PurchaseOrEquip","",UDim2.new(1,-24,0,42),UDim2.fromOffset(12,174),Theme.Colors.Warning)
 		button.TextSize=12
-		local record={item=item,status=status,button=button}
+		local record={item=item,status=status,button=button,stats=stats}
 		self.cards[item.Id]=record
 		button.Activated:Connect(function()
 			if not record.state or not record.state.enabled or not self.request or self.awaiting[item.Id] then return end
@@ -166,12 +167,21 @@ function Shop:refresh()
 	local player=Players.LocalPlayer
 	if self.balance then self.balance.Text="VACUUM SHOP · "..tostring(player:GetAttribute("Coins") or "—").." COINS" end
 	if self.status then self.status.Text=self.message or "" end
+	local silo=player:GetAttribute("DustSiloBuilt")==true
+	local strength=player:GetAttribute("StrengthMultiplier") or 1
+	local equippedId=player:GetAttribute("EquippedVacuumId")
+	local function effective(item)
+		if not item then return nil end
+		return Model.stats(item,BaseConfig.handheldCapacity(item.Capacity,silo),strength)
+	end
 	if self.comparison then
-		local equipped=Definitions.ById[player:GetAttribute("EquippedVacuumId")]
-		self.comparison.Text=Model.compare(Definitions.ById[self.selected],equipped)
+		self.comparison.Text=Model.compare(effective(Definitions.ById[self.selected]),effective(Definitions.ById[equippedId]))
 	end
 	for id,record in self.cards do
-		local state=Model.card(record.item,player:GetAttribute("VacuumOwned_"..id)==true,player:GetAttribute("EquippedVacuumId"),
+		local item=effective(record.item)
+		record.stats.Text=string.format("CAPACITY · %d\nRATE · %g DUST / S\nRADIUS · %g STUDS\nPRICE · %d COINS\nLEVEL · %d",
+			item.Capacity,item.Rate,item.Radius,item.Price,item.MinLevel)
+		local state=Model.card(item,player:GetAttribute("VacuumOwned_"..id)==true,equippedId,
 			player:GetAttribute("Coins") or 0,player:GetAttribute("CoinsReady")==true,player:GetAttribute("EquipmentBusy")==true or self.awaiting[id]~=nil,player:GetAttribute("Dust") or 0,player:GetAttribute("PlayerLevel") or 1)
 		record.state=state
 		record.status.Text=state.status..(if id==self.selected then "  ·  SELECTED" else "")

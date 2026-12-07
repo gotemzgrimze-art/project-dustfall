@@ -1,6 +1,6 @@
 # Next Studio playtest
 
-The commands below pin the development revision containing this guide, the white button styles, and the engineering audit fixes. Record the printed SHA with your Studio results.
+For the current audited revision, use the [Sol gameplay and UI playtest plan](SOL_GAMEPLAY_AND_UI_AUDIT.md#g-studio-handoff). The commands below now pin that same revision. Record the printed SHA with your Studio results.
 
 ## Open the test build
 
@@ -9,7 +9,7 @@ Run these commands in PowerShell from a folder where `dustfall-studio-audit` doe
 ```powershell
 git clone --branch feature/owner-admin-panel https://github.com/gotemzgrimze-art/project-dustfall.git dustfall-studio-audit
 Set-Location dustfall-studio-audit
-$revision = git log -1 --format=%H HEAD -- release/NEXT_STUDIO_PLAYTEST.md
+$revision = git log -1 --format=%H HEAD -- release/SOL_GAMEPLAY_AND_UI_AUDIT.md
 git switch --detach $revision
 git rev-parse HEAD
 rojo build default.project.json --output "$env:TEMP\Dustfall-PreStudio.rbxlx"

@@ -40,17 +40,21 @@ local function overlaps(a,b)
  return a[1]<b[1]+b[3] and a[1]+a[3]>b[1] and a[2]<b[2]+b[4] and a[2]+a[4]>b[2]
 end
 for _,touch in {false,true} do
-for _,viewport in {{320,480},{360,640},{390,760},{600,800},{760,520},{844,320},{1024,768},{1280,720},{1920,1080},{2560,1440}} do
- local w,h=viewport[1],viewport[2]
- local layout=HUDLayout.calculate(w,h,touch)
+for _,viewport in {{320,480},{360,640},{390,760},{480,250},{568,320},{600,800},{760,520},{844,320},{1024,768},{1280,720},{1920,1080},{2560,1440}} do
+ for _,requested in {0.8,1,1.2} do
+ local scale=HUDLayout.fitScale(viewport[1],viewport[2],requested)
+ assert(scale<=requested and scale>0)
+ local w,h=viewport[1]/scale,viewport[2]/scale
+ local layout=HUDLayout.calculate(viewport[1],viewport[2],touch,scale)
  for _,name in {"location","coins","progress","nav","shop","map","score","storage","sell","menu","navPopup"} do
   local r=layout[name]
   assert(r[1]>=0 and r[2]>=0 and r[3]>0 and r[4]>0 and r[1]+r[3]<=w and r[2]+r[4]<=h,"out of bounds: "..name.." at "..w.."x"..h)
  end
  local names={"location","coins","progress","nav","shop","map","score","storage","sell"}
- for i=1,#names do for j=i+1,#names do assert(not overlaps(layout[names[i]],layout[names[j]]),"overlapping HUD: "..names[i].."/"..names[j]) end end
+ for i=1,#names do for j=i+1,#names do assert(not overlaps(layout[names[i]],layout[names[j]]),string.format("overlapping HUD: %s/%s at %dx%d, %.2f (%s)",names[i],names[j],viewport[1],viewport[2],scale,tostring(touch))) end end
  if layout.collapsed then assert(not overlaps(layout.navPopup,layout.storage)) end
  if layout.radar then for _,name in names do assert(not overlaps(layout.radar,layout[name]),"radar overlaps "..name) end end
+end
 end
 end
 local absent=HUDModel.values({},nil,nil)
@@ -68,7 +72,7 @@ local unloaded=HUDModel.values({Dust=24,DustCapacity=30},nil,nil,1)
 assert(not unloaded.canSell and unloaded.coins=="—")
 local invalid=HUDModel.values({Coins=0/0,Dust=-1,DustCapacity=0,ZoneCleaningPercent=math.huge},nil,math.huge,1)
 assert(invalid.coins=="—" and invalid.storageRatio==nil and invalid.progress==nil)
-print("PASS: HUD rectangles at 10 desktop/mobile resolutions with mouse/touch, no base-panel overlap; Coins, preview and unavailable/empty/full/pending state")
+print("PASS: HUD rectangles at 12 desktop/mobile resolutions, 3 interface scales, mouse/touch, no base-panel overlap; Coins, preview and unavailable/empty/full/pending state")
 
 local function signal()
  local listeners={}

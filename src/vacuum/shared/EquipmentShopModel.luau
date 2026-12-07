@@ -15,6 +15,12 @@ function Shop.card(item,owned,equipped,coins,ready,busy,dust,level)
 		missingCoins=math.max(0,item.Price-coins),requiredLevel=item.MinLevel or 1,
 		status=if owned then "OWNED" elseif item.Price==0 then "FREE" else string.format("PRICE · %d COINS",item.Price)}
 end
+function Shop.stats(item,capacity,strength)
+	local stats=table.clone(item)
+	stats.Capacity=capacity
+	stats.Rate=item.Rate*strength
+	return stats
+end
 function Shop.compare(selected,equipped)
 	if not selected then return "SELECT A VACUUM TO COMPARE" end
 	if not equipped then return "EQUIPPED VACUUM DATA UNAVAILABLE" end

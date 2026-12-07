@@ -146,6 +146,22 @@ for _,rise in {0,0.8} do
  for i=0,3 do assert(sections[i],"Fast one-credit stroke bunched up and skipped an arc section") end
 end
 print("PASS: straight and diagonal full-speed MK1 intervals distribute exactly one Dust over the full stroke")
+do
+ Service.state=State.new()
+ local path={ground(3,250.5,256.4)}
+ local rejects=0
+ local none,outcome=Service.sweepPath(path,2.5,1,function()
+  rejects+=1
+  return rejects<=15
+ end,actor)
+ assert(#none==0 and outcome==nil and Service.state.coverage==0,
+  "A subunit of valid samples must neither remove dust nor be reported as clean")
+ for y=253,259 do for x=247,253 do Service.state:remove(3,x,y) end end
+ none,outcome=Service.sweepPath(path,2.5,1,nil,actor)
+ assert(#none==0 and outcome=="AlreadyClean","A fully cleared brush may report already clean")
+end
+print("PASS: brush feedback distinguishes cleared coverage from an incomplete Dust unit")
+
 -- A bent path between credit ticks must clean the turn instead of the
 -- midpoint of a chord joining its endpoints.
 Service.state=State.new()

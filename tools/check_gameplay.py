@@ -450,6 +450,14 @@ workspace.Gravity=196.2
 movement.step(1/60)
 assert(math.abs(activeRoot.RadialGravity.Force.Y/activeRoot.AssemblyMass-workspace.Gravity+modules.PlanetConfig.Movement.Gravity)<1e-6)
 workspace.Gravity=0
+advance(.04)
+movement.input(a,"Move",vec(1,0,0));movement.step(1/60)
+assert(a.Character.PlanetLocomotion.MovingDirection.Magnitude>0)
+advance(.023)
+movement.input(a,"Move",Vector3.zero);movement.step(1/60)
+assert(a.Character.PlanetLocomotion.MovingDirection.Magnitude==0)
+movement.input(a,"Move",vec(-1,0,0));movement.step(1/60)
+assert(a.Character.PlanetLocomotion.MovingDirection.X<0,"Stop incorrectly rate-limited the next accepted move")
 movement.input(a,"Jump");movement.step(1/60)
 assert(activeRoot:GetAttribute("PlanetMotion")=="Jumping" and not activeRoot:GetAttribute("Grounded"))
 assert(math.abs(activeRoot.AssemblyLinearVelocity.Y-modules.PlanetConfig.Movement.JumpVelocity)<1e-6)
@@ -515,9 +523,11 @@ local animator=animationHumanoid:FindFirstChildOfClass("Animator")
 local tracks={}
 function animator:GetPlayingAnimationTracks() return {} end
 local failWalk=true
+local rejectAvatarIdle=false
 local attemptsAtLoad=0
 function animator:LoadAnimation(clip)
  attemptsAtLoad+=1
+ if rejectAvatarIdle and clip.AnimationId=="fixture://avatar-idle" then error("Unavailable avatar animation") end
  if failWalk and clip.AnimationId=="rbxassetid://507777826" then error("Transient animator failure") end
  local track={id=clip.AnimationId,plays=0,stops=0,dead=false}
  function track:Play() self.plays+=1 end
@@ -555,7 +565,16 @@ assert(tracks[4].plays==1 and tracks[5].plays==1)
 animationRoot:SetAttribute("PlanetControllerReady",false);heartbeat:Fire(1/60)
 assert(animate.Enabled and #tracks==5)
 for _,track in tracks do assert(track.dead) end
+animationRoot:SetAttribute("PlanetControllerReady",true)
+animationRoot:SetAttribute("PlanetMotion","Running")
+animationRoot.AssemblyLinearVelocity=Vector3.zero
+rejectAvatarIdle=true
+tracks={}
+heartbeat:Fire(1/60)
+assert(#tracks==5 and tracks[1].id=="rbxassetid://507766666" and tracks[1].plays==1)
 avatarScript:Destroy()
+assert(animate.Enabled and tracks[1].dead)
+print("PASS: failed custom avatar clip uses the same rig's default and releases on shutdown")
 print("PASS: actual avatar bridge retains avatar idle, switches walk/run/jump/fall once per transition and releases tracks when character readiness ends")
 ''')
 parts.append(r'''
@@ -582,7 +601,7 @@ source=(root/'src/moon/client/PlanetMovementController.luau').read_text()
 parts.append('local inputClient=(function()\n'+source+'\nend)()')
 parts.append(r'''
 inputClient.start({step=function() end},moveRemote)
-raw=vec(.4,0,0);sendFrame(.04)
+raw=vec(.4,0,0);sendFrame(.001)
 assert(#sent==1 and math.abs(sent[1][2].Magnitude-.4)<1e-6)
 raw=Vector3.zero;sendFrame(.001)
 assert(#sent==2 and sent[2][2].Magnitude==0,"W release waited for the 30 Hz accumulator")
@@ -603,6 +622,20 @@ workspace.CurrentCamera=nil;sendFrame(.001);sendFrame(.04)
 assert(#sent==7 and sent[7][2].Magnitude==0)
 workspace.CurrentCamera=originalCamera;sendFrame(.04)
 assert(#sent==8 and math.abs(sent[8][2].Magnitude-.4)<1e-6)
+local jump=services.ContextActionService.bindings.DustfallNormalJump.callback
+local begin=Enum.UserInputState.Begin
+local buttonA={KeyCode=Enum.KeyCode.ButtonA}
+services.GuiService.SelectedObject=Instance.new("TextButton")
+assert(jump(nil,begin,buttonA)==Enum.ContextActionResult.Pass and #sent==8)
+services.GuiService.SelectedObject=nil
+assert(jump(nil,begin,buttonA)==Enum.ContextActionResult.Sink and #sent==9 and sent[9][1]=="Jump")
+jump(nil,begin,buttonA)
+assert(#sent==9,"Held jump sent another press")
+jump(nil,Enum.UserInputState.End,buttonA)
+animationRoot:SetAttribute("PlanetControllerReady",false)
+jump(nil,begin,buttonA)
+assert(#sent==9,"Jump request escaped while character was unready")
+print("PASS: first-frame movement, focused gamepad buttons, and readiness-gated jump")
 print("PASS: production input sender preserves analog magnitude, releases immediately, sends one focus stop and clears stale input on avatar unavailability")
 ''')
 parts.append(r'''

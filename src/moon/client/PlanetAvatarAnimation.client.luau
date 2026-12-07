@@ -29,12 +29,17 @@ local function load(character,humanoid,animator)
 	for _,name in {"Idle","Walk","Run","Jump","Fall","Land"} do
 		local folder=animate and animate:FindFirstChild(string.lower(name))
 		local animation=folder and folder:FindFirstChildWhichIsA("Animation",true)
+		local defaultId=rig[name] and "rbxassetid://"..rig[name]
 		local id=animation and animation.AnimationId
-		if (not id or id=="") and rig[name] then id="rbxassetid://"..rig[name] end
+		if not id or id=="" then id=defaultId end
 		if not id or id=="" then continue end
 		local clip=Instance.new("Animation")
 		clip.AnimationId=id
 		local ok,track=pcall(animator.LoadAnimation,animator,clip)
+		if not ok and defaultId and id~=defaultId then
+			clip.AnimationId=defaultId
+			ok,track=pcall(animator.LoadAnimation,animator,clip)
+		end
 		if ok then
 			table.insert(clips,clip)
 			track.Priority=if name=="Idle" then Enum.AnimationPriority.Idle else Enum.AnimationPriority.Movement

@@ -10,7 +10,7 @@ local selected,jobs,lastRequest,shops={},{},{},{}
 local result,apply
 local function effectiveCapacity(player,baseCapacity)
 	local base=Economy.base(player)
-	return if base and base.purchased.DustSiloBuilt then math.ceil(baseCapacity*BaseConfig.SiloCapacityBonus) else baseCapacity
+	return BaseConfig.handheldCapacity(baseCapacity,base and base.purchased.DustSiloBuilt)
 end
 function Service.refreshCapacity(player)
 	local definition=Service.selected(player)

@@ -42,6 +42,10 @@ Config.ProcessingContracts={
 Config.ProcessingCooldownSeconds=600
 Config.SiloCapacityBonus=1.30
 Config.SiloCapacityRounding="Ceil"
+
+function Config.handheldCapacity(baseCapacity,siloBuilt)
+	return if siloBuilt then math.ceil(baseCapacity*Config.SiloCapacityBonus) else baseCapacity
+end
 Config.ExpansionTerminals={Research="DISCOVERY ARCHIVE",Processing="DUST PROCESSING CONTRACTS"}
 
 for _,group in {Config.Buildings,Config.FutureBuildings} do

@@ -157,6 +157,12 @@ function Service.sweepPath(path,radius,limit,eligible,actor)
 			end
 		end
 	end
+	if #nearby==0 then
+		local face,x,y=Grid.cell(directions[#directions])
+		-- Only report a cleared target if the brush found no remaining samples
+		-- and its center is on a cell that has actually been cleared.
+		return {},if Service.state:mask(face,x,y)==Grid.All then "AlreadyClean" else nil
+	end
 	local function nearer(a,b)
 		if a[5]~=b[5] then return a[5]<b[5] end
 		if a[1]~=b[1] then return a[1]<b[1] end
