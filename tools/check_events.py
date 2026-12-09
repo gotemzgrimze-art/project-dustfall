@@ -16,7 +16,9 @@ tree=ast.parse((root/'tools/check_moon.py').read_text())
 prefix=next(ast.literal_eval(node.value) for node in tree.body if isinstance(node,ast.Assign)
             and any(isinstance(target,ast.Name) and target.id=='prefix' for target in node.targets))
 parts=[prefix,'''\ngame.GetService=function() return {DustfallVacuum=script.Parent,DustfallBase=script.Parent,DustfallDust=script.Parent,DustfallEvents=script.Parent} end\n''']
-for directory,name in [('events/shared','EventDefinitions'),('events/shared','EventSelector'),('events/shared','EventDustState'),('vacuum/shared','LevelConfig')]:
+for directory,name in [('events/shared','EventDefinitions'),('events/shared','EventSelector'),('events/shared','EventDustState'),('vacuum/shared','LevelConfig'),
+                       ('vacuum/shared','ProgressionUnlocks'),('vacuum/shared','EquipmentDefinitions'),
+                       ('vacuum/shared','EconomyConfig'),('base/shared','BaseConfig')]:
     parts.append(f'modules["{name}"]=(function()\n{(root/f"src/{directory}/{name}.luau").read_text()}\nend)()')
 parts.append('''
 local D,S,T=modules.EventDefinitions,modules.EventSelector,modules.EventDustState
@@ -38,8 +40,6 @@ assert(T.take(event,site,patch,7)==0 and event.cleaned==10 and site.remaining==1
 event.phase="EXPIRED";patch.remaining=10
 assert(T.take(event,site,patch,10)==0 and event.cleaned==10)
 print("PASS: 17 data definitions, level eligibility, rarity normalization, repeat exclusion and legendary selection; temporary dust bounded and expired")
-modules.EconomyConfig={DUST_TO_COIN_RATE=1,MaxCoins=9000000000000,LeaseSeconds=120}
-modules.EquipmentDefinitions={}
 modules.CosmeticDefinitions={Groups={"VacuumSkin","VacuumEffect","RobotSkin","BaseTheme","Astronaut"},ById={}}
 modules.MonetizationConfig={}
 modules.MissionDefinitions={}

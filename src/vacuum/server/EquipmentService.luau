@@ -15,7 +15,7 @@ end
 function Service.refreshCapacity(player)
 	local definition=Service.selected(player)
 	if not definition then return false end
-	return Inventory.revokeCapacity(player,effectiveCapacity(player,definition.Capacity))
+	return Inventory.increaseCapacity(player,effectiveCapacity(player,definition.Capacity))
 end
 
 function Service.selected(player) return Definitions.ById[selected[player] or Definitions.Starter] end
@@ -40,7 +40,7 @@ function Service.restore(player)
  if not Inventory.revokeCapacity(player,effectiveCapacity(player,definition.Capacity)) then return end
  selected[player]=definition.Id
 	player:SetAttribute("EquippedVacuumId",definition.Id)
-	apply(player,definition,false)
+	apply(player,definition,false,true)
 end
 
 function Service.request(player,action,id)
@@ -125,7 +125,14 @@ function Service.request(player,action,id)
 				reject(reason)
 				return
 			end
-			if reason=="SessionLost" or reason=="Closed" then reject("SessionLost"); return end
+			if reason=="SessionLost" or reason=="Closed" then
+				if jobs[player]~=job or player.Parent~=Players then return end
+				if not buying then Inventory.cancelEquipment(player) end
+				jobs[player]=nil
+				player:SetAttribute("EquipmentBusy",false)
+				reject("SessionLost")
+				return
+			end
 			-- Keep the same equipment ID and inventory lock after an uncertain write.
 			-- Purchases use durable ownership; no new transaction can overtake this job.
 			result:FireClient(player,"Pending",id)

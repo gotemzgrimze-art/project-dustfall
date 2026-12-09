@@ -113,6 +113,10 @@ function UI:attach(hud)
    if bag and humanoid then for _,tool in bag:GetChildren() do
     if tool:IsA("Tool") and tool:GetAttribute("DustfallVacuum") then humanoid:EquipTool(tool);break end
    end end
+  elseif step==3 then
+   if not hud.requestDustSale or not hud.requestDustSale() then
+    hud:notifyBase("Sell Dust is beside your storage meter. Wait for it to become available.")
+   end
   elseif step==5 then action("Complete")
   else
    local snapshot=hud.map.snapshot
@@ -120,15 +124,23 @@ function UI:attach(hud)
    if step==2 and snapshot then
     local hotspot=snapshot.Hotspots and snapshot.Hotspots[1]
     if hotspot then destination={Name="Tutorial: nearby dust sector",Position=hotspot.Position} end
-   elseif snapshot then
-    for _,marker in snapshot.Landmarks do
-     if marker.Mine and (step==3 and marker.Kind=="Collector" or step==4 and marker.Kind=="Site") then destination=marker;break end
+   elseif step==4 then
+    local dust=game:GetService("ReplicatedStorage").DustfallDust
+    local landmarks=require(dust.MapLandmarks)
+    for _,marker in landmarks.list(player) do
+     if marker.Mine and marker.Kind=="Site" then destination=marker;break end
+    end
+    if not destination and snapshot then
+     for _,marker in snapshot.Landmarks or {} do
+      if marker.Mine and marker.Kind=="Site" then destination=marker;break end
+     end
     end
    end
    if destination then
     hud.map.waypoint:set(destination.Name,destination.Position);self.target=hud.map.waypoint.active
-    hud:notifyBase("Follow the waypoint; the destination remains on the Moon")
-   else hud:notifyBase(if step==3 then "Use the Sell Dust button beside storage" else "No nearby target available; explore or skip this guide") end
+    hud:notifyBase("Waypoint set. Follow its distance and direction in the HUD.")
+   elseif step==4 then hud:notifyBase("Open the Moon map and choose Mark Base, or try again when your site appears.")
+   else hud:notifyBase("Move toward visible dust and hold Clean. You can try Show Me again.") end
   end
  end)
  task.spawn(function()
@@ -213,11 +225,12 @@ function UI:attach(hud)
     body.Text=({
      "Your free MK1 is in the backpack. Select it, or use Equip below. You can keep playing while this guide is open.",
      clean.." and move the nozzle over visible dust. Real collection: "..tostring(player:GetAttribute("TutorialCollected") or 0).." / 10. Show Me points to a real dusty sector.",
-     "Use Sell Dust beside storage. It exchanges 1 Dust for 1 Coin. Once built, the base collector also offers an interaction prompt (E / controller / touch).",
+     "Sell your first load below or beside the storage meter. Each Dust sells for 1 Coin. You can use the base collector after you build it.",
      "Walk onto BUILD FLOOR — FREE. Construction uses ground circles. If it is already built, this step completes automatically.",
-     "Cleaning earns XP and unlocks regions. Open the Moon map for navigation, visit Lunar Contracts for missions, and the equipment terminal for Coin upgrades."
+     "On the Moon map, scroll down the Globe tab to Lunar Contracts. Accept First Sweep before cleaning for credit. Mark Base guides you home."
     })[step]
-    guide.Text=if step==1 then "EQUIP VACUUM" elseif step==5 then "FINISH GUIDE" else "SHOW ME"
+    guide.Text=if step==1 then "EQUIP VACUUM" elseif step==3 then "SELL DUST"
+     elseif step==4 then "MARK FLOOR PAD" elseif step==5 then "FINISH GUIDE" else "SHOW ME"
    elseif step==6 and previous and previous<6 then
     hud:notifyBase(if player:GetAttribute("TutorialSkipped") then "GUIDE SKIPPED · Continue at your own pace" else "TUTORIAL COMPLETE · Welcome to Dustfall")
    end

@@ -17,11 +17,13 @@ function Unlocks.milestones(level)
 	for _,id in {"MK2","MK3","MK4","MK5"} do
 		if Unlocks.Vacuums[id]==level then table.insert(results,id.." PURCHASE UNLOCKED") end
 	end
-	for _,tier in Unlocks.MissionTiers do
-		if tier[1]==level and level>1 then table.insert(results,string.upper(tier[2]).." MISSION TIER"..(if level>5 then " · FUTURE CONTENT" else " UNLOCKED")) end
-	end
-	for _,id in {"Solar","DustSilo","ResearchLab","ProcessingFacility","Workshop","Garage","Factory"} do
-		if Unlocks.Buildings[id]==level then table.insert(results,if id=="Garage" then "ROBOT GARAGE CONSTRUCTION UNLOCKED" else string.upper(id).." CONSTRUCTION UNLOCKED") end
+	if level==Unlocks.Missions.LunarShift then table.insert(results,"LUNAR WORKER CONTRACT LEVEL REACHED") end
+	local buildings={
+		Solar="SOLAR POWER STATION",DustSilo="DUST STORAGE SILO",ResearchLab="LUNAR RESEARCH LABORATORY",
+		ProcessingFacility="DUST PROCESSING FACILITY",Garage="ROBOT GARAGE",
+	}
+	for id,name in buildings do
+		if Unlocks.Buildings[id]==level then table.insert(results,name.." CONSTRUCTION LEVEL REACHED") end
 	end
 	return results
 end

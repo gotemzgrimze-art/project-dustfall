@@ -32,6 +32,10 @@ function Inventory.room(player)
 	local capacity=capacities[player] or Config.Capacity
 	return if locked[player] or changing[player] then 0 else math.max(0,capacity-(records[player] or capacity))
 end
+function Inventory.isFull(player)
+	local current=records[player]
+	return current~=nil and current>=(capacities[player] or Config.Capacity)
+end
 function Inventory.collect(player,units)
 	assert(units>=0 and units%1==0 and units<=Inventory.room(player),"Invalid server dust transaction")
 	records[player]+=units
@@ -79,6 +83,13 @@ function Inventory.beginEquipment(player,capacity)
 	return true
 end
 function Inventory.isChanging(player) return changing[player]==true end
+function Inventory.increaseCapacity(player,capacity)
+	if records[player]==nil then return false end
+	capacities[player]=math.max(capacities[player] or Config.Capacity,capacity)
+	-- Expansion changes neither the locked amount nor the transaction state.
+	player:SetAttribute("DustCapacity",capacities[player])
+	return true
+end
 function Inventory.revokeCapacity(player,capacity)
 	if locked[player] or changing[player] or records[player]==nil then return false end
 	-- Revocation alone may leave OVERFULL storage. It stays in this same inventory,

@@ -71,14 +71,17 @@ aimRay.FilterDescendantsInstances={workspace.Terrain}
 aimRay.RespectCanCollide=true
 local aimBases
 
-local function spawn(player,character,autoEquip)
+local function spawn(player,character,autoEquip,reuse)
 	spawnVersions[player]=(spawnVersions[player] or 0)+1
 	local version=spawnVersions[player]
 	local backpack=player:WaitForChild("Backpack",10)
 	if not backpack or player.Parent~=Players or player.Character~=character or spawnVersions[player]~=version then return end
 	local old=states[player]
-	if old then stop(old); Model.releasePose(old); if old.tool then old.tool:Destroy() end end
 	local definition=Equipment.selected(player)
+	if reuse and old and old.definition.Id==definition.Id
+		and (old.tool.Parent==character or old.tool.Parent==backpack) then return end
+	local wasEquipped=reuse and old and old.tool.Parent==character
+	if old then stop(old); Model.releasePose(old); if old.tool then old.tool:Destroy() end end
 	local tool,nozzle=Model.create(definition)
 	tool:SetAttribute("CosmeticSkinId",player:GetAttribute("CosmeticActiveVacuumSkin"))
 	tool:SetAttribute("CosmeticEffectId",player:GetAttribute("CosmeticActiveVacuumEffect"))
@@ -86,14 +89,14 @@ local function spawn(player,character,autoEquip)
 	states[player]=state
 	tool.Unequipped:Connect(function() stop(state); Model.releasePose(state) end)
 	tool.Parent=backpack
-	if autoEquip then
+	if autoEquip or wasEquipped then
 		local humanoid=character:FindFirstChildOfClass("Humanoid")
 		if humanoid and humanoid.Health>0 then humanoid:EquipTool(tool) end
 	end
 end
 
-Equipment.start(function(player,_definition,autoEquip)
-	if player.Character then spawn(player,player.Character,autoEquip) end
+Equipment.start(function(player,_definition,autoEquip,reuse)
+	if player.Character then spawn(player,player.Character,autoEquip,reuse) end
 end)
 
 local function added(player)
@@ -149,7 +152,10 @@ intent.OnServerEvent:Connect(function(player,...)
 		end
 		return
 	end
-	if Inventory.room(player)<=0 then Progression.feedback(player,"StorageFull");return end
+	if Inventory.room(player)<=0 then
+		if Inventory.isFull(player) then Progression.feedback(player,"StorageFull") end
+		return
+	end
 	if not state.active or now-state.lastIntent>Config.HoldTimeout then state.rateSince=now end
 	if not state.active and state.definition.Premium then Entitlements.refreshIfDue(player) end
 	state.active,state.lastIntent=true,now
@@ -169,7 +175,7 @@ RunService.PreSimulation:Connect(function(dt)
 		Economy.tutorialEvent(player,"Equip")
 		Model.pose(character,state.tool,root,state)
 		if state.active and Inventory.room(player)<=0 then
-			Progression.feedback(player,"StorageFull")
+			if Inventory.isFull(player) then Progression.feedback(player,"StorageFull") end
 			stop(state)
 			continue
 		end

@@ -14,6 +14,13 @@ local Cosmetics=require(game:GetService("ReplicatedStorage").DustfallVacuum.Cosm
 local Ledger={}
 assert(Config.DUST_TO_COIN_RATE==1,"This economy requires exactly 1 Dust = 1 Coin")
 
+-- Accept any load that could have been collected legitimately, even after
+-- changing equipment or losing access to a larger vacuum.
+local maxStoredDust=Config.MaxStoredDust
+for _,definition in Equipment.ById do
+	maxStoredDust=math.max(maxStoredDust,BaseConfig.handheldCapacity(definition.Capacity,true))
+end
+
 local function integer(value)
 	return type(value)=="number" and value==value and value>=0 and value%1==0 and value<=Config.MaxCoins
 end
@@ -88,7 +95,7 @@ function Ledger.inventory(value)
  local source=value.inventory
  if source==nil then return {version=1,collected=0,sold=0} end
  assert(type(source)=="table" and source.version==1 and integer(source.collected) and integer(source.sold)
-  and source.sold<=source.collected and source.collected-source.sold<=Config.MaxStoredDust,"Invalid saved dust inventory; refusing reset")
+  and source.sold<=source.collected and source.collected-source.sold<=maxStoredDust,"Invalid saved dust inventory; refusing reset")
  return table.clone(source)
 end
 function Ledger.inventoryProgress(value,session,snapshot)

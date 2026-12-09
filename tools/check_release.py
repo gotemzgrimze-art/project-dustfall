@@ -130,15 +130,29 @@ welcome.tutorial.CollapseTutorial.Activated:Fire();advance(.3)
 assert(not welcome.tutorial.Instruction.Visible)
 welcome.tutorial.CollapseTutorial.Activated:Fire();advance(.3)
 assert(welcome.tutorial.Instruction.Visible)
+local saleRequests=0
+hud.requestDustSale=function() saleRequests+=1;return true end
+guest:SetAttribute('TutorialStep',3);advance(.3)
+assert(welcome.tutorial.Guide.Text=='SELL DUST')
+welcome.tutorial.Guide.Activated:Fire()
+assert(saleRequests==1,'Tutorial must delegate to the existing sale controller')
+local base=Instance.new('Model');base.Name='TutorialPlot';base:SetAttribute('OwnerUserId',guest.UserId);base.Parent=bases
+local pad=Instance.new('Part');pad.Name='PressureSurface';pad.CFrame=CFrame.new(0,603,10);pad.Parent=base
+hud.map.snapshot=nil
+guest:SetAttribute('TutorialStep',4);advance(.3)
+assert(welcome.tutorial.Guide.Text=='MARK FLOOR PAD')
+welcome.tutorial.Guide.Activated:Fire()
+assert(waypoint.active and waypoint.active.Position==pad.Position,'Floor guidance must work without a radar snapshot')
+base:Destroy()
 guest:SetAttribute('TutorialStep',6);advance(.3)
-assert(not welcome.tutorial.Visible and hud.message:find('TUTORIAL COMPLETE',1,true))
+assert(waypoint.active==nil and not welcome.tutorial.Visible and hud.message:find('TUTORIAL COMPLETE',1,true))
 welcome.gui:Destroy();advance(.4)
 local firstWelcome=modules.ReleaseUI.loading()
 local secondWelcome=modules.ReleaseUI.loading()
 local count=0;for _,child in pg:GetChildren() do if child.Name=='DustfallWelcome' then count+=1 end end
 assert(count==1 and firstWelcome.gui.Parent==nil and secondWelcome.gui.ResetOnSpawn==false)
 secondWelcome.gui:Destroy()
-print('PASS: loading waits for data/restoration/controller, explicit prolonged wait/terrain failure, tutorial touch text/collapse/completion/cleanup; no fake percentage')
+print('PASS: loading waits for data/restoration/controller, explicit prolonged wait/terrain failure, tutorial shared sale action, local pad waypoint, touch text, collapse and cleanup; no fake percentage')
 print('NOT TESTED: native Roblox boot/matchmaking/input, glass layout/readability, live cloud or physics')
 ''')
 with tempfile.TemporaryDirectory(prefix='dustfall-release-check-') as directory:

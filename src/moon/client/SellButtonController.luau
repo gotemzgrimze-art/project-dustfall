@@ -9,13 +9,16 @@ function Controller.start(hud)
 		if not hud.gui.Parent then return end
 		hud.sellConnected=true
 		local lastClick=-math.huge
-		table.insert(hud.connections,hud.sell.Activated:Connect(function()
-			if not hud.sellEnabled or os.clock()-lastClick<.75 then return end
+		local function sell()
+			if not hud.sellEnabled or os.clock()-lastClick<.75 then return false end
 			lastClick=os.clock()
 			hud.sellPending=true
 			hud:refresh()
 			request:FireServer()
-		end))
+			return true
+		end
+		hud.requestDustSale=sell
+		table.insert(hud.connections,hud.sell.Activated:Connect(sell))
 		table.insert(hud.connections,result.OnClientEvent:Connect(function(status,amount)
 			hud.sellPending=status=="Pending" or status=="SessionLost"
 			if status=="Sold" then
