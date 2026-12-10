@@ -50,7 +50,7 @@ local function pulse(position,tint,diameter)
   {Size=Vector3.new(diameter,.12,diameter),Transparency=1}):Play()
  Debris:AddItem(ring,1.3)
 end
-local function arrival(position,tint,pod)
+local function arrival(position,tint,pod,eventId)
  local up,tangent=surfaceAxes(position)
  local start=position+up*(if pod then 19 else 25)+tangent*9
  local piece=effectPart(start,if pod then Vector3.new(2.4,3.1,2.4) else Vector3.new(1.5,1.5,1.5),tint)
@@ -63,15 +63,27 @@ local function arrival(position,tint,pod)
  TweenService:Create(piece,TweenInfo.new(1.25,Enum.EasingStyle.Quad,Enum.EasingDirection.In),
   {Position=position+up*1.5,Transparency=.7}):Play()
  Debris:AddItem(piece,1.35)
- task.delay(1.2,function() pulse(position,tint,if pod then 8 else 11) end)
+ task.delay(1.2,function()
+  if state and state.Id==eventId and state.Phase=="ACTIVE" then
+   pulse(position,tint,if pod then 8 else 11)
+   if not pod then
+    local hud=require(moonRuntime.LiquidGlassHUD).get()
+    if hud.audio then hud.audio.play("Meteor_Impact") end
+   end
+  end
+ end)
 end
 local function presentArrival(incoming)
  local id=incoming.EventId
  local impact=id=="GoldenMicrometeor" or id=="FragmentShower" or id=="GreatMeteorStorm"
  local drop=id=="SupplyPod" or id=="MiningSatellite"
- for _,site in incoming.Sites or {} do
-  if impact then arrival(site.Position,color[incoming.Rarity] or Theme.Colors.Coins,false)
-  elseif drop then arrival(site.Position,Theme.Colors.Warning,true)
+ local prefs=Theme.preferences()
+ if prefs.reducedMotion then return end
+ local quality=prefs.quality
+ for index,site in incoming.Sites or {} do
+  if quality=="Low" and index>1 then break end
+  if impact and quality~="Low" then arrival(site.Position,color[incoming.Rarity] or Theme.Colors.Coins,false,incoming.Id)
+  elseif drop and quality~="Low" then arrival(site.Position,Theme.Colors.Warning,true,incoming.Id)
   elseif id=="LunarAnomaly" or id=="EclipseAnomaly" or id=="ElectrostaticBloom" or id=="GhostSignal" then
    pulse(site.Position,color[incoming.Rarity] or Theme.Colors.Cyan,10)
   end
@@ -115,6 +127,7 @@ end)
 remote.OnClientEvent:Connect(function(incoming)
  if incoming.Phase=="REWARD" then
   local hud=require(moonRuntime.LiquidGlassHUD).get()
+  if hud.audio and incoming.Rarity=="Rare" then hud.audio.play("Rare_Discovery") end
   hud:notifyBase("LUNAR EVENT · "..incoming.Name:upper().." · "..(if incoming.Tier=="Complete" then "COMPLETE" else "PARTIAL REWARD"))
   hud:notifySale("+"..incoming.Coins.." COINS · +"..incoming.XP.." XP",true)
   return
@@ -122,9 +135,11 @@ remote.OnClientEvent:Connect(function(incoming)
  state=incoming
  if incoming.Phase=="WARNING" then
   local hud=require(moonRuntime.LiquidGlassHUD).get()
+  if hud.audio then hud.audio.play(if incoming.Rarity=="Legendary" then "Legendary_Announcement" else "Event_Warning") end
   hud:notifyBase("LUNAR EVENT DETECTED · "..incoming.Name:upper())
  elseif incoming.Phase=="ACTIVE" then
   local hud=require(moonRuntime.LiquidGlassHUD).get()
+  if hud.audio and (incoming.EventId=="GreatMeteorStorm" or incoming.EventId=="FragmentShower" or incoming.EventId=="GoldenMicrometeor") then hud.audio.play("Meteor_Flight") end
   hud:notifyBase("LUNAR EVENT ACTIVE · "..incoming.Name:upper())
   if presentedId~=incoming.Id then presentedId=incoming.Id;presentArrival(incoming) end
  elseif incoming.Phase=="EXPIRED" then

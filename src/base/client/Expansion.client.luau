@@ -6,6 +6,11 @@ local notice=Shared:WaitForChild("ExpansionNotice")
 local request=Shared:WaitForChild("ExpansionRequest")
 local stateRemote=Shared:WaitForChild("ExpansionState")
 local player=Players.LocalPlayer
+local function play(name)
+	local moon=player.PlayerScripts:FindFirstChild("MoonRuntime")
+	local module=moon and moon:FindFirstChild("AudioFeedback")
+	if module then local ok,audio=pcall(require,module);if ok and audio then audio.play(name) end end
+end
 local gui=Instance.new("ScreenGui");gui.Name="DustfallExpansionTerminal";gui.ResetOnSpawn=false;gui.IgnoreGuiInset=false;gui.Enabled=false;gui.Parent=player:WaitForChild("PlayerGui")
 local panel=Instance.new("Frame");panel.Name="GlassPanel";panel.AnchorPoint=Vector2.new(.5,.5);panel.Position=UDim2.fromScale(.5,.52);panel.Size=UDim2.fromOffset(520,390);panel.BackgroundColor3=Color3.fromRGB(24,38,53);panel.BackgroundTransparency=.08;panel.Parent=gui
 Instance.new("UICorner",panel).CornerRadius=UDim.new(0,18)
@@ -75,8 +80,19 @@ local function open(kind)
 	if kind=="Research" then showArchive() else showContracts() end
 end
 close.Activated:Connect(function() gui.Enabled=false;currentKind=nil end)
-notice.OnClientEvent:Connect(function(action,kind) if action=="Open" and (kind=="Research" or kind=="Processing") then open(kind) end end)
+notice.OnClientEvent:Connect(function(action,kind)
+	if action=="Open" and (kind=="Research" or kind=="Processing") then
+		play(if kind=="Research" then "Research_Terminal" else "UI_Open")
+		open(kind)
+	end
+end)
 game:GetService("UserInputService").InputBegan:Connect(function(input,processed)
 	if not processed and input.KeyCode==Enum.KeyCode.Escape and gui.Enabled then gui.Enabled=false;currentKind=nil end
 end)
-player:GetAttributeChangedSignal("ProcessingContractProgress"):Connect(function() if gui.Enabled and currentKind=="Processing" then showContracts() end end)
+local lastProcessing=player:GetAttribute("ProcessingContractProgress")
+player:GetAttributeChangedSignal("ProcessingContractProgress"):Connect(function()
+	local progress=player:GetAttribute("ProcessingContractProgress") or 0
+	if lastProcessing~=nil and progress>lastProcessing then play("Processing_Machinery") end
+	lastProcessing=progress
+	if gui.Enabled and currentKind=="Processing" then showContracts() end
+end)

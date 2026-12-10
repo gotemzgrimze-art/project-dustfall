@@ -97,6 +97,7 @@ function Feedback:update(dust,full,selling)
 		self.lastDust=dust
 	else self.lastDust=nil end
 	if not full then self.suppressed=false end
+	if full and not self.full and self.hud.audio then self.hud.audio.play("Storage_Full") end
 	if full and not self.full and Theme.duration(.12)>0 then
 		Glass.animate(self.barScale,{Scale=1.035},.12)
 		task.delay(.13,function()

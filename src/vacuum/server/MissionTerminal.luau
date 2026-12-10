@@ -34,9 +34,13 @@ function Terminal.create(parent,frame,owner)
 		local label=Instance.new("TextLabel")
 		label.Size,label.BackgroundTransparency=UDim2.fromScale(1,1),1
 		label.Text,label.TextColor3,label.TextScaled,label.Font=text,color,true,Enum.Font.GothamBold
+		if name=="ContractsSign" then
+			label.BackgroundColor3=Color3.fromRGB(33,49,62)
+			label.BackgroundTransparency=.08
+		end
 		label.Parent=gui
 	end
-	screen("ContractsSign",Vector3.new(0,6.25,-.15),Vector3.new(5,.5,.02),"LUNAR CONTRACTS",Color3.fromRGB(131,241,230))
+	screen("ContractsSign",Vector3.new(0,6.25,-.15),Vector3.new(6,1,.02),"MISSIONS   /   CONTRACTS",Color3.fromRGB(131,241,230))
 	screen("MissionDisplay",Vector3.new(0,4.1,-.20),Vector3.new(3.3,2,.02),"DUSTFALL\nLUNAR OPERATIONS\nCOLLECT · DELIVER · EARN",Color3.fromRGB(38,60,82))
 	return model
 end

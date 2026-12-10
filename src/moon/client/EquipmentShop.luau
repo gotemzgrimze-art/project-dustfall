@@ -39,6 +39,11 @@ function Shop.new(hud)
 				InsufficientCoins="NOT ENOUGH COINS",NotOwned="PURCHASE THIS VACUUM FIRST",Busy="FINISH SELLING BEFORE SWITCHING",
 				Pending="SAVING EQUIPMENT…",Reconciling="CONFIRMING EQUIPMENT SAVE…",Unavailable="COINS UNAVAILABLE · TRY AGAIN",SessionLost="SESSION UNAVAILABLE · PLEASE REJOIN"}
 			self.message=messages[status] or status
+			if hud.audio then
+				if status=="Purchased" then hud.audio.play("Equipment_Purchase")
+				elseif status=="Equipped" then hud.audio.play("UI_Confirm")
+				elseif status=="LevelRequired" or status=="InsufficientCoins" or status=="NotOwned" then hud.audio.play("UI_Error") end
+			end
 			if (status=="Purchased" or status=="Equipped") and self.large and not Definitions.ById[id].Premium then self:select(id) end
 			self:refresh()
 		end))

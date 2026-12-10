@@ -3,9 +3,25 @@ local Replicated=game:GetService("ReplicatedStorage")
 local Shared=Replicated:WaitForChild("DustfallBase")
 local Visuals=require(Shared.RobotVisualFactory)
 local Config=require(Shared.RobotDefinitions).R1
+local Audio={}
+do
+	local ok,result=pcall(function() return require(Replicated.DustfallMoon.AudioConfig) end)
+	if ok and type(result)=="table" then Audio=result end
+end
 local Run=game:GetService("RunService")
+local Players=game:GetService("Players")
 local folder=workspace:WaitForChild("DustfallRobots")
 local entries={}
+local quality="Medium"
+local qualityAt=0
+local function effectQuality()
+	if os.clock()-qualityAt<1 then return quality end
+	qualityAt=os.clock()
+	local moon=Players.LocalPlayer.PlayerScripts:FindFirstChild("MoonRuntime")
+	local theme=moon and moon:FindFirstChild("LiquidGlassTheme")
+	if theme then local ok,value=pcall(function() return require(theme).preferences().quality end);if ok and value then quality=value end end
+	return quality
+end
 local function garageFor(proxy)
 	local bases=workspace:FindFirstChild("DustfallBases")
 	local name=proxy:GetAttribute("BaseName")
@@ -39,7 +55,9 @@ local function add(proxy)
 	transfer.Name,transfer.EmissionDirection,transfer.Rate="TransferDust",Enum.NormalId.Front,10
 	transfer.Lifetime,transfer.Parent=NumberRange.new(.4),outlet
 	local sounds={}
-	for name,id in Config.Sound do
+	for name,id in {MotorId=if Config.Sound.MotorId~="" then Config.Sound.MotorId else Audio.Robot_Motor or "",
+		SuctionId=Config.Sound.SuctionId,UnloadId=if Config.Sound.UnloadId~="" then Config.Sound.UnloadId else Audio.Processing_Machinery or "",
+		ChargeId=Audio.Robot_Charging or ""} do
 		if id~="" then
 			local sound=Instance.new("Sound")
 			sound.Name,sound.SoundId,sound.Volume,sound.Looped=name,id,.12,true
@@ -61,6 +79,7 @@ local added=folder.ChildAdded:Connect(add)
 local removed=folder.ChildRemoved:Connect(remove)
 for _,proxy in folder:GetChildren() do add(proxy) end
 local render=Run.RenderStepped:Connect(function(dt)
+	local setting=effectQuality()
 	for proxy,entry in entries do
 		local target=proxy:GetAttribute("Pose")
 		if not target or not proxy.Parent then continue end
@@ -71,7 +90,7 @@ local render=Run.RenderStepped:Connect(function(dt)
 		Visuals.applySkin(entry.visual,proxy:GetAttribute("CosmeticRobotSkin"))
 		local garage=garageFor(proxy)
   local indicator=garage and garage:FindFirstChild("ChargingIndicator")
-  if indicator then indicator.LocalTransparencyModifier=if activity=="CHARGING" then .15+.15*math.sin(os.clock()*2) else 0 end
+  if indicator then indicator.LocalTransparencyModifier=if activity=="CHARGING" and setting~="Low" then .15+.15*math.sin(os.clock()*2) else 0 end
 		local port=garage and garage:FindFirstChild("GarageUnloadingPort")
 		if port and (not entry.portAttachment or not entry.portAttachment.Parent) then
 			if entry.portAttachment then entry.portAttachment:Destroy() end
@@ -80,16 +99,17 @@ local render=Run.RenderStepped:Connect(function(dt)
 			entry.tube.Attachment1=entry.portAttachment
 		end
 		entry.tube.Enabled=activity=="UNLOADING" and port~=nil
-		entry.transfer.Enabled=entry.tube.Enabled
-		if port then
+		entry.transfer.Enabled=entry.tube.Enabled and setting~="Low"
+		if entry.tube.Enabled then
 			local origin=entry.pose:PointToWorldSpace(Vector3.new(.75,1.7,.45))
 			entry.outlet.CFrame=CFrame.lookAt(origin,port.Position,entry.pose.UpVector)
 			entry.transfer.Speed=NumberRange.new((port.Position-origin).Magnitude/.4)
 		end
   entry.nozzle.CFrame=entry.pose*CFrame.new(0,.9,-2.95)
+		entry.emitter.Rate=if setting=="Low" then 2 elseif setting=="High" then 8 else 5
 		entry.emitter.Enabled=activity=="CLEANING"
 		for name,sound in entry.sounds do
-			local active=if name=="MotorId" then speed>.1 elseif name=="SuctionId" then activity=="CLEANING" else activity=="UNLOADING"
+		local active=if name=="MotorId" then speed>.1 elseif name=="SuctionId" then activity=="CLEANING" elseif name=="ChargeId" then activity=="CHARGING" else activity=="UNLOADING"
 			if active and not sound.IsPlaying then sound:Play() elseif not active and sound.IsPlaying then sound:Stop() end
 		end
 	end

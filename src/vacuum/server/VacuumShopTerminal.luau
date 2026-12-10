@@ -28,7 +28,7 @@ function Terminal.create(parent,frame,owner)
 		if player==owner and prompt.Enabled then Equipment.openShop(player,control) end
 	end)
 	local sign=Instance.new("Part")
-	sign.Name,sign.Size,sign.CFrame="ShopSign",Vector3.new(7.8,.8,.05),frame*CFrame.new(0,6.6,1.2)
+	sign.Name,sign.Size,sign.CFrame="ShopSign",Vector3.new(8.2,1.1,.05),frame*CFrame.new(0,6.6,1.2)
 	sign.Anchored,sign.Transparency=true,1
 	sign.CanCollide,sign.CanTouch,sign.CanQuery=false,false,false
 	sign.Parent=model
@@ -36,8 +36,9 @@ function Terminal.create(parent,frame,owner)
 	gui.Face,gui.CanvasSize,gui.LightInfluence=Enum.NormalId.Front,Vector2.new(780,80),0
 	gui.Parent=sign
 	local text=Instance.new("TextLabel")
-	text.Size,text.BackgroundTransparency=UDim2.fromScale(1,1),1
-	text.Text,text.Font,text.TextScaled="DUSTFALL / VACUUM SHOP",Enum.Font.GothamBold,true
+	text.Size,text.BackgroundTransparency=UDim2.fromScale(1,1),.08
+	text.BackgroundColor3=Color3.fromRGB(33,49,62)
+	text.Text,text.Font,text.TextScaled="EQUIPMENT   /   VACUUM SHOP",Enum.Font.GothamBold,true
 	text.TextColor3=Color3.fromRGB(93,212,208)
 	text.Parent=gui
 	return model

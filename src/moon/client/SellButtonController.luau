@@ -22,6 +22,7 @@ function Controller.start(hud)
 		table.insert(hud.connections,result.OnClientEvent:Connect(function(status,amount)
 			hud.sellPending=status=="Pending" or status=="SessionLost"
 			if status=="Sold" then
+				if hud.audio then hud.audio.play("Dust_Sale") end
 				if hud.storageFeedback then hud.storageFeedback:sold() end
 				hud:notifySale(string.format("+%d COINS",amount),true)
 			elseif status=="Pending" then hud:notifySale("Saving sale…",false)
@@ -29,6 +30,7 @@ function Controller.start(hud)
 			elseif status=="Unavailable" then hud:notifySale("Coins reconnecting",false)
 			elseif status=="EquipmentChanging" then hud:notifySale("Finish switching vacuum first",false)
 			elseif status=="Empty" then hud:notifySale("No dust to sell",false) end
+			if hud.audio and (status=="Empty" or status=="Unavailable" or status=="SessionLost") then hud.audio.play("UI_Error") end
 			hud:refresh()
 		end))
 		hud:refresh()

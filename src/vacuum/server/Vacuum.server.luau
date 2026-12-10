@@ -261,6 +261,7 @@ RunService.PreSimulation:Connect(function(dt)
 			clearBrushHint(state)
 			state.tokens-=eventAmount
 			Inventory.collect(player,eventAmount)
+			state.tool:SetAttribute("CollectionPulse",(state.tool:GetAttribute("CollectionPulse") or 0)+1)
 			Progression.collected(player,eventAmount)
 			Events.confirmCollected(player,eventAmount,eventState)
 			continue
@@ -288,6 +289,7 @@ RunService.PreSimulation:Connect(function(dt)
 			end
 			state.tokens-=#removed
 			Inventory.collect(player,#removed)
+			state.tool:SetAttribute("CollectionPulse",(state.tool:GetAttribute("CollectionPulse") or 0)+1)
 			Missions.collected(player,#removed)
 			Progression.collected(player,#removed)
 			Dust.confirm(player,removed,"Manual")

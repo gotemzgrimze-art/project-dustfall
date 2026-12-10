@@ -65,6 +65,7 @@ function Controller:refresh()
 	self.bar(if view.maximum then 1 else view.current/view.required,false)
 	self:refreshNext(total,view.level)
 	if self.lastLevel and view.level>self.lastLevel then
+		if self.hud.audio then self.hud.audio.play("Level_Up") end
 		table.insert(self.queue,"LEVEL UP · LEVEL "..view.level)
 		for level=self.lastLevel+1,view.level do
 			for _,message in Unlocks.milestones(level) do table.insert(self.queue,message) end

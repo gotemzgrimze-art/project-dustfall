@@ -9,6 +9,8 @@ local Renderer={}
 
 local Contour=require(script.Parent.DustContour)
 
+local adjacent={{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{-1,1},{1,-1},{1,1}}
+
 local function visualChange(renderer,handle,face,x,y,focus)
 	if not handle then return false end
 	local mask=renderer.state:mask(face,x,y)
@@ -42,18 +44,26 @@ function Renderer.changes(renderer,version,cells)
 		local key=face..":"..x..":"..y
 		touched[key]={face,x,y}
 	end
+	local sources={}
 	Grid.eachChange(cells,function(face,x,y,mask)
 		renderer.state:cover(face,x,y,mask)
-		dirtyChunks[Grid.address(face,x,y)]=true
-		touch(face,x,y)
-		for _,offset in {{-1,0},{1,0},{0,-1},{0,1},{-1,-1},{-1,1},{1,-1},{1,1}} do
+		local key=face..":"..x..":"..y
+		if not sources[key] then
+			local cell={face,x,y}
+			sources[key],touched[key]=cell,cell
+			dirtyChunks[Grid.address(face,x,y)]=true
+		end
+	end)
+	for _,cell in sources do
+		local face,x,y=cell[1],cell[2],cell[3]
+		for _,offset in adjacent do
 			local f,xx,yy=Grid.microAddress(face,x+offset[1]+.5,y+offset[2]+.5)
 			local other=renderer.state:mask(f,xx,yy)
 			if (other>0 and other<Grid.All) or (other==0 and not renderer.mesh and renderer.state:removed(face,x,y)) then
 				touch(f,xx,yy)
 			end
 		end
-	end)
+	end
 	renderer.state.version=version
 	for key,cell in touched do
 		local face,x,y=cell[1],cell[2],cell[3]

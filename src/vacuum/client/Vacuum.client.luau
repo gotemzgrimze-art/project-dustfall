@@ -6,6 +6,11 @@ local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallVacuum")
 local Config=require(Shared.VacuumConfig)
 local Definitions=require(Shared.EquipmentDefinitions)
 local Visuals=require(script.Parent.VacuumVisuals)
+local AudioConfig={}
+do
+	local ok,result=pcall(function() return require(game:GetService("ReplicatedStorage").DustfallMoon.AudioConfig) end)
+	if ok and type(result)=="table" then AudioConfig=result end
+end
 local player=Players.LocalPlayer
 local intent=Shared:WaitForChild("VacuumIntent")
 local models={}
@@ -19,6 +24,7 @@ local function isVacuum(tool) return tool:GetAttribute("DustfallVacuum")==true o
 local function stopEffects(model,shutdown)
 	if not shutdown then model.spin=0 end -- Release decelerates; disposal/death stops immediately.
 	if model.emitter then model.emitter.Enabled=false end
+	if model.nozzleLight then model.nozzleLight.Brightness=0;model.nozzleLight.Enabled=false end
 	if model.sound then model.sound:Stop() end
 	if model.startSound then model.startSound:Stop() end
 	if model.stopSound then
@@ -36,6 +42,7 @@ local function dispose(tool)
 	if record.model.startSound then record.model.startSound:Destroy() end
 	if record.model.stopSound then record.model.stopSound:Destroy() end
 	if record.model.particleAnchor then record.model.particleAnchor:Destroy() end
+	if record.model.nozzleLight then record.model.nozzleLight:Destroy() end
 	models[tool]=nil
 end
 
@@ -111,6 +118,13 @@ local function effects(tool)
 	emitter.Rate=item.Effects.ParticleRate
 	emitter.Enabled=false
 	emitter.Parent=inlet
+	local light=Instance.new("PointLight")
+	light.Name="VacuumNozzleGlow"
+	light.Color=if item.Id=="PRISMATIC" then Color3.fromRGB(164,174,255) else Color3.fromRGB(93,212,208)
+	light.Range=if item.Tier>=4 then 5 else 3.5
+	light.Brightness=0
+	light.Enabled=false
+	light.Parent=nozzle
 	local function audio(id,looped)
 		if id=="" then return nil end
 		local sound=Instance.new("Sound")
@@ -120,17 +134,40 @@ local function effects(tool)
 		sound.Parent=nozzle
 		return sound
 	end
-	local loopId=item.Sound.LoopId
+	local function configured(key,fallback)
+		local id=AudioConfig[key]
+		return if id and id~="" then id else fallback
+	end
+	local loopId=configured("Vacuum_"..item.Id.."_Motor_Loop",item.Sound.LoopId)
 	if item.Id=="MK1" and loopId=="" then loopId=Config.SuctionSoundId end
-	return emitter,audio(loopId,true),audio(item.Sound.StartId,false),audio(item.Sound.StopId,false),inlet
+	return emitter,audio(loopId,true),audio(configured("Vacuum_Suction_Start",item.Sound.StartId),false),audio(configured("Vacuum_Suction_Stop",item.Sound.StopId),false),inlet,light
 end
 
-local function applyCosmeticEffect(model,id)
+local quality="Medium"
+local lastCollectSound=-math.huge
+local reducedMotion=false
+local qualityChecked=-math.huge
+local function effectQuality()
+	if os.clock()-qualityChecked<.5 then return quality end
+	qualityChecked=os.clock()
+	local scripts=player:FindFirstChild("PlayerScripts")
+	local moon=scripts and scripts:FindFirstChild("MoonRuntime")
+	local theme=moon and moon:FindFirstChild("LiquidGlassTheme")
+	if theme then
+		local ok,value=pcall(function() local prefs=require(theme).preferences();reducedMotion=prefs.reducedMotion;return if prefs.reducedMotion then "Low" else prefs.quality end)
+		if ok and value then quality=value end
+	end
+	return quality
+end
+
+local function applyCosmeticEffect(model,id,setting)
 	local emitter=model.emitter
-	if not emitter or model.effectId==id then return end
-	model.effectId=id
+	local key=tostring(id)..":"..setting
+	if not emitter or model.effectId==key then return end
+	model.effectId=key
 	local equipment=Definitions.ById[model.tool:GetAttribute("EquipmentId")] or Definitions.ById.MK1
 	local rate=math.min(24,equipment.Effects.ParticleRate)
+	rate=math.floor(rate*(if setting=="Low" then .35 elseif setting=="High" then 1 else .7)+.5)
 	if id=="GoldenStardust" then
 		emitter.Color=ColorSequence.new(Color3.fromRGB(246,184,93))
 		emitter.Rate=math.min(rate,12)
@@ -198,8 +235,8 @@ RunService.Heartbeat:Connect(function(dt)
 				if generations[tool]~=token or not equipped(owner,tool) then Visuals.destroy(model); return end
 				local previous=models[tool]
 				if previous then Visuals.destroy(previous.model) end
-				models[tool]={model=model,owner=owner}
-				model.emitter,model.sound,model.startSound,model.stopSound,model.particleAnchor=effects(tool)
+				models[tool]={model=model,owner=owner,lastPulse=tool:GetAttribute("CollectionPulse")}
+				model.emitter,model.sound,model.startSound,model.stopSound,model.particleAnchor,model.nozzleLight=effects(tool)
 				model.wasActive=false
 				generations[tool]=nil
 			end)
@@ -211,15 +248,37 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 RunService.PreSimulation:Connect(function(dt)
+	local setting=effectQuality()
 	for tool,record in models do
 		if not equipped(record.owner,tool) then dispose(tool); continue end
 		local capacity=record.owner:GetAttribute("DustCapacity") or Config.Capacity
 		local ratio=(record.owner:GetAttribute("Dust") or 0)/math.max(1,capacity)
 		local active=tool:GetAttribute("SuctionActive")==true
 		if record.owner==player then active=active and held and ratio<1 and not player:GetAttribute("SellingDust") end
-		Visuals.update(record.model,dt,ratio,active)
-		applyCosmeticEffect(record.model,tool:GetAttribute("CosmeticEffectId"))
-		if record.model.emitter then record.model.emitter.Enabled=active end
+		Visuals.update(record.model,dt,ratio,active,reducedMotion)
+		applyCosmeticEffect(record.model,tool:GetAttribute("CosmeticEffectId"),setting)
+		if record.model.emitter then
+			local confirmed=tool:GetAttribute("CollectionPulse")
+			if confirmed~=record.lastPulse then
+				record.lastPulse=confirmed
+				if active and confirmed then
+					record.model.emitter:Emit(math.max(1,math.floor(record.model.emitter.Rate*.15)))
+					if record.owner==player and AudioConfig.Dust_Collect and AudioConfig.Dust_Collect~="" and os.clock()-lastCollectSound>.65 then
+						lastCollectSound=os.clock()
+						local cue=Instance.new("Sound")
+						cue.SoundId,cue.Volume,cue.Parent=AudioConfig.Dust_Collect,.10,record.model.particleAnchor
+						cue:Play()
+						game:GetService("Debris"):AddItem(cue,2)
+					end
+				end
+			end
+		end
+		if record.model.nozzleLight then
+			local glow=record.model.nozzleLight
+			local target=if active and setting~="Low" then .26 else 0
+			glow.Brightness+=(target-glow.Brightness)*(1-math.exp(-12*dt))
+			glow.Enabled=glow.Brightness>.01
+		end
 		if active~=record.model.wasActive then
 			local oneShot=if active then record.model.startSound else record.model.stopSound
 			if oneShot then oneShot:Play() end

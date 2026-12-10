@@ -212,7 +212,7 @@ local function grant(state,tier,coins,xp,finish)
   state.pending[tier]=nil
   if ok then
    state.grants[tier]=true
-   if state.player.Parent==Players then remote:FireClient(state.player,{Phase="REWARD",Name=state.definition.Name,Coins=coins,XP=xp,Tier=tier}) end
+   if state.player.Parent==Players then remote:FireClient(state.player,{Phase="REWARD",Name=state.definition.Name,Rarity=state.definition.Rarity,Coins=coins,XP=xp,Tier=tier}) end
    if finish then state.phase="COMPLETED";notify(state,true);cleanup(state) end
    if not finish then
     if state.expired then cleanup(state) else objective(state) end

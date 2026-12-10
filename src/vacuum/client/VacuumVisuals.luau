@@ -226,7 +226,7 @@ function Visuals.preview(id,parent)
 	return model
 end
 
-function Visuals.update(model,dt,ratio,suction)
+function Visuals.update(model,dt,ratio,suction,reducedMotion)
 	local tool=model.tool
 	local handle=tool:FindFirstChild("Handle")
 	if not handle then return end
@@ -246,7 +246,7 @@ function Visuals.update(model,dt,ratio,suction)
 	model.spin=(model.spin or 0)+((if active then definition(tool).Effects.TurbineSpeed else 0)-(model.spin or 0))*smoothing
 	model.fill=(model.fill or ratio)+(ratio-(model.fill or ratio))*smoothing
 	model.trigger=(model.trigger or 0)+((if active then -.16 else 0)-(model.trigger or 0))*smoothing
-	model.angle=(model.angle+dt*model.spin)%(math.pi*2)
+	if not reducedMotion then model.angle=(model.angle+dt*model.spin)%(math.pi*2) end
 	local rgb=definition(tool).Effects.RGB or skinId=="PrismaticCyclone"
 	model.rgbClock=(model.rgbClock or 0)+dt*(if active then .16 else .08)
 	model.rgbPower=(model.rgbPower or 0)+((if active then 1 else 0)-(model.rgbPower or 0))*smoothing
@@ -256,12 +256,16 @@ function Visuals.update(model,dt,ratio,suction)
 		model.rgbElapsed=0
 		model.rgbInitialized=true
 		local ok,reduced=pcall(function() return game:GetService("GuiService").ReducedMotionEnabled end)
-		model.rgbHue=if ok and reduced then .48 else model.rgbClock%1
-		model.rgbValue=math.clamp(.78+.18*model.rgbPower+(if ok and reduced then 0 else .04*model.rgbPower*math.sin(model.rgbClock*math.pi*8)),0,1)
+		reduced=reducedMotion or (ok and reduced)
+		model.rgbHue=if reduced then .48 else model.rgbClock%1
+		model.rgbValue=math.clamp(.78+.18*model.rgbPower+(if reduced then 0 else .04*model.rgbPower*math.sin(model.rgbClock*math.pi*8)),0,1)
 	end
 	for _,record in model.records do
 		local part,data=record.part,record.data
-		local center,pivot,axis=vector(data.center),vector(data.pivot),vector(data.axis)
+		if not record.centerVector then
+			record.centerVector,record.pivotVector,record.axisVector=vector(data.center),vector(data.pivot),vector(data.axis)
+		end
+		local center,pivot,axis=record.centerVector,record.pivotVector,record.axisVector
 		local transform=CFrame.identity
 		if data.name=="Turbine" then transform=CFrame.fromAxisAngle(axis,model.angle)
 		elseif data.name=="Trigger" then transform=CFrame.Angles(model.trigger,0,0)

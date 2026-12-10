@@ -5,9 +5,13 @@ local Rules=require(Shared.BaseRules)
 local player=Players.LocalPlayer
 local notice=Shared:WaitForChild("BaseNotice")
 local hud=require(player.PlayerScripts:WaitForChild("MoonRuntime"):WaitForChild("LiquidGlassHUD")).get()
-notice.OnClientEvent:Connect(function(text) hud:notifyBase(text) end)
+notice.OnClientEvent:Connect(function(text)
+	hud:notifyBase(text)
+	if hud.audio and text and (text:find("COMPLETE") or text:find("CONSTRUCTED") or text:find("ONLINE")) then hud.audio.play("Base_Power_Up") end
+end)
 local bases=workspace:WaitForChild("DustfallBases")
 local definitions={}
+local padBusy=setmetatable({},{__mode="k"})
 for _,definition in Config.Buildings do definitions[definition.Id]=definition end
 local function refresh()
 	for _,base in bases:GetChildren() do
@@ -17,6 +21,9 @@ local function refresh()
 		for _,pad in base:GetChildren() do
 			local definition=definitions[pad:GetAttribute("BuildingId")]
 			if definition then
+				local busy=pad:GetAttribute("Busy")==true
+				if mine and busy and not padBusy[pad] and hud.audio then hud.audio.play("Construction_Pad") end
+				padBusy[pad]=busy
 				local state=Rules.color(definition,purchased,player:GetAttribute("Coins") or 0,mine,player:GetAttribute("CoinsReady")==true and not pad:GetAttribute("Busy"),player:GetAttribute("PlayerLevel") or 1)
 				local color=Config.Colors[state]
 				for _,part in pad:GetDescendants() do
@@ -56,7 +63,7 @@ player:GetAttributeChangedSignal("CoinsReady"):Connect(refresh)
 local elapsed=0
 game:GetService("RunService").Heartbeat:Connect(function(dt)
 	elapsed+=dt
-	if elapsed<.1 then return end
+	if elapsed<.25 then return end
 	elapsed=0
 	refresh()
 end)

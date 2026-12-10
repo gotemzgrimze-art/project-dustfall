@@ -80,6 +80,7 @@ function HUD:notifySale(text,earned)
 	self.saleNotice.Text=text
 	self.saleNotice.TextColor3=if earned then Theme.Colors.Coins else Theme.Colors.Secondary
 	self.saleNotice.TextTransparency=0
+	if earned and self.audio then self.audio.play("Coin_Reward") end
 	task.delay(4,function()
 		if self.gui.Parent and self.noticeToken==token then Glass.animate(self.saleNotice,{TextTransparency=1},.3) end
 	end)
@@ -109,6 +110,7 @@ end
 function HUD:close()
 	local current=Gui.SelectedObject
 	local focusWasInMenu=current and current:IsDescendantOf(self.menu)
+	if self.audio then self.audio.play("UI_Close") end
 	self.shop:clear()
 	self.monetization:clear()
 	self.missions:clear()
@@ -148,6 +150,7 @@ function HUD:open(name)
 	end
 	self.selected=name
 	self.settingRefreshers={}
+	if self.audio then self.audio.play("UI_Open") end
 	for key,select in self.selectors do select(key==name) end
 	self.shopSelect(name=="Shop")
 	self.menu.Visible=true
@@ -231,6 +234,15 @@ function HUD:open(name)
 			button.Activated:Connect(function() Theme.setOverride(item[2],not Theme.Overrides[item[2]]);update() end)
 			update()
 		end
+		local quality=Glass.button(self.body,"EffectsQuality","",UDim2.new(1,-12,0,48),UDim2.new())
+		quality.LayoutOrder=#self.body:GetChildren()
+		local options={"Auto","Low","Medium","High"}
+		local function qualityText() quality.Text="Effects quality: "..Theme.Overrides.EffectsQuality end
+		qualityText()
+		quality.Activated:Connect(function()
+			local index=table.find(options,Theme.Overrides.EffectsQuality) or 1
+			Theme.setEffectsQuality(options[index%#options+1]);qualityText()
+		end)
 		local debug=require(game:GetService("ReplicatedStorage").DustfallDust.DustConfig).DebugEnabled
 		paragraph((self.diagnostic or "Dust renderer initializing").."\n"..(self.worldStatus or "Preparing Moon")..(if debug and game:GetService("RunService"):IsStudio() then "\nHold F in Studio to debug-clean dust (no inventory)." else ""))
 		if self.checkpointRemote then
@@ -286,6 +298,8 @@ function HUD.get()
 		if old then old:Destroy() end
 	end
 	local self=setmetatable({selectors={},connections={},transition=0,navExpanded=false,settingRefreshers={}},HUD)
+	local found,audioModule=pcall(function() return script.Parent:FindFirstChild("AudioFeedback") end)
+	if found and audioModule then local ok,audio=pcall(require,audioModule);if ok and type(audio)=="table" then self.audio=audio end end
 	singleton=self
 	local gui=Instance.new("ScreenGui")
 	gui.Name,gui.ResetOnSpawn="MoonExplorationHUD",false

@@ -12,13 +12,75 @@ function Generator.signature()
 		Config.SmoothCapAngle,Config.Terrain.HeightLimitFraction,Config.SpawnDirection.X,Config.SpawnDirection.Y,Config.SpawnDirection.Z)
 end
 
+local function finish(rock,color,parent,region)
+	rock.Name="LunarOutcrop"
+	rock.Material=Enum.Material.Slate
+	rock.Color=color
+	rock.Anchored=true
+	rock.CanCollide,rock.CanTouch,rock.CanQuery=false,false,false
+	rock:SetAttribute("GeologyRegion",region.Level)
+	rock.Parent=parent
+end
+
+local heights={.38,.26,.62,.9,.55}
+local function formationTemplate()
+	local source=game:GetService("ServerStorage"):FindFirstChild("LunarFormation")
+	if source and source:IsA("MeshPart") and source.Archivable and #source:GetChildren()==0 then return source end
+	return nil
+end
+
+local function decorate(world,template)
+	local rocks = Instance.new("Folder")
+	rocks.Name,rocks.Parent = "Geology",world
+	local random = Random.new(Config.Seed+9)
+	for i=1,Config.Terrain.Rocks do
+		local y = 1-2*(i-0.5)/Config.Terrain.Rocks
+		local angle = i*math.pi*(3-math.sqrt(5))
+		local direction = Vector3.new(math.sqrt(1-y*y)*math.cos(angle),y,math.sqrt(1-y*y)*math.sin(angle))
+		if direction:Dot(Config.SpawnDirection.Unit) > math.cos(Config.SmoothCapAngle) then continue end
+		local region = Regions.Definitions[Regions.sample(direction)]
+		if random:NextNumber() > region.RockDensity/1.3 then continue end
+		local hit = Surface.raycast(direction)
+		if not hit then continue end
+		local width = random:NextNumber(.0033,.0133)*Config.Radius
+		local frame = Surface.frame(hit.Position,hit.Normal)*CFrame.Angles(0,random:NextNumber(0,6.28),0)
+		local height = width*heights[region.Level]
+		local color = region.Color:Lerp(Color3.fromRGB(96,99,107),.35)
+		if template then
+			local rock=template:Clone()
+			rock.Size=Vector3.new(width,height,width*(.85+.12*(i%4)))
+			rock.PivotOffset=CFrame.new(0,-rock.Size.Y/2,0)
+			rock:PivotTo(frame)
+			finish(rock,color,rocks,region)
+		else
+			-- A tilted bed of strata and an offset fracture face share one ground frame.
+			local bed=Instance.new("WedgePart")
+			bed.Size=Vector3.new(width,height,width*1.18)
+			bed.CFrame=frame*CFrame.new(Vector3.new(0,height*.43,0))
+			finish(bed,color,rocks,region)
+			local shard=Instance.new("WedgePart")
+			shard.Size=Vector3.new(width*.55,height*.72,width*.76)
+			shard.CFrame=frame*CFrame.new(Vector3.new(width*.32,height*.32,width*.1))*CFrame.Angles(0,2.45+i%3*.12,0)
+			finish(shard,color:Lerp(region.Color,.5),rocks,region)
+		end
+	end
+	world:SetAttribute("GeologyVersion",2)
+	world:SetAttribute("FormationMesh",if template then template.MeshId else "")
+end
+
 function Generator.build()
 	local terrain = workspace.Terrain
 	Regions.configureMaterials()
 	local signature = Generator.signature()
+	local template=formationTemplate()
 	local existing = workspace:FindFirstChild("DustfallMoonWorld")
 	if existing and existing:GetAttribute("Signature") == signature
 		and terrain:GetAttribute("DustfallSignature") == signature then
+		if existing:GetAttribute("GeologyVersion")~=2 or existing:GetAttribute("FormationMesh")~=(if template then template.MeshId else "") then
+			local old=existing:FindFirstChild("Geology")
+			if old then old:Destroy() end
+			decorate(existing,template)
+		end
 		existing:SetAttribute("Ready",true)
 		return existing
 	end
@@ -86,30 +148,7 @@ function Generator.build()
 			end
 		end
 	end
-	local rocks = Instance.new("Folder")
-	rocks.Name,rocks.Parent = "Geology",world
-	local random = Random.new(Config.Seed+9)
-	for i=1,Config.Terrain.Rocks do
-		local y = 1-2*(i-0.5)/Config.Terrain.Rocks
-		local angle = i*math.pi*(3-math.sqrt(5))
-		local direction = Vector3.new(math.sqrt(1-y*y)*math.cos(angle),y,math.sqrt(1-y*y)*math.sin(angle))
-		if direction:Dot(Config.SpawnDirection.Unit) > math.cos(Config.SmoothCapAngle) then continue end
-		local region = Regions.Definitions[Regions.sample(direction)]
-		if random:NextNumber() > region.RockDensity/1.3 then continue end
-		local hit = Surface.raycast(direction)
-		if not hit then continue end
-		local rock = Instance.new("Part")
-		rock.Name = if region.Level==5 and i%9==0 then "BlueMineral" else "LunarBoulder"
-		rock.Shape = Enum.PartType.Ball
-		local width = random:NextNumber(0.0033,0.0133)*Config.Radius
-		rock.Size = Vector3.new(width,width*0.65,width*1.2)
-		rock.CFrame = Surface.frame(hit.Position+hit.Normal*width*0.17,hit.Normal)*CFrame.Angles(0,random:NextNumber(0,6.28),0)
-		rock.Color = if rock.Name=="BlueMineral" then Color3.fromRGB(76,116,143) else region.Color:Lerp(Color3.fromRGB(69,76,93),0.45)
-		rock.Material = Enum.Material.Slate
-		rock.Anchored = true
-		rock.CanCollide,rock.CanTouch,rock.CanQuery = false,false,false
-		rock.Parent = rocks
-	end
+	decorate(world,template)
 	world:SetAttribute("Signature",signature)
 	world:SetAttribute("Progress",100)
 	world:SetAttribute("GenerationSeconds",os.clock()-startTime)

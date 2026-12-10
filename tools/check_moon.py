@@ -29,7 +29,7 @@ if args.place:
     expected.extend([("Script", "Monetization"),("Script","Exploration"),("LocalScript","RobotEffects"),("Script","Events"),("LocalScript","Events")])
     expected.extend([("Script","Admin"),("LocalScript","Admin"),("LocalScript","BaseCosmetics"),
                      ("LocalScript","Expansion"),("LocalScript","AstronautCosmetics"),
-                     ("LocalScript","PlanetAvatarAnimation"),("LocalScript","PlanetDiagnostics")])
+                     ("LocalScript","MoonAtmosphere"),("LocalScript","PlanetAvatarAnimation"),("LocalScript","PlanetDiagnostics")])
     assert entries == sorted(expected), entries
     kill_plane = place.findtext("./Item[@class='Workspace']/Properties/float[@name='FallenPartsDestroyHeight']")
     assert kill_plane is not None and float(kill_plane) == -10000, "Authored kill plane missing"
@@ -288,7 +288,7 @@ bundles.append('assert(rotatedRegions.sample(Config.SpawnDirection)==1 and rotat
 # Run the actual voxel writer at a reduced test radius with fake engine IO.
 # This exercises array shape, grid alignment, bounded writes and cache behavior,
 # without representing the fake IO as a Roblox terrain/collision test.
-bundles.append('modules.PlanetConfig.Radius=120; modules.PlanetConfig.Center=vec(100,-80,300); modules.PlanetConfig.Terrain.Rocks=12\n')
+bundles.append('modules.PlanetConfig.Radius=120; modules.PlanetConfig.Center=vec(100,-80,300); modules.PlanetConfig.Terrain.Rocks=320\n')
 for name in ("CraterGenerator", "PlanetHeight"):
     source = (root / f"src/moon/shared/{name}.luau").read_text()
     bundles.append(f'modules["{name}"]=(function()\n{source}\nend)()\n')
@@ -332,6 +332,12 @@ function terrain:WriteVoxels(region,resolution,materials,occupancy)
 end
 local workspace={Terrain=terrain}
 function workspace:FindFirstChild(name) return self.current end
+local imported
+local originalService=game.GetService
+function game:GetService(name)
+ if name=="ServerStorage" then return {FindFirstChild=function(_,key) return key=="LunarFormation" and imported end} end
+ return originalService(self,name)
+end
 local created={}
 local Instance={new=function(class) local n=node(); n.class=class; table.insert(created,n); return n end}
 local Random={new=function(seed)
@@ -361,13 +367,36 @@ workspace.current=world
 local previous=writes
 assert(Generator.build()==world and writes==previous)
 local rockCount=0
+local formations={}
 for _,object in created do
- if object.class=="Part" then
+ if object.class=="WedgePart" then
   rockCount+=1
+  local region=object:GetAttribute("GeologyRegion")
+  formations[region]=(formations[region] or 0)+1
+  if formations[region]<=2 then
+   local f=object.CFrame
+   local sz=object.Size
+   print("WEDGE",region,sz.X,sz.Y,sz.Z,f.p.X,f.p.Y,f.p.Z,f.r.X,f.r.Y,f.r.Z,f.u.X,f.u.Y,f.u.Z,f.b.X,f.b.Y,f.b.Z,unpack(object.Color,1,3))
+  end
   assert(object.Anchored and not object.CanCollide and not object.CanTouch and not object.CanQuery)
  end
 end
+for i=1,5 do assert(formations[i] and formations[i]%2==0) end
 assert(rockCount>0)
+function world:FindFirstChild(name)
+ for _,item in created do if item.Parent==self and item.Name==name then return item end end
+end
+imported={Archivable=true,MeshId="fixture",IsA=function(_,c) return c=="MeshPart" end,GetChildren=function() return {} end}
+local clones={}
+function imported:Clone()
+ local part=node()
+ function part:PivotTo(target) self.target=target end
+ table.insert(clones,part)
+ return part
+end
+assert(Generator.build()==world and writes==previous)
+assert(#clones==rockCount/2 and world:GetAttribute("FormationMesh")=="fixture")
+for _,part in clones do assert(part.target and part.Anchored and not part.CanCollide and not part.CanQuery) end
 print(string.format("PASS: actual decoration construction with test-double properties, %d anchored noncolliding rocks",rockCount))
 print(string.format("PASS: actual voxel generator IO test, %d reduced-radius chunks, %d fractional cells, aligned arrays, cache reuse",writes,partials))
 ''')

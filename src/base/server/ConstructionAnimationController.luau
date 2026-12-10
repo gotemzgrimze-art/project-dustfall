@@ -1,10 +1,37 @@
 local Tween=game:GetService("TweenService")
 local Config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
+local Audio={}
+do
+	local ok,result=pcall(function() return require(game:GetService("ReplicatedStorage").DustfallMoon.AudioConfig) end)
+	if ok and type(result)=="table" then Audio=result end
+end
 local Animation={}
 function Animation.play(model,frame,mode)
 	local parts={}
 	for _,part in model:GetDescendants() do if part:IsA("BasePart") then table.insert(parts,part) end end
 	table.sort(parts,function(a,b) return (a:GetAttribute("AssemblyOrder") or 0)<(b:GetAttribute("AssemblyOrder") or 0) end)
+	local source=parts[1]
+	if source then
+		local flash=Instance.new("PointLight")
+		flash.Name="ConstructionActivation"
+		flash.Color=Color3.fromRGB(93,212,208)
+		flash.Brightness=.4
+		flash.Range=12
+		flash.Parent=source
+		Tween:Create(flash,TweenInfo.new(1.2),{Brightness=0}):Play()
+		game:GetService("Debris"):AddItem(flash,1.3)
+		local dust=Instance.new("ParticleEmitter")
+		dust.Name="AssemblyDust"
+		dust.Texture="rbxasset://textures/particles/smoke_main.dds"
+		dust.Color=ColorSequence.new(Color3.fromRGB(155,155,158))
+		dust.Rate=0
+		dust.Lifetime=NumberRange.new(.3,.55)
+		dust.Speed=NumberRange.new(1,2)
+		dust.Size=NumberSequence.new(.25)
+		dust.Parent=source
+		dust:Emit(10)
+		game:GetService("Debris"):AddItem(dust,1.4)
+	end
 	local finishes={}
 	for index,part in parts do
 		local target,alpha,collision,query=part.CFrame,part.Transparency,part.CanCollide,part.CanQuery
@@ -27,9 +54,9 @@ function Animation.play(model,frame,mode)
 			Tween:Create(part,TweenInfo.new(.8,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{CFrame=target,Transparency=alpha}):Play()
 		end)
 	end
-	if Config.ConstructionSoundId~="" then
-		local source=model:FindFirstChildWhichIsA("BasePart",true)
-		if source then local sound=Instance.new("Sound"); sound.SoundId=Config.ConstructionSoundId; sound.Volume=.3; sound.Parent=source; sound:Play(); game:GetService("Debris"):AddItem(sound,6) end
+	local soundId=if Config.ConstructionSoundId~="" then Config.ConstructionSoundId else Audio.Construction_Assembly or ""
+	if soundId~="" then
+		if source then local sound=Instance.new("Sound"); sound.SoundId=soundId; sound.Volume=.3; sound.Parent=source; sound:Play(); game:GetService("Debris"):AddItem(sound,6) end
 	end
 	task.wait(if mode=="Garage" then 3 else Config.ConstructionSeconds)
 	if not model.Parent then return end

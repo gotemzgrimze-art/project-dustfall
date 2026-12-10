@@ -1,0 +1,245 @@
+{
+  "license": "Original procedural Dustfall audio; no third-party samples",
+  "assets": [
+    {
+      "name": "Vacuum_MK1_Motor_Loop",
+      "loop": true,
+      "master": "assets/audio/master/Vacuum_MK1_Motor_Loop.wav",
+      "upload": "assets/audio/roblox_upload/Vacuum_MK1_Motor_Loop.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Vacuum_MK2_Motor_Loop",
+      "loop": true,
+      "master": "assets/audio/master/Vacuum_MK2_Motor_Loop.wav",
+      "upload": "assets/audio/roblox_upload/Vacuum_MK2_Motor_Loop.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Vacuum_MK3_Motor_Loop",
+      "loop": true,
+      "master": "assets/audio/master/Vacuum_MK3_Motor_Loop.wav",
+      "upload": "assets/audio/roblox_upload/Vacuum_MK3_Motor_Loop.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Vacuum_MK4_Motor_Loop",
+      "loop": true,
+      "master": "assets/audio/master/Vacuum_MK4_Motor_Loop.wav",
+      "upload": "assets/audio/roblox_upload/Vacuum_MK4_Motor_Loop.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Vacuum_MK5_Motor_Loop",
+      "loop": true,
+      "master": "assets/audio/master/Vacuum_MK5_Motor_Loop.wav",
+      "upload": "assets/audio/roblox_upload/Vacuum_MK5_Motor_Loop.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Vacuum_PRISMATIC_Motor_Loop",
+      "loop": true,
+      "master": "assets/audio/master/Vacuum_PRISMATIC_Motor_Loop.wav",
+      "upload": "assets/audio/roblox_upload/Vacuum_PRISMATIC_Motor_Loop.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Vacuum_Suction_Start",
+      "loop": false,
+      "master": "assets/audio/master/Vacuum_Suction_Start.wav",
+      "upload": "assets/audio/roblox_upload/Vacuum_Suction_Start.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Vacuum_Suction_Stop",
+      "loop": false,
+      "master": "assets/audio/master/Vacuum_Suction_Stop.wav",
+      "upload": "assets/audio/roblox_upload/Vacuum_Suction_Stop.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Dust_Collect",
+      "loop": false,
+      "master": "assets/audio/master/Dust_Collect.wav",
+      "upload": "assets/audio/roblox_upload/Dust_Collect.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Storage_Full",
+      "loop": false,
+      "master": "assets/audio/master/Storage_Full.wav",
+      "upload": "assets/audio/roblox_upload/Storage_Full.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Dust_Sale",
+      "loop": false,
+      "master": "assets/audio/master/Dust_Sale.wav",
+      "upload": "assets/audio/roblox_upload/Dust_Sale.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Coin_Reward",
+      "loop": false,
+      "master": "assets/audio/master/Coin_Reward.wav",
+      "upload": "assets/audio/roblox_upload/Coin_Reward.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Level_Up",
+      "loop": false,
+      "master": "assets/audio/master/Level_Up.wav",
+      "upload": "assets/audio/roblox_upload/Level_Up.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Equipment_Purchase",
+      "loop": false,
+      "master": "assets/audio/master/Equipment_Purchase.wav",
+      "upload": "assets/audio/roblox_upload/Equipment_Purchase.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Construction_Pad",
+      "loop": false,
+      "master": "assets/audio/master/Construction_Pad.wav",
+      "upload": "assets/audio/roblox_upload/Construction_Pad.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Construction_Assembly",
+      "loop": false,
+      "master": "assets/audio/master/Construction_Assembly.wav",
+      "upload": "assets/audio/roblox_upload/Construction_Assembly.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Base_Power_Up",
+      "loop": false,
+      "master": "assets/audio/master/Base_Power_Up.wav",
+      "upload": "assets/audio/roblox_upload/Base_Power_Up.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Research_Terminal",
+      "loop": false,
+      "master": "assets/audio/master/Research_Terminal.wav",
+      "upload": "assets/audio/roblox_upload/Research_Terminal.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Processing_Machinery",
+      "loop": false,
+      "master": "assets/audio/master/Processing_Machinery.wav",
+      "upload": "assets/audio/roblox_upload/Processing_Machinery.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Robot_Motor",
+      "loop": false,
+      "master": "assets/audio/master/Robot_Motor.wav",
+      "upload": "assets/audio/roblox_upload/Robot_Motor.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Robot_Charging",
+      "loop": false,
+      "master": "assets/audio/master/Robot_Charging.wav",
+      "upload": "assets/audio/roblox_upload/Robot_Charging.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Event_Warning",
+      "loop": false,
+      "master": "assets/audio/master/Event_Warning.wav",
+      "upload": "assets/audio/roblox_upload/Event_Warning.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Meteor_Flight",
+      "loop": false,
+      "master": "assets/audio/master/Meteor_Flight.wav",
+      "upload": "assets/audio/roblox_upload/Meteor_Flight.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Meteor_Impact",
+      "loop": false,
+      "master": "assets/audio/master/Meteor_Impact.wav",
+      "upload": "assets/audio/roblox_upload/Meteor_Impact.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Rare_Discovery",
+      "loop": false,
+      "master": "assets/audio/master/Rare_Discovery.wav",
+      "upload": "assets/audio/roblox_upload/Rare_Discovery.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "Legendary_Announcement",
+      "loop": false,
+      "master": "assets/audio/master/Legendary_Announcement.wav",
+      "upload": "assets/audio/roblox_upload/Legendary_Announcement.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "UI_Open",
+      "loop": false,
+      "master": "assets/audio/master/UI_Open.wav",
+      "upload": "assets/audio/roblox_upload/UI_Open.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "UI_Close",
+      "loop": false,
+      "master": "assets/audio/master/UI_Close.wav",
+      "upload": "assets/audio/roblox_upload/UI_Close.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "UI_Confirm",
+      "loop": false,
+      "master": "assets/audio/master/UI_Confirm.wav",
+      "upload": "assets/audio/roblox_upload/UI_Confirm.wav",
+      "robloxSoundId": "",
+      "configured": false
+    },
+    {
+      "name": "UI_Error",
+      "loop": false,
+      "master": "assets/audio/master/UI_Error.wav",
+      "upload": "assets/audio/roblox_upload/UI_Error.wav",
+      "robloxSoundId": "",
+      "configured": false
+    }
+  ]
+}

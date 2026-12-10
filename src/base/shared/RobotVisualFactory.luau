@@ -92,6 +92,9 @@ function Factory.applySkin(visual,id)
 	end
 end
 function Factory.update(visual,pose,dt,speed,ratio,state)
+	if state=="IDLE" and speed==0 and visual.idlePose==pose and visual.idleRatio==ratio then return end
+	visual.idlePose=if state=="IDLE" and speed==0 then pose else nil
+	visual.idleRatio=ratio
 	visual.spin+=speed*dt/Config.WheelRadius
 	visual.fanSpin+=dt*(if state=="CLEANING" then 35 else 0)
 	visual.fan:PivotTo(pose*CFrame.new(0,1.15,-2.86)*CFrame.Angles(0,0,visual.fanSpin))

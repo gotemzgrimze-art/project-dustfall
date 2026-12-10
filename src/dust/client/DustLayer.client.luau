@@ -2,6 +2,7 @@ local Players=game:GetService("Players")
 local Actions=game:GetService("ContextActionService")
 local RunService=game:GetService("RunService")
 local Debris=game:GetService("Debris")
+local Tween=game:GetService("TweenService")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallDust")
 local Config=require(Shared.DustConfig)
 local State=require(Shared.DustState)
@@ -17,16 +18,31 @@ local renderer
 local latestRestored,drain
 local resync=false
 local lastSnapshot=-math.huge
+local function quality()
+	local moon=player:FindFirstChild("PlayerScripts")
+	moon=moon and moon:FindFirstChild("MoonRuntime")
+	local module=moon and moon:FindFirstChild("LiquidGlassTheme")
+	if not module then return "Medium" end
+	local ok,setting=pcall(function() local prefs=require(module).preferences();return if prefs.reducedMotion then "Low" else prefs.quality end)
+	return if ok then setting else "Medium"
+end
 
 local function changes(version,cells,silent)
 	if not renderer or resync then table.insert(pending,{version,cells,silent}); return end
 	local applied,changed=Renderer.changes(renderer,version,cells)
 	if not applied then resync=true; table.insert(pending,{version,cells,silent}); return end
 	if not changed then return end
+	local setting=quality()
+	local limit=if setting=="Low" then 2 elseif setting=="High" then 8 else 4
+	local emitted=0
+	if silent then return end
+	local character=player.Character
+	local root=character and character:FindFirstChild("HumanoidRootPart")
+	if not root then return end
 	for _,cell in cells do
-		local character=player.Character
-		local root=character and character:FindFirstChild("HumanoidRootPart")
-		if not silent and root and (root.Position-cell[5]).Magnitude<60 then
+		if emitted>=limit then break end
+		if emitted<limit and not silent and root and (root.Position-cell[5]).Magnitude<60 then
+			emitted+=1
 			local puff=Instance.new("Part")
 			puff.Anchored=true
 			puff.Transparency=1
@@ -41,8 +57,25 @@ local function changes(version,cells,silent)
 			emitter.Speed=NumberRange.new(0.5,1)
 			emitter.Rate=0
 			emitter.Parent=puff
-			emitter:Emit(4)
+			emitter:Emit(if setting=="Low" then 2 else 4)
 			Debris:AddItem(puff,0.5)
+			local tool=character and character:FindFirstChildOfClass("Tool")
+			local handle=tool and tool:FindFirstChild("Handle")
+			local nozzle=handle and handle:FindFirstChild("VacuumNozzle")
+			if nozzle and tool:GetAttribute("SuctionActive")==true and (nozzle.WorldPosition-cell[5]).Magnitude<18 and setting~="Low" then
+				local fragment=Instance.new("Part")
+				fragment.Name="ConfirmedDustFragment"
+				fragment.Shape=Enum.PartType.Ball
+				fragment.Size=Vector3.one*.12
+				fragment.Color=Config.Color
+				fragment.Material=Enum.Material.SmoothPlastic
+				fragment.Anchored=true
+				fragment.CanCollide,fragment.CanTouch,fragment.CanQuery=false,false,false
+				fragment.Position=cell[5]
+				fragment.Parent=workspace
+				Tween:Create(fragment,TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=nozzle.WorldPosition,Transparency=1}):Play()
+				Debris:AddItem(fragment,.27)
+			end
 		end
 	end
 end
