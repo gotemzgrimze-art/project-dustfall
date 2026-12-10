@@ -97,6 +97,14 @@ end,animate=function(object,properties) for key,value in properties do object[ke
 modules.GlassComponents=Glass
 modules.LiquidGlassTheme={preferences=function() return {reducedMotion=false} end}
 ''')
+parts.append(r'''
+function services.RunService:IsStudio() return true end
+local respawnReports={}
+local nativePrint=print
+local function print(message)
+ if message:find("[Dustfall respawn ",1,true)==1 then table.insert(respawnReports,message) else nativePrint(message) end
+end
+''')
 module('moon/client','ReleaseUI')
 parts.append(r'''
 local guest=newPlayer(7001,0);Players.LocalPlayer=guest
@@ -118,11 +126,48 @@ assert(welcome.status.Text:find('cleaned ground',1,true))
 guest:SetAttribute('CleaningRestoreFailed',true);advance(.3)
 assert(not welcome.loaded and welcome.status.Text:find('restoration failed',1,true) and welcome.detail.Text:find('Rejoin',1,true))
 guest:SetAttribute('CleaningRestoreFailed',nil)
+guest:SetAttribute('AvatarStartupStatus','Recovering');advance(.3)
+assert(not welcome.loaded and welcome.status.Text:find('RECOVERING',1,true))
+guest:SetAttribute('AvatarStartupStatus','Failed');advance(.3)
+assert(not welcome.loaded and welcome.status.Text:find('Avatar setup failed',1,true) and welcome.detail.Text:find('Rejoin',1,true))
+guest:SetAttribute('AvatarStartupStatus',nil)
 guest:SetAttribute('CleaningReady',true);root:SetAttribute('PlanetControllerReady',true)
 guest:SetAttribute('TutorialStep',1);advance(.5)
 assert(not welcome.loaded and welcome.status.Text:find('FINALIZING',1,true))
 welcome.controllersReady=true;advance(.3)
 assert(welcome.loaded and welcome.tutorial.Visible and welcome.status.Text=='READY FOR DEPLOYMENT')
+local function timing(character)
+ local now=os.clock()
+ character:SetAttribute('StudioAvatarStartedAt',now-.5)
+ character:SetAttribute('StudioAvatarControllerAt',now-.25)
+ character:SetAttribute('StudioAvatarControlsAt',now-.1)
+ character:SetAttribute('StudioAvatarVacuumAt',now)
+end
+timing(guest.Character)
+guest:SetAttribute('EquippedVacuumId','MK1')
+guest.Character:SetAttribute('StudioAvatarVacuumId','MK2')
+advance(.3)
+assert(#respawnReports==0,'An old vacuum cannot satisfy playable diagnostics')
+guest.Character:SetAttribute('StudioAvatarVacuumId','MK1')
+guest:SetAttribute('EquipmentChanging',true);advance(.3)
+assert(#respawnReports==0,'An unresolved swap cannot satisfy playable diagnostics')
+guest:SetAttribute('EquipmentChanging',false);advance(.8)
+assert(#respawnReports==1 and respawnReports[1]:find('playable observed',1,true))
+local respawn=Instance.new('Model');respawn.Parent=workspace
+local respawnHumanoid=Instance.new('Humanoid');respawnHumanoid.Parent=respawn
+local respawnRoot=Instance.new('Part');respawnRoot.Name='HumanoidRootPart';respawnRoot.Parent=respawn
+respawnRoot:SetAttribute('PlanetControllerReady',true)
+timing(respawn)
+respawn:SetAttribute('StudioAvatarVacuumId','MK1')
+respawnHumanoid.Health=0
+guest.Character=respawn;advance(.3)
+assert(#respawnReports==1 and welcome.loaded,'A dead respawn cannot report playable or reopen the initial screen')
+respawnHumanoid.Health=100;advance(.8)
+assert(#respawnReports==2 and welcome.loaded,'A ready replacement reports playable once')
+
+guest:SetAttribute('AvatarStartupStatus','Failed');advance(.3)
+assert(hud.message:find('Rejoin',1,true))
+guest:SetAttribute('AvatarStartupStatus',nil)
 services.UserInputService.TouchEnabled=true
 guest:SetAttribute('TutorialStep',2);guest:SetAttribute('TutorialCollected',4);advance(.3)
 assert(welcome.tutorial.Instruction.Text:find('Clean touch button',1,true) and welcome.tutorial.Instruction.Text:find('4 / 10',1,true))

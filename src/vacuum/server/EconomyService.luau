@@ -45,6 +45,7 @@ local function publish(player,account)
 	if accounts[player]~=account or not player.Parent then return end
 	player:SetAttribute("CoinsReady",account.ready and account.expires>os.time() and not account.closing)
 	player:SetAttribute("EconomyStatus",account.status)
+	player:SetAttribute("ProfileSessionLost",account.sessionLost==true)
  if account.tutorial then
   player:SetAttribute("TutorialStep",account.tutorial.step)
   player:SetAttribute("TutorialCollected",account.tutorial.collected)
@@ -100,6 +101,7 @@ local function budgetAvailable()
   and DataStores:GetRequestBudgetForRequestType(Enum.DataStoreRequestType.StandardWrite)>=1
 end
 local function update(player,account,transform)
+	if account.sessionLost then return nil,"SessionLost" end
 	if account.busy then return nil,"Busy" end
 	account.busy=true
  local deadline=math.min(os.clock()+Config.OperationTimeout,account.closeDeadline or math.huge)
@@ -116,8 +118,10 @@ local function update(player,account,transform)
 	-- UpdateAsync returns an extensible versioned profile; Ledger validates it.
 	local outcome: any = nil
 	local reason: string? = nil
+	local writeUncertain = false
 	for attempt=1,Config.MaxSaveAttempts do
   if os.clock()>=deadline then reason="Timeout";break end
+		local proposedWrite = false
 		local ok,result=pcall(function()
 			-- An unpublished Studio place can reject GetDataStore itself. Keep
 			-- that failure inside the retry boundary so the vacuum still loads.
@@ -129,7 +133,10 @@ local function update(player,account,transform)
 			return store:UpdateAsync("player_"..player.UserId,function(old)
     -- A release may have committed even when its response was lost. Do not
     -- merge snapshots back into an already released profile.
-    if account.closing and old and old.sessionId==nil and old.lastReleasedSession==account.session then return old end
+    if account.closing and old and old.sessionId==nil and old.lastReleasedSession==account.session then
+     proposedWrite=true
+     return old
+    end
     if inventorySnapshot then
      local merged,message=Ledger.inventoryProgress(old,account.session,inventorySnapshot)
      if not merged then reason=message;return nil end
@@ -166,11 +173,13 @@ local function update(player,account,transform)
      local bytes=#HttpService:JSONEncode(value)
      assert(bytes<=Config.MaxProfileBytes,"Profile exceeds safe byte limit; refusing truncated save")
      account.lastBytes=bytes
+     proposedWrite=true
     end
     return value
 			end)
 		end)
 		if ok then outcome=result; if not outcome then reason=reason or "Unavailable" end; break end
+		writeUncertain = writeUncertain or proposedWrite
 		reason="Unavailable"
 		warn("Dustfall Coins request failed for "..player.UserId..": "..tostring(result))
 		if attempt<Config.MaxSaveAttempts then
@@ -214,8 +223,17 @@ local function update(player,account,transform)
 		account.cleaningDirty=account.cleaning.manual>savedClean.manual or account.cleaning.automated>savedClean.automated
 			or Cleaning.surface(account.cleaning).units>Cleaning.surface(savedClean).units
 	end
+ if not outcome and reason=="SessionLost" then
+  account.sessionLost,account.ready,account.status=true,false,"Profile session lost; rejoin"
+  publish(player,account)
+ end
  if not outcome and player.Parent then player:SetAttribute("SaveStatus",reason or "Failed") end
- return outcome,reason
+ return outcome,reason,not outcome and reason~="SessionLost" and writeUncertain
+end
+
+function Economy.sessionLost(player)
+	local account=accounts[player]
+	return account~=nil and account.sessionLost==true
 end
 
 function Economy.ready(player)
@@ -487,14 +505,15 @@ function Economy.missionAction(player,action,id)
 end
 
 function Economy.changeEquipment(player,id,buy)
+ if Economy.sessionLost(player) then return nil,"SessionLost" end
 	if not Economy.ready(player) then return nil,"Unavailable" end
 	local account=accounts[player]
-	local result,reason=update(player,account,function(old)
+	local result,reason,uncertain=update(player,account,function(old)
 		return Ledger.equip(old,account.session,id,buy,os.time())
 	end)
 	if not result then
 		if reason=="SessionLost" then account.ready=false; publish(player,account) end
-		return nil,reason
+		return nil,reason,uncertain
 	end
 	account.coins,account.sequence,account.expires=result.Coins,result.saleSequence,result.leaseUntil
 	account.equipment=Ledger.equipment(result)
@@ -503,10 +522,11 @@ function Economy.changeEquipment(player,id,buy)
 end
 
 function Economy.rememberPremium(player,id)
+ if Economy.sessionLost(player) then return nil,"SessionLost" end
  if not Economy.ready(player) then return nil,"Unavailable" end
  local account=accounts[player]
- local result,reason=update(player,account,function(old) return Ledger.preferPremium(old,account.session,id,os.time()) end)
- if not result then return nil,reason end
+ local result,reason,uncertain=update(player,account,function(old) return Ledger.preferPremium(old,account.session,id,os.time()) end)
+ if not result then return nil,reason,uncertain end
  account.equipment=Ledger.equipment(result)
  account.expires=result.leaseUntil
  publish(player,account)
@@ -568,7 +588,8 @@ function Economy.commit(player,transaction)
 		publish(player,account)
 		return result.Coins
 	end
-	if reason=="SessionLost" or reason=="SequenceMismatch" then account.ready=false end
+	if reason=="SessionLost" then return nil,reason end
+	if reason=="SequenceMismatch" then account.ready=false end
 	account.status="Sale pending; retrying save"
 	publish(player,account)
 	return nil,reason
@@ -643,9 +664,7 @@ function Economy.save(player)
  local result,reason=update(player,account,function(old) return Ledger.renew(old,account.session,os.time()) end)
  if result then
   account.expires=result.leaseUntil;account.status="Ready"
- elseif reason=="SessionLost" then
-  account.ready=false;account.status="Profile session lost"
- else account.status="Save unavailable; retrying" end
+ elseif reason~="SessionLost" then account.status="Save unavailable; retrying" end
  publish(player,account)
  return result~=nil,reason
 end

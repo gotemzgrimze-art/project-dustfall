@@ -21,9 +21,20 @@ local clockTime,queue=0,{}
 local task={}
 function task.spawn(callback,...)
 	local args=table.pack(...)
-	table.insert(queue,{at=clockTime,thread=coroutine.create(function() callback(table.unpack(args,1,args.n)) end)})
+	local thread=coroutine.create(function() callback(table.unpack(args,1,args.n)) end)
+	table.insert(queue,{at=clockTime,thread=thread})
+	return thread
 end
-function task.delay(seconds,callback,...) task.spawn(function(...) task.wait(seconds); callback(...) end,...) end
+function task.delay(seconds,callback,...) return task.spawn(function(...) task.wait(seconds); callback(...) end,...) end
+function task.cancel(thread)
+	for index,job in queue do
+		if job.thread==thread then
+			table.remove(queue,index)
+			break
+		end
+	end
+	if coroutine.status(thread)~="dead" then coroutine.close(thread) end
+end
 function task.wait(seconds) return coroutine.yield(seconds or .001) end
 local function advance(seconds)
 	local target=clockTime+seconds
@@ -120,14 +131,17 @@ function objectMeta.__newindex(self,key,value)
 	if key=="C0" or key=="C1" or key=="Part0" or key=="Part1" then
 		if p.Part0 and p.Part1 then p.Part1.CFrame=p.Part0.CFrame*(p.C0 or CFrame.identity)*(p.C1 or CFrame.identity):Inverse() end
 	end
-	if key=="Health" and old and old>0 and value<=0 then self.Died:Fire() end
+	if key=="Health" and old~=value then
+		self.HealthChanged:Fire(value)
+		if old and old>0 and value<=0 then self.Died:Fire() end
+	end
 	if self.attributeSignals["property_"..key] then self.attributeSignals["property_"..key]:Fire() end
 end
 function Instance.new(class)
 	local properties={ClassName=class,Name=class,CFrame=CFrame.identity,Size=Vector3.one,Transparency=0,messages={},
 		Color=Color3.new(1,1,1),CanCollide=true,CanQuery=true,CanTouch=true,Enabled=true,Health=100,
 		AssemblyLinearVelocity=Vector3.zero,AssemblyAngularVelocity=Vector3.zero,AssemblyMass=10,HipHeight=2}
-	for _,name in {"ChildAdded","ChildRemoved","DescendantAdded","Destroying","Equipped","Unequipped","Activated","Deactivated","Died","CharacterAdded","PlayerAdded","PlayerRemoving","Heartbeat","PreSimulation","OnServerEvent","OnClientEvent","Triggered"} do properties[name]=signal() end
+	for _,name in {"ChildAdded","ChildRemoved","DescendantAdded","Destroying","Equipped","Unequipped","Activated","Deactivated","Died","HealthChanged","CharacterAdded","PlayerAdded","PlayerRemoving","Heartbeat","PreSimulation","OnServerEvent","OnClientEvent","Triggered"} do properties[name]=signal() end
 	return setmetatable({properties=properties,children={},attributes={},attributeSignals={}},objectMeta)
 end
 function methods:IsA(class)
@@ -294,6 +308,7 @@ function AssetService:CreateMeshPartAsync(content)
 end
 services.AssetService=AssetService
 local workspace=Instance.new("Workspace")
+function workspace:GetServerTimeNow() return os.clock() end
 local terrain=Instance.new("Terrain"); terrain.Parent=workspace
 workspace.Terrain=terrain
 local bases=Instance.new("Folder"); bases.Name="DustfallBases"; bases.Parent=workspace

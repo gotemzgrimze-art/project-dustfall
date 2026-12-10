@@ -7,12 +7,14 @@ local Shared = game:GetService("ReplicatedStorage").DustfallMoon
 local Surface = require(Shared.PlanetSurfaceUtilities)
 local Config = require(Shared.PlanetConfig)
 local Movement = {}
+local studio = RunService:IsStudio()
 
 function Movement.start(cameraController,remote)
 	local player = Players.LocalPlayer
 	local controls = require(player.PlayerScripts:WaitForChild("PlayerModule")):GetControls()
 	local jumpHeld,focused = false,true
 	local elapsed,lastMovement = 0,Vector3.zero
+	local diagnosedRoot
 	Actions:BindActionAtPriority("DustfallNormalJump",function(_,state,input)
 		if state==Enum.UserInputState.End or state==Enum.UserInputState.Cancel then jumpHeld=false end
 		if not focused or Input:GetFocusedTextBox() or Gui.MenuIsOpen
@@ -62,6 +64,10 @@ function Movement.start(cameraController,remote)
 		local forward = Surface.forward(camera.CFrame.LookVector,up)
 		local right = forward:Cross(up).Unit
 		local input = controls:GetMoveVector()
+		if studio and diagnosedRoot~=root then
+			diagnosedRoot=root
+			character:SetAttribute("StudioAvatarControlsAt",workspace:GetServerTimeNow())
+		end
 		local movement = right*input.X-forward*input.Z
 		if Input:GetFocusedTextBox() or not focused or movement.Magnitude<0.035 then movement=Vector3.zero end
 		elapsed += dt

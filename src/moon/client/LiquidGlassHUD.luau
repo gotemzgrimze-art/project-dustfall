@@ -51,7 +51,8 @@ function HUD:refresh()
 	self.zoneBar(if self.loading~=nil then self.loading/100 else values.progress,false)
 	local cleaningHint=tool and not values.full and tool:GetAttribute("SuctionActive")==true
 		and tool:GetAttribute("BrushBudgetLimited")==true and "Slow down for a wider clean"
-	self.status.Text=if self.baseNotice and os.clock()<self.baseNotice.untilTime then self.baseNotice.text
+	self.status.Text=if player:GetAttribute("AvatarStartupStatus")=="Failed" then "Avatar setup failed. Rejoin to try again."
+		elseif self.baseNotice and os.clock()<self.baseNotice.untilTime then self.baseNotice.text
 		else (self.map and self.map:guidance()) or cleaningHint or self.worldStatus or "WASD · Space to jump · Right-drag to look"
 	if self.selected=="Base" and self.baseText then
 		local config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
@@ -401,7 +402,7 @@ function HUD.get()
 	self.robots=RobotUI.new(self)
 	self.map=MoonMap.new(self)
 	self.map:refresh()
-	for _,name in {"Coins","CoinsReady","SellingDust","EquipmentChanging","Dust","DustCapacity","ZoneCleaningPercent"} do
+	for _,name in {"Coins","CoinsReady","SellingDust","EquipmentChanging","Dust","DustCapacity","ZoneCleaningPercent","AvatarStartupStatus"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end
 	table.insert(self.connections,Preferences.Changed:Connect(function(key,value)

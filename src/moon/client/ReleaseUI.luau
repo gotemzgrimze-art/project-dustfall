@@ -1,6 +1,7 @@
 -- Loading and optional onboarding presentation. Never grants progress/rewards.
 local Players=game:GetService("Players")
 local Input=game:GetService("UserInputService")
+local studio=game:GetService("RunService"):IsStudio()
 local Glass=require(script.Parent.GlassComponents)
 local Theme=require(script.Parent.LiquidGlassTheme)
 local UI={}
@@ -144,15 +145,37 @@ function UI:attach(hud)
   end
  end)
  task.spawn(function()
-  local previous
+  local previous,previousAvatarStatus,reportedCharacter
   while self.gui.Parent do
    local world=workspace:FindFirstChild("DustfallMoonWorld")
    local character=player.Character
    local root=character and character:FindFirstChild("HumanoidRootPart")
+   local humanoid=character and character:FindFirstChildOfClass("Humanoid")
    local boot=workspace:GetAttribute("DustfallBootError")
    local restoreFailed=player:GetAttribute("CleaningRestoreFailed")==true
-   local ready=not boot and not restoreFailed and world and world:GetAttribute("Ready") and player:GetAttribute("CoinsReady")==true
-    and player:GetAttribute("CleaningReady")==true and root and root:GetAttribute("PlanetControllerReady") and self.controllersReady
+   local avatarStatus=player:GetAttribute("AvatarStartupStatus")
+   local avatarFailed=avatarStatus=="Failed"
+   if self.loaded and avatarStatus~=previousAvatarStatus then
+    if avatarFailed then hud:notifyBase("Avatar setup failed. Rejoin to try again.",10)
+    elseif avatarStatus=="Recovering" then hud:notifyBase("Recovering your avatar…") end
+   end
+   previousAvatarStatus=avatarStatus
+   local ready=not boot and not restoreFailed and not avatarFailed and world and world:GetAttribute("Ready") and player:GetAttribute("CoinsReady")==true
+    and player:GetAttribute("CleaningReady")==true and humanoid and humanoid.Health>0
+    and root and root:GetAttribute("PlanetControllerReady") and self.controllersReady
+   if studio and ready and character~=reportedCharacter and player:GetAttribute("EquipmentChanging")~=true then
+    local start=character:GetAttribute("StudioAvatarStartedAt")
+    local controllerAt=character:GetAttribute("StudioAvatarControllerAt")
+    local controlsAt=character:GetAttribute("StudioAvatarControlsAt")
+    local vacuumAt=character:GetAttribute("StudioAvatarVacuumAt")
+    if start and controllerAt and controlsAt and vacuumAt
+     and character:GetAttribute("StudioAvatarVacuumId")==player:GetAttribute("EquippedVacuumId") then
+     reportedCharacter=character
+     local now=workspace:GetServerTimeNow()
+     print(string.format("[Dustfall respawn %d] Camera and input ready +%.3fs (after controller %.3fs); vacuum restored +%.3fs; playable observed +%.3fs (after both %.3fs)",
+      player.UserId,controlsAt-start,math.max(0,controlsAt-controllerAt),vacuumAt-start,now-start,math.max(0,now-math.max(vacuumAt,controlsAt))))
+    end
+   end
    if ready and not self.loaded then
     self.loaded=true
     self.status.Text="READY FOR DEPLOYMENT"
@@ -173,12 +196,16 @@ function UI:attach(hud)
     local economy=player:GetAttribute("EconomyStatus") or "Connecting player data"
     self.status.Text=if boot then "MISSION INITIALIZATION DELAYED — Moon preparation failed"
      elseif restoreFailed then "MISSION INITIALIZATION DELAYED — Surface restoration failed"
+     elseif avatarFailed then "MISSION INITIALIZATION DELAYED — Avatar setup failed"
+     elseif avatarStatus=="Recovering" then "RECOVERING YOUR AVATAR..."
      elseif not world or not world:GetAttribute("Ready") then "GENERATING MOON TERRAIN..."
      elseif not player:GetAttribute("CoinsReady") then "LOADING PLAYER PROFILE... saved progress pending"
      elseif player:GetAttribute("CleaningReady")~=true then "RESTORING CLEANED SURFACE... cleaned ground pending"
      elseif not root or not root:GetAttribute("PlanetControllerReady") then "PREPARING EQUIPMENT AND MOVEMENT..."
      else "FINALIZING MISSION..."
-    self.detail.Text=if boot then tostring(boot) elseif restoreFailed then "Saved surface could not be restored. Rejoin and report this error if it persists." else economy
+    self.detail.Text=if boot then tostring(boot) elseif restoreFailed then "Saved surface could not be restored. Rejoin and report this error if it persists."
+     elseif avatarFailed then "Rejoin to try again. Your saved progress is protected."
+     elseif avatarStatus=="Recovering" then "Retrying movement setup." else economy
     local terrainProgress=world and world:GetAttribute("Progress")
     local measured=not boot and world and not world:GetAttribute("Ready") and type(terrainProgress)=="number" and terrainProgress>=0 and terrainProgress<=100
     self.fill.Visible=measured==true
@@ -187,7 +214,7 @@ function UI:attach(hud)
     end
     if os.clock()-self.started>45 then
      self.dismiss.Visible=true
-     if not boot and not restoreFailed then self.detail.Text="Still waiting. Your saved progress is protected. Rejoin if this persists." end
+     if not boot and not restoreFailed and not avatarStatus then self.detail.Text="Still waiting. Your saved progress is protected. Rejoin if this persists." end
     end
     if os.clock()-(self.lastTip or self.started)>7 then
      self.lastTip=os.clock();self.tipIndex=self.tipIndex%#tips+1;self.tip.Text=tips[self.tipIndex]

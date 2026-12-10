@@ -18,6 +18,7 @@ for name in ('SurfaceCoordinates', 'MapLandmarks'):
 module('dust/server', 'CleaningStatisticsService')
 parts.append(r'''
 local a=newPlayer(6107,0)
+a.Character:Destroy(); a.Character=nil
 store.records.player_6107=nil -- A true first profile, with no seeded Coins or progression.
 Players.LocalPlayer=a
 local server=Instance.new("Folder")
@@ -50,6 +51,7 @@ end
 entry('dust/server', 'DustLayer.server')
 entry('moon/server', 'Moon.server')
 entry('dust/server', 'Exploration.server')
+parts.append('function services.RunService:IsStudio() return true end')
 entry('vacuum/server', 'Vacuum.server')
 entry('base/server', 'Base.server')
 parts.append((root / 'tests/player_journey.spec.luau').read_text())

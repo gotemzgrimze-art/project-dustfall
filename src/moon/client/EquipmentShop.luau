@@ -11,7 +11,7 @@ Shop.__index=Shop
 function Shop.new(hud)
 	local self=setmetatable({hud=hud,cards={},previews={},generation=0,selected="MK1",awaiting={},acknowledged={}},Shop)
 	local player=Players.LocalPlayer
-	for _,name in {"Coins","CoinsReady","Dust","EquippedVacuumId","EquipmentBusy","PlayerLevel","DustSiloBuilt","StrengthMultiplier"} do
+	for _,name in {"Coins","CoinsReady","ProfileSessionLost","Dust","EquippedVacuumId","EquipmentBusy","PlayerLevel","DustSiloBuilt","StrengthMultiplier"} do
 		table.insert(hud.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end
 	for id in Definitions.ById do
@@ -32,12 +32,12 @@ function Shop.new(hud)
 			end
 			if id then
 				self.acknowledged[id]=true
-				if status~="Pending" then self.awaiting[id]=nil;self.acknowledged[id]=nil end
+				if status~="Pending" and status~="Reconciling" then self.awaiting[id]=nil;self.acknowledged[id]=nil end
 			end
 			local messages={LevelRequired="LEVEL REQUIREMENT NOT MET",Purchased="VACUUM PURCHASED · SELECT EQUIP TO USE IT",Equipped="VACUUM EQUIPPED",Owned="ALREADY OWNED",
 				SellFirst="SELL DUST BEFORE EQUIPPING THIS VACUUM.",VisitShop="APPROACH YOUR VACUUM SHOP TO BUY EQUIPMENT.",
 				InsufficientCoins="NOT ENOUGH COINS",NotOwned="PURCHASE THIS VACUUM FIRST",Busy="FINISH SELLING BEFORE SWITCHING",
-				Pending="SAVING EQUIPMENT…",Unavailable="COINS UNAVAILABLE · TRY AGAIN",SessionLost="SESSION UNAVAILABLE · PLEASE REJOIN"}
+				Pending="SAVING EQUIPMENT…",Reconciling="CONFIRMING EQUIPMENT SAVE…",Unavailable="COINS UNAVAILABLE · TRY AGAIN",SessionLost="SESSION UNAVAILABLE · PLEASE REJOIN"}
 			self.message=messages[status] or status
 			if (status=="Purchased" or status=="Equipped") and self.large and not Definitions.ById[id].Premium then self:select(id) end
 			self:refresh()
@@ -166,7 +166,8 @@ end
 function Shop:refresh()
 	local player=Players.LocalPlayer
 	if self.balance then self.balance.Text="VACUUM SHOP · "..tostring(player:GetAttribute("Coins") or "—").." COINS" end
-	if self.status then self.status.Text=self.message or "" end
+	local sessionLost=player:GetAttribute("ProfileSessionLost")==true
+	if self.status then self.status.Text=if sessionLost then "SESSION UNAVAILABLE · PLEASE REJOIN" else self.message or "" end
 	local silo=player:GetAttribute("DustSiloBuilt")==true
 	local strength=player:GetAttribute("StrengthMultiplier") or 1
 	local equippedId=player:GetAttribute("EquippedVacuumId")
@@ -187,7 +188,7 @@ function Shop:refresh()
 		record.status.Text=state.status..(if id==self.selected then "  ·  SELECTED" else "")
 		record.button.Text=state.label
 		record.button.Active,record.button.Selectable=state.enabled and self.request~=nil,state.enabled and self.request~=nil
-		if id==self.selected and state.label=="SELL DUST FIRST" and self.status then
+		if not sessionLost and id==self.selected and state.label=="SELL DUST FIRST" and self.status then
 			self.status.Text="SELL DUST BEFORE EQUIPPING THIS VACUUM."
 		end
 	end

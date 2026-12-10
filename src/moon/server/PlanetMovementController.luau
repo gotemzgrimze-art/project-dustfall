@@ -9,11 +9,8 @@ local Controller = {}
 local states = {}
 local slopeLimit=math.cos(math.rad(Config.Movement.MaxSlopeDegrees))
 
-function Controller.attach(player, character)
-	local humanoid = character:WaitForChild("Humanoid",10)
-	local root = character:WaitForChild("HumanoidRootPart",10)
-	if not humanoid or not root or player.Character ~= character then return end
-	Controller.remove(player)
+local function configure(state)
+	local character,humanoid,root = state.character,state.humanoid,state.root
 	root.Anchored = true
 	humanoid.EvaluateStateMachine,humanoid.AutoRotate = false,false
 	if not humanoid:FindFirstChildOfClass("Animator") then
@@ -26,12 +23,14 @@ function Controller.attach(player, character)
 		end
 	end
 	for _, part in character:GetDescendants() do configurePart(part) end
-	local collisionConnection = character.DescendantAdded:Connect(configurePart)
+	state.collisionConnection = character.DescendantAdded:Connect(configurePart)
 	local manager = Instance.new("ControllerManager")
+	state.manager = manager
 	manager.Name,manager.RootPart = "PlanetLocomotion",root
 	manager.BaseMoveSpeed,manager.BaseTurnSpeed = Config.Movement.WalkSpeed,Config.Movement.TurnSpeed
 	manager.Parent = character
 	local sensor = Instance.new("ControllerPartSensor")
+	state.sensor = sensor
 	sensor.Name = "PlanetGroundSensor"
 	sensor.UpdateType = Enum.SensorUpdateType.Manual
 	sensor.Parent = root
@@ -50,6 +49,7 @@ function Controller.attach(player, character)
 	air.TurnMaxTorque = 1e7
 	air.Parent = manager
 	local force = Gravity.attach(root)
+	state.force = force
 	local up = Spawn.place(character,ground.GroundOffset)
 	manager.UpDirection = up
 	manager.FacingDirection = Surface.forward(root.CFrame.LookVector,up)
@@ -58,13 +58,34 @@ function Controller.attach(player, character)
 	ray.FilterType = Enum.RaycastFilterType.Include
 	ray.RespectCanCollide = true
 	ray.FilterDescendantsInstances = {workspace.Terrain}
-	states[player] = {root=root,humanoid=humanoid,character=character,manager=manager,sensor=sensor,
-		ground=ground,air=air,force=force,ray=ray,move=Vector3.zero,inputTime=-math.huge,lastInput=-math.huge,
-		lastJump=-math.huge,jumpUntil=0,ignoreGround=0,grounded=false,recoveries=0,collisionConnection=collisionConnection}
+	state.ground,state.air,state.ray = ground,air,ray
 	root.Anchored = false
 	root:SetNetworkOwner(nil)
 	Gravity.step(root,force)
 	root:SetAttribute("PlanetControllerReady",true)
+end
+
+function Controller.attach(player, character)
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if player.Character ~= character or not humanoid or humanoid.Health <= 0
+		or not root or not root:IsA("BasePart") then return end
+	local previous = states[player]
+	if previous and previous.character == character and previous.humanoid == humanoid and previous.root == root
+		and root:GetAttribute("PlanetControllerReady") then return humanoid end
+	Controller.remove(player)
+	local state = {root=root,humanoid=humanoid,character=character,move=Vector3.zero,inputTime=-math.huge,
+		lastInput=-math.huge,lastJump=-math.huge,jumpUntil=0,ignoreGround=0,grounded=false,recoveries=0}
+	local anchored,evaluate,autoRotate = root.Anchored,humanoid.EvaluateStateMachine,humanoid.AutoRotate
+	states[player] = state
+	local ok,message = pcall(configure,state)
+	if not ok then
+		Controller.remove(player)
+		root.Anchored = anchored
+		humanoid.EvaluateStateMachine,humanoid.AutoRotate = evaluate,autoRotate
+		warn("Dustfall movement controller setup failed: "..tostring(message))
+		return
+	end
 	return humanoid
 end
 
@@ -109,17 +130,18 @@ end
 
 function Controller.remove(player)
 	local state = states[player]
-	if state then
-		state.collisionConnection:Disconnect()
-		state.root:SetAttribute("PlanetControllerReady",false)
-		state.root:SetAttribute("Grounded",false)
-		local attachment=state.force.Attachment0
-		state.manager:Destroy()
-		state.sensor:Destroy()
+	states[player] = nil
+	if not state then return end
+	state.root:SetAttribute("PlanetControllerReady",false)
+	state.root:SetAttribute("Grounded",false)
+	if state.collisionConnection then state.collisionConnection:Disconnect() end
+	if state.manager then state.manager:Destroy() end
+	if state.sensor then state.sensor:Destroy() end
+	if state.force then
+		local attachment = state.force.Attachment0
 		state.force:Destroy()
 		if attachment then attachment:Destroy() end
 	end
-	states[player] = nil
 end
 
 function Controller.step(dt)

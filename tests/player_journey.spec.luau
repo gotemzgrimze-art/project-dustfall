@@ -18,11 +18,21 @@ fire(vacuum.SellDust)
 frames(.4)
 assert(a:GetAttribute("Dust")==0 and a:GetAttribute("Coins")==nil and a:GetAttribute("TotalXP")==nil)
 assert(not Base.plots[a].model)
+local firstCharacter=a.Character
+firstCharacter.Humanoid.Health=0
+advance(.85)
+assert(a.Character~=firstCharacter and rootA:GetAttribute("PlanetControllerReady"),"Reset during profile load left the avatar unusable")
+assert(not a:GetAttribute("CoinsReady") and not a:GetAttribute("CleaningReady") and store.records[saveKey]==nil)
+assert(a.Character:GetAttribute("StudioAvatarVacuumAt")==nil,"Provisional MK1 reported a loaded profile")
+starter=a.Backpack:FindFirstChildOfClass("Tool") or a.Character:FindFirstChildOfClass("Tool")
+assert(starter and starter:GetAttribute("EquipmentId")==Definitions.Starter)
+if starter.Parent~=a.Character then equip(a,starter) end
 advance(8)
 store.UpdateAsync=originalUpdate
 assert(a:GetAttribute("CoinsReady") and a:GetAttribute("CleaningReady") and loadAttempts>3)
 assert(a:GetAttribute("Coins")==0 and a:GetAttribute("Dust")==0 and a:GetAttribute("TotalXP")==0 and a:GetAttribute("PlayerLevel")==1)
 assert(a:GetAttribute("VacuumOwned_MK1") and a.Character:FindFirstChildOfClass("Tool")==starter,"Profile recovery replaced the already equipped starter")
+assert(a.Character:GetAttribute("StudioAvatarVacuumId")==Definitions.Starter and type(a.Character:GetAttribute("StudioAvatarVacuumAt"))=="number")
 assert(a:GetAttribute("MissionCurrent")==missions.Ordered[1].Id)
 local plot=Base.plots[a]
 assert(plot.model and plot.definition.Id=="Floor" and plot.model:FindFirstChild("MissionControl",true))
@@ -39,6 +49,7 @@ mission("Accept",first.Id)
 assert(a:GetAttribute("MissionActive")==first.Id and a:GetAttribute("MissionProgress")==0)
 
 local lane=0
+local testedSuctionReset=false
 local function fill()
 	lane+=1
 	local function position(i) move(a,rootA,vec(.11+i*.00022,1,-.09-lane*.012).Unit) end
@@ -50,12 +61,38 @@ local function fill()
 		position(i)
 		if i%8==1 then fire(vacuum.VacuumIntent,true) end
 		frames(1/60)
-		if a:GetAttribute("Dust")==a:GetAttribute("DustCapacity") then break end
+		local carried=a:GetAttribute("Dust")
+		if not testedSuctionReset and carried>0 and starter:GetAttribute("SuctionActive") then
+			local oldCharacter,oldTool=a.Character,starter
+			local xp=a:GetAttribute("TotalXP")
+			local score=a:GetAttribute("CleanScore")
+			local balance=a:GetAttribute("Coins")
+			local session=store.records[saveKey].sessionId
+			local dustVersion=modules.DustService.state.version
+			oldCharacter.Humanoid.Health=0
+			frames(.8)
+			assert(a.Character~=oldCharacter and rootA:GetAttribute("PlanetControllerReady"))
+			assert(not oldTool.Parent and not oldTool:GetAttribute("SuctionActive"))
+			assert(a:GetAttribute("Dust")==carried and a:GetAttribute("TotalXP")==xp
+				and a:GetAttribute("CleanScore")==score and a:GetAttribute("Coins")==balance)
+			assert(store.records[saveKey].sessionId==session and modules.DustService.state.version==dustVersion)
+			local toolCount=0
+			for _,container in {a.Character,a.Backpack} do
+				for _,item in container:GetChildren() do
+					if item:IsA("Tool") then toolCount+=1;starter=item end
+				end
+			end
+			assert(toolCount==1 and starter:GetAttribute("EquipmentId")==Definitions.Starter)
+			if starter.Parent~=a.Character then equip(a,starter) end
+			testedSuctionReset=true
+		end
+		if carried==a:GetAttribute("DustCapacity") then break end
 	end
 	fire(vacuum.VacuumIntent,false)
 	assert(a:GetAttribute("Dust")==a:GetAttribute("DustCapacity"),"Starter route failed to fill storage")
 end
 fill()
+assert(testedSuctionReset,"The fixture never reset while the actual vacuum was active")
 local firstAmount=a:GetAttribute("Dust")
 assert(a:GetAttribute("TotalXP")==firstAmount and a:GetAttribute("CleanScore")==firstAmount)
 assert(a:GetAttribute("TutorialStep")==3 and a:GetAttribute("MissionProgress")==first.Required)
@@ -78,7 +115,7 @@ mission("Accept",delivery.Id)
 fill();sell()
 assert(a:GetAttribute("MissionProgress")==delivery.Required)
 mission("Claim",delivery.Id)
-print("PASS: empty profile recovered from storage failure; real startup, starter equip, first dust/XP, duplicate-safe sales and two contracts")
+print("PASS: real reset during profile loading and active suction retains one vacuum, inventory, XP, Coins, session and cleaned surface, then completes first-session sales and missions")
 
 -- The ray double reports actual pad contact only when the fixture stands on
 -- that pad. Use the real Base poll, edge latch, ledger and animation.
@@ -128,18 +165,21 @@ assert(a:GetAttribute("EquippedVacuumId")==Definitions.Starter)
 -- Delay the committed switch across an avatar reset. The current avatar must
 -- receive one selected tool and retain the same balance.
 function store:UpdateAsync(key,transform)
-	task.wait(.25)
+	task.wait(.5)
 	return originalUpdate(self,key,transform)
 end
 fire(vacuum.EquipmentRequest,"Equip",mk2.Id)
 advance(.05)
 assert(a:GetAttribute("EquipmentChanging"))
-a:LoadCharacterAsync()
-advance(.7)
+local swappingCharacter=a.Character
+swappingCharacter.Humanoid.Health=0
+advance(.85)
+assert(a.Character~=swappingCharacter and rootA:GetAttribute("PlanetControllerReady"))
 store.UpdateAsync=originalUpdate
 assert(a.Character:FindFirstChildOfClass("Tool"):GetAttribute("EquipmentId")==mk2.Id)
 assert(not a.Backpack:FindFirstChildOfClass("Tool") and a:GetAttribute("DustCapacity")==mk2.Capacity)
 assert(not a:GetAttribute("EquipmentChanging") and a:GetAttribute("Coins")==balance-mk2.Price)
+assert(a.Character:GetAttribute("StudioAvatarVacuumId")==mk2.Id and type(a.Character:GetAttribute("StudioAvatarVacuumAt"))=="number")
 assert(modules.ProgressionService.rate(a,mk2.Rate)>modules.ProgressionService.rate(a,Definitions.ById.MK1.Rate))
 assert(not modules.ProgressionService.region(a,modules.PlanetRegionGenerator.Definitions[2].Direction*600))
 print("PASS: actual floor/pad/tutorial sequence and natural Level 3 unlock fund one MK2 purchase; delayed equip reaches the reset avatar")

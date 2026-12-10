@@ -24,6 +24,8 @@ intent.Name,intent.Parent="VacuumIntent",Shared
 local states={}
 local initialized={}
 local spawnVersions={}
+local studio=RunService:IsStudio()
+local restoredProfiles={}
 -- Share the installed visual templates once so ViewportFrames can display the
 -- uploaded meshes on devices without runtime EditableMesh allocation.
 local assets=game:GetService("ServerStorage"):FindFirstChild("DustfallAssets")
@@ -71,6 +73,13 @@ aimRay.FilterDescendantsInstances={workspace.Terrain}
 aimRay.RespectCanCollide=true
 local aimBases
 
+local function markVacuumRestored(player,character,definition)
+	if studio and restoredProfiles[player] and character:GetAttribute("StudioAvatarVacuumId")~=definition.Id then
+		character:SetAttribute("StudioAvatarVacuumAt",workspace:GetServerTimeNow())
+		character:SetAttribute("StudioAvatarVacuumId",definition.Id)
+	end
+end
+
 local function spawn(player,character,autoEquip,reuse)
 	spawnVersions[player]=(spawnVersions[player] or 0)+1
 	local version=spawnVersions[player]
@@ -79,7 +88,10 @@ local function spawn(player,character,autoEquip,reuse)
 	local old=states[player]
 	local definition=Equipment.selected(player)
 	if reuse and old and old.definition.Id==definition.Id
-		and (old.tool.Parent==character or old.tool.Parent==backpack) then return end
+		and (old.tool.Parent==character or old.tool.Parent==backpack) then
+		markVacuumRestored(player,character,definition)
+		return
+	end
 	local wasEquipped=reuse and old and old.tool.Parent==character
 	if old then stop(old); Model.releasePose(old); if old.tool then old.tool:Destroy() end end
 	local tool,nozzle=Model.create(definition)
@@ -93,9 +105,11 @@ local function spawn(player,character,autoEquip,reuse)
 		local humanoid=character:FindFirstChildOfClass("Humanoid")
 		if humanoid and humanoid.Health>0 then humanoid:EquipTool(tool) end
 	end
+	markVacuumRestored(player,character,definition)
 end
 
 Equipment.start(function(player,_definition,autoEquip,reuse)
+	if studio and reuse then restoredProfiles[player]=true end
 	if player.Character then spawn(player,player.Character,autoEquip,reuse) end
 end)
 
@@ -126,6 +140,7 @@ Players.PlayerRemoving:Connect(function(player)
 	states[player]=nil
 	initialized[player]=nil
 	spawnVersions[player]=nil
+	restoredProfiles[player]=nil
 	Equipment.remove(player)
 	Sell.remove(player)
 	Inventory.remove(player)
