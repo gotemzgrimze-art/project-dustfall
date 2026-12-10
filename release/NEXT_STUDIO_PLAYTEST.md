@@ -1,37 +1,47 @@
 # Next Studio playtest
 
-For the current audited revision, use the [Sol gameplay and UI playtest plan](SOL_GAMEPLAY_AND_UI_AUDIT.md#g-studio-handoff). The commands below now pin that same revision. Record the printed SHA with your Studio results.
+This handoff pins the tested gameplay source on `feature/owner-admin-panel`. The Sol audit and player journey report retain their historical test results and link here for the current checkout.
 
 ## Open the test build
 
-Run these commands in PowerShell from a folder where `dustfall-studio-audit` does not already exist.
+Run these commands in PowerShell from a folder where `dustfall-studio-playtest` does not already exist.
 
 ```powershell
-git clone --branch feature/owner-admin-panel https://github.com/gotemzgrimze-art/project-dustfall.git dustfall-studio-audit
-Set-Location dustfall-studio-audit
-$revision = git log -1 --format=%H HEAD -- release/SOL_GAMEPLAY_AND_UI_AUDIT.md
+git clone --branch feature/owner-admin-panel https://github.com/gotemzgrimze-art/project-dustfall.git dustfall-studio-playtest
+Set-Location dustfall-studio-playtest
+$revision = "611403c96871f17dc2b30c0e67a8c24af930c061"
 git switch --detach $revision
-git rev-parse HEAD
+if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -ne $revision) { throw "Wrong gameplay revision" }
+if (git status --porcelain) { throw "Expected a clean checkout" }
+git rev-parse HEAD | Tee-Object -FilePath "$env:TEMP\Dustfall-tested-commit.txt"
 rojo build default.project.json --output "$env:TEMP\Dustfall-PreStudio.rbxlx"
+if ($LASTEXITCODE -ne 0) { throw "Rojo build failed" }
 rojo serve default.project.json --port 34872
 ```
 
-Open the existing isolated test place with Studio API access enabled. With Play stopped, connect the Rojo plugin to `localhost:34872`, check that there is a single Moon runtime, then press **F5**. Run all playtest steps in this synced place with its `_Studio` DataStore suffix. The `rojo build` output is a build check. If the profile does not become ready, capture the Studio Output before continuing.
+Build and serve from the checkout above. Open an isolated Studio test place with Studio API access enabled. With Play stopped, connect the Rojo plugin to `localhost:34872`, confirm one Moon runtime and `Workspace.FallenPartsDestroyHeight = -10000`, then press **F5**. The runtime uses `DustfallPlayerData_v1_Studio` in Studio. Use the synced test place for gameplay. The generated file is the build check. Copy the SHA from `$env:TEMP\Dustfall-tested-commit.txt` into your results. Use the Rojo workflow for this revision. Archived installers and bundled place snapshots can contain older scripts.
 
-Press **F7** inside Play to cycle **Movement → Dust → Hidden**. The overlay works in Studio without editing configuration. To enable the existing six checkpoint buttons in the Settings menu, set `StudioDiagnostics = true` in `src/moon/shared/PlanetConfig.luau` and rebuild or resync before Play. The checkpoints include top, sides and bottom.
+Press **F7** inside Play to cycle **Movement → Dust → Hidden**. The overlay works in Studio without editing configuration. For optional top, side and bottom checkpoints, run a separate explicitly labeled pass with `StudioDiagnostics = true` in `src/moon/shared/PlanetConfig.luau`. Build and serve that pass from the same modified checkout and record both the SHA and the local config change.
 
-## 1. Move and stop
+## 1. Time reset and recovery
+
+- Reset using the Roblox menu, then separately trigger an ordinary death from the **server** Command Bar during Play with `game:GetService("Players"):GetPlayers()[1].Character:FindFirstChildOfClass("Humanoid").Health = 0`. Run each case twice. Filter **View → Output** for `[Dustfall respawn` and capture the server and client lines for the same UserId. The trace measures the request, CharacterAdded, the engine return, rig readiness, radial attachment, first camera/input frame, vacuum restoration and observed playability. The client samples final readiness in the existing UI loop, so a small interval is expected between readiness and the final line. The intentional death delay is zero. Measure the first playable frame against the 2–3 second target on a healthy connection.
+- On reset, repeat once during vacuuming and once while equipping an owned upgrade. Verify one vacuum, one movement controller, one gravity force, responsive camera/input and current equipment. Record Coins, Dust, XP and one distinct cleared trail before reset, then confirm all four afterward. A legitimate equipment transaction may finish while the character is absent.
+- Compare reset and death logs stage by stage. Roblox's reset can invalidate cached avatar appearance, so an engine loading interval can differ from ordinary death. Keep the full timing log when either case is slow. [Roblox Player loading order](https://create.roblox.com/docs/reference/engine/classes/Player#LoadCharacterAsync)
+- Simulated bad rigs and replaced DataStore leases are covered by the headless suites. Use the isolated test profile for a normal purchase, save and rejoin. Record any stuck pending indicator, duplicate charge or unexpected rejoin message with the preceding Output lines.
+
+## 2. Move and stop
 
 - Confirm Workspace → FallenPartsDestroyHeight is -10000 after syncing. Use a flat area first. Hold **W** for two seconds, release, then reverse direction. Repeat diagonally. Alt-tab while holding movement and check that the avatar stops after focus is lost. With a controller, try a partial stick input.
 - Repeat near a crater rim and at the bottom checkpoint. Jump uphill and land on a lower slope. Reset once and repeat the release test.
 - Expected behavior is that input drops to zero on release, tangent speed falls promptly, the avatar stays upright relative to the Moon and jumping points outward. Capture any extended coast, snap, repeated Grounded changes, hard bounce or sinking.
 - Compare the same run with zero added delay and **50 ms inbound plus 50 ms outbound**, then optionally add jitter. In Studio, use **Test → Device Simulator → Network**, set the values and select **Apply**. Record the settings and measured ping. F7 shows sampled input and speed, physics owner, recovery count, and client frame interval. Record the key release and the stop together to measure response time. [Roblox Network Simulator](https://create.roblox.com/docs/studio/network-simulator)
 
-## 2. Check animations
+## 3. Check animations
 
 Stand still, move with a partial stick if available, walk at full input, jump and land. Turn while vacuuming and reset during suction. Repeat with compatible R6 and R15 avatars if available. Expected behavior is idle at rest, walk/run at the corresponding speed, jump and fall in the air, then a transition back to grounded motion. Old tracks should disappear on reset. Keep any animation asset or Animator errors from Output. Check that a delayed avatar animation load recovers and that switching cameras while moving does not leave stale input.
 
-## 3. Clean a curve and a chunk crossing
+## 4. Clean a curve and a chunk crossing
 
 Equip MK1. Make one slow S curve, one diagonal and one full-speed line. Repeat with a wider intake if available. Keep F7 on the dust page for the active chunk, coverage and renderer mode. Use a path long enough for the chunk number to change.
 
@@ -39,11 +49,11 @@ The slow paths should expose rock and have a visible sloped grey shoulder. At fu
 
 For a second visual pass, test the wedge fallback in an isolated copy where Roblox Mesh / Image APIs are unavailable. F7 should show the fallback mode. Record any uncovered seams, bright geometry, sinking boots or unexpectedly long redraws.
 
-## 4. Save and reload the same trail
+## 5. Save and reload the same trail
 
 Use the same isolated test experience, account and Studio test store. Record Coins, stored Dust, Clean Score and the location of a distinctive curve across a chunk border. Check F7 Dust for the last save status and profile size. Stop Play, allow the save to finish, then start Play again. Return to the same location. The cut should match and the scores and inventory should reload. If this test profile already has an older square clearing, confirm it is still present. Recheck overlapping passes, then sell and verify the usual 1:1 Coins conversion. An old empty strip should not award Dust or XP again.
 
-## 5. Capture a useful bug report
+## 6. Capture a useful bug report
 
 - Include the gameplay commit, play mode, avatar rig, vacuum tier, region/checkpoint, renderer mode, network settings, and the brief action that reproduced it.
 - Open **View → Output** in Studio. Copy the first error, full stack trace and preceding warnings from the relevant client or server. **F9** opens the Developer Console for runtime logs and network data. [Roblox debugging](https://create.roblox.com/docs/studio/debugging)
@@ -51,9 +61,9 @@ Use the same isolated test experience, account and Studio test store. Record Coi
 
 ## Scope of the changes and limits
 
-The server still owns the character assembly through `SetNetworkOwner(nil)`. Classic server-owned physics waits for input to reach the server and the resulting motion to replicate. At 30 input samples per second, steady input has a client sample interval of roughly 33 ms in addition to networking and replication. Release is sent immediately. This can still feel late or uneven at higher latency. Assigning character physics to the client would make the position used by vacuum, pad and interaction checks client-controlled. Roblox's supported prediction and rollback mode requires shared simulation and configuration changes beyond toggling ownership. This pass fixes duplicate focus-release packets and clears stale local input when the avatar becomes unavailable. Locomotion, gravity, character ownership and animation control remain on the current architecture. [Roblox network ownership](https://create.roblox.com/docs/physics/network-ownership) · [Roblox Server Authority](https://create.roblox.com/docs/projects/server-authority)
+The server still owns the character assembly through `SetNetworkOwner(nil)`. Classic server-owned physics waits for input to reach the server and the resulting motion to replicate. At 30 input samples per second, steady input has a client sample interval of roughly 33 ms in addition to networking and replication. Release is sent immediately. This can still feel late or uneven at higher latency. Assigning character physics to the client would make the position used by vacuum, pad and interaction checks client-controlled. Roblox's supported prediction and rollback mode requires shared simulation and configuration changes beyond toggling ownership. The production controller sends input release on focus loss and clears stale input when the avatar becomes unavailable. [Roblox network ownership](https://create.roblox.com/docs/physics/network-ownership) · [Roblox Server Authority](https://create.roblox.com/docs/projects/server-authority)
 
-The new renderer uses the existing 4×4 coverage masks to taper dust shoulders inside approved cleared samples. Mean and configured bounds remain **0.90**, **0.60** and **1.15 studs**. Fast passes prioritize coverage along the stroke before widening it, with the same server budget. Some microcell steps can still be seen close up, old square clearings retain their saved footprint, and movement faster than available suction can still leave narrower paths or gaps. Native movement feel, animation playback, terrain shading, mobile memory and live persistence need this Studio test.
+The renderer uses the existing 4×4 coverage masks to taper dust shoulders inside approved cleared samples. Mean and configured bounds remain **0.90**, **0.60** and **1.15 studs**. Fast passes prioritize coverage along the stroke before widening it, with the same server budget. Some microcell steps can still be seen close up, old square clearings retain their saved footprint, and movement faster than available suction can still leave narrower paths or gaps. Native movement feel, animation playback, terrain shading, mobile memory and live persistence need this Studio test.
 
 ### Automated coverage
 

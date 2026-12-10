@@ -109,19 +109,7 @@ A baseline monetization harness failed to load the settings dependencies in its 
 
 ## G. Studio handoff
 
-Use the commit that added this report. The following resolves and checks out that exact revision even if the branch has advanced. Run in PowerShell from a directory without an existing `dustfall-sol-playtest` folder.
-
-```powershell
-git clone --branch feature/owner-admin-panel https://github.com/gotemzgrimze-art/project-dustfall.git dustfall-sol-playtest
-Set-Location dustfall-sol-playtest
-$revision = git log -1 --format=%H HEAD -- release/SOL_GAMEPLAY_AND_UI_AUDIT.md
-git switch --detach $revision
-git rev-parse HEAD
-rojo build default.project.json --output "$env:TEMP\DustfallAudited.rbxlx"
-rojo serve default.project.json --port 34872
-```
-
-Connect the Studio Rojo plugin to `localhost:34872` in the isolated test place with Play stopped. Keep Studio API access scoped to that test place and its `_Studio` profile store. Confirm `Workspace.FallenPartsDestroyHeight = -10000` and only one Moon runtime. F5 starts Play and F7 cycles Movement, Dust, Hidden. For the six radial checkpoints, set `StudioDiagnostics = true` in `src/moon/shared/PlanetConfig.luau` in your local test checkout and resync before Play. For imported art use [the asset checklist](ASSET_IMPORT_CHECKLIST.md).
+Follow the [pinned Studio build and serve procedure](NEXT_STUDIO_PLAYTEST.md#open-the-test-build) for the current tested revision. The checks below remain useful after setup. For imported art use the [asset checklist](ASSET_IMPORT_CHECKLIST.md).
 
 1. **Movement and animation.** Set Test → Device Simulator → Network to custom 0 ms inbound/outbound, 0 jitter and 0 loss, then Apply. Repeat with 50 ms each direction. Optional third pass with 10 ms jitter and 0.2% loss each way. Test W/release, reverse, diagonal and stick magnitude, slope stops, crater rim jumps, both poles and equator, reset, and movement while vacuuming. Repeat idle/walk/run/jump/fall/landing on R15 and R6. Record time to start/stop, distance after release, incorrect animation transitions or recoveries. [Network Simulator](https://create.roblox.com/docs/studio/network-simulator)
 2. **UI and purchases.** Inspect 1080p, 1440p, a small laptop, phone portrait and landscape, tablet and controller, over a bright slope and dark crater. Open every major menu. Buy/equip a vacuum and try a smaller one with the silo. Accept and claim a mission. Try Base prerequisites, H or Mark Base, all settings, gamepad focus and back, admin and physical terminals. Check white button text, touch targets, missing Coins, safe-area clipping, label wrapping, and that A activates a focused menu button without jumping.

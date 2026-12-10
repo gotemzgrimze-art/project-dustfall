@@ -70,7 +70,7 @@ Rojo build, full Luau compilation, `git diff --check` and all 37 `tools/check_*.
 
 ## Studio checks
 
-1. Fetch the development branch and run `git switch --detach 2be49f5c3b79f4b663cbb92df400939ca9ef85c7` in a clean checkout. Sync using `rojo serve default.project.json --port 34872`. In an isolated Studio test place, connect the plugin to `localhost:34872` and start Play with a fresh Studio test profile. The existing [F7 instructions](SOL_GAMEPLAY_AND_UI_AUDIT.md#g-studio-handoff) also apply to this revision.
+1. Follow the [pinned Studio setup and commit capture](NEXT_STUDIO_PLAYTEST.md#open-the-test-build), then start Play with a fresh isolated Studio profile. Use F7 for Movement and Dust.
 2. Verify the MK1 guide, the first 10 Dust, both sale buttons, and the floor pad waypoint without opening the map first. Try keyboard, touch and controller prompts. Visit the outdoor mission and vacuum terminals before building the floor.
 3. Equip an upgrade, check the silo display and sell while the silo assembles. Reset during a shop transaction. Rejoin and check carried Dust, tutorial, mission claims, purchased structures, robot and cleaning trail.
 4. Verify robot navigation and unloading, event objective prompts, loaded model clearance, and real Studio DataStore behavior. Capture F7 Dust, the server/client Output, the reproducible action and the exact Git SHA on failure.
