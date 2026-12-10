@@ -32,10 +32,10 @@ local function changes(version,cells,silent)
 	local applied,changed=Renderer.changes(renderer,version,cells)
 	if not applied then resync=true; table.insert(pending,{version,cells,silent}); return end
 	if not changed then return end
+	if silent then return end
 	local setting=quality()
 	local limit=if setting=="Low" then 2 elseif setting=="High" then 8 else 4
 	local emitted=0
-	if silent then return end
 	local character=player.Character
 	local root=character and character:FindFirstChild("HumanoidRootPart")
 	if not root then return end
@@ -105,6 +105,7 @@ local data=getSnapshot()
 while not data do task.wait(5.1); data=getSnapshot() end
 if latestRestored and latestRestored.version>data.version then data=latestRestored end
 renderer=Renderer.new(State.fromSnapshot(data))
+latestRestored,data=nil,nil
 resync=false
 drain=function()
 	local queued=pending
@@ -132,14 +133,14 @@ if Config.DebugEnabled and RunService:IsStudio() then
 			if button then require(moonRuntime.GlassComponents).touchButton(button) end
 		end)
 	end
+	game:GetService("UserInputService").WindowFocusReleased:Connect(function() held=false; intent:FireServer(false) end)
+	task.spawn(function()
+		while gui.Parent do
+			if held then intent:FireServer(true) end
+			task.wait(0.25)
+		end
+	end)
 end
-game:GetService("UserInputService").WindowFocusReleased:Connect(function() held=false; intent:FireServer(false) end)
-task.spawn(function()
-	while gui.Parent do
-		if held then intent:FireServer(true) end
-		task.wait(0.25)
-	end
-end)
 
 local built={}
 local lastFace=0

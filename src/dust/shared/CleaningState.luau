@@ -56,13 +56,15 @@ function State.read(source,manual,automated,trusted)
 		for id,packed in surface.partial do
 			assert(type(id)=="string" and integer(tonumber(id),maxChunks) and tonumber(id)>0 and id==tostring(tonumber(id)),
 				"Invalid coverage chunk")
-			local full=surface.masks[id] or empty
-			for bit,mask in Grid.unpackPartial(packed,true) do
-				local at=math.floor(bit/4)+1
-				assert(bit32.band(tonumber(full:sub(at,at),16),2^(bit%4))==0,"Coverage overlaps a completed cell")
+			local full=surface.masks[id]
+			Grid.eachPartial(packed,true,function(bit,mask)
+				if full then
+					local at=math.floor(bit/4)+1
+					assert(bit32.band(tonumber(full:sub(at,at),16),2^(bit%4))==0,"Coverage overlaps a completed cell")
+				end
 				counted+=Grid.pop(mask)/16
 				partialCount+=1
-			end
+			end)
 		end
 		assert(partialCount<=Grid.MaxPartial,"Dust coverage exceeds safe save budget")
 		for region=1,5 do assert(units(surface.regions[region],Index.Totals[region]),"Invalid region count");total+=surface.regions[region] end
@@ -137,10 +139,11 @@ end
 function State.eachCoverage(surface,callback)
 	State.eachMask(surface,callback)
 	for id,packed in surface.partial or {} do
-		for bit,mask in Grid.unpackPartial(packed) do
-			local face,x,y=State.decode(tonumber(id),bit)
+		local chunkId=tonumber(id)
+		Grid.eachPartial(packed,false,function(bit,mask)
+			local face,x,y=State.decode(chunkId,bit)
 			callback(face,x,y,mask)
-		end
+		end)
 	end
 end
 function State.merge(saved,snapshot)

@@ -120,10 +120,19 @@ for _,face in live.faces do
 end
 assert(roof>=.75 and roof<.98 and slope>0,"Shoulder must preserve unapproved dust and leave a sloped opening")
 smooth:Destroy()
-local smoothFallback=Backend.wedges({footprint},folder)
-assert(smoothFallback:RemoveCell(256,256,function(q) q.mask=0x0660;return q end))
-assert(#folder:GetDescendants()>4)
-smoothFallback:Destroy()
+local survivors=#folder:GetDescendants()
+local perCycle
+for cycle=1,50 do
+ local smoothFallback=Backend.wedges({footprint},folder)
+ assert(smoothFallback:RemoveCell(256,256,function(q) q.mask=0x0660;return q end))
+ local wedges=0
+ for _,part in folder:GetDescendants() do if part:IsA("WedgePart") then wedges+=1 end end
+ assert(wedges>4 and (not perCycle or wedges==perCycle))
+ perCycle=wedges
+ smoothFallback:Destroy()
+ assert(#folder:GetDescendants()==survivors,"Fallback rebuild left descendants behind")
+end
+print("fallback redraws",50,"wedges in fixture",perCycle,"retained descendants",#folder:GetDescendants()-survivors)
 print("PASS: mesh and wedge backends redraw a fractional hole locally with no excess area removed")
 local Contour=modules.DustContour
 local masks=State.new()

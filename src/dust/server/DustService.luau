@@ -255,8 +255,10 @@ function Service.restore(surface,each,progress,batchSize)
  local visited=0
  each(surface,function(face,x,y,mask)
   visited+=1
-  local delta=bit32.band(mask or Grid.All,bit32.bnot(Service.state:mask(face,x,y)))
-  if Service.state:cover(face,x,y,delta)>0 then
+  local incoming=mask or Grid.All
+  local added,previous=Service.state:cover(face,x,y,incoming)
+  if added>0 then
+   local delta=bit32.band(incoming,bit32.bnot(previous))
    Service.state.version+=1
    table.insert(batch,if delta==Grid.All then {face,x,y} else {face,x,y,nil,nil,{{face,x,y,delta}}})
   end

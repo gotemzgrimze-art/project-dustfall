@@ -79,20 +79,24 @@ function Grid.packPartial(chunk)
 	return table.concat(parts)
 end
 
-function Grid.unpackPartial(data,validate)
-	local chunk={}
+function Grid.eachPartial(data,validate,visit)
 	local previous=-1
 	if validate then
 		assert(type(data)=="string" and #data>0 and #data<=1536 and #data%6==0
 			and not data:find("[^0-9a-f]"),"Invalid dust coverage record")
 	end
 	for i=1,#data,6 do
-		local bit=tonumber(data:sub(i,i+1),16)
-		local mask=tonumber(data:sub(i+2,i+5),16)
+		local record=tonumber(data:sub(i,i+5),16)
+		local bit,mask=bit32.rshift(record,16),bit32.band(record,0xffff)
 		if validate then assert(bit>previous and mask>0 and mask<Grid.All,"Invalid dust coverage mask") end
-		chunk[bit]=mask
+		visit(bit,mask)
 		previous=bit
 	end
+end
+
+function Grid.unpackPartial(data,validate)
+	local chunk={}
+	Grid.eachPartial(data,validate,function(bit,mask) chunk[bit]=mask end)
 	return chunk
 end
 

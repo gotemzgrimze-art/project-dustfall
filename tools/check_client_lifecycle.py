@@ -83,6 +83,22 @@ assert(activations==prior+1)
 binding.callback('DustfallVacuumHold',Enum.UserInputState.End)
 print('PASS: explicit controller RT/R2 hold action uses the same vacuum intent and releases suction')
 print("PASS: actual client recovers from a stale async build failure after re-equip; release/focus loss stop effects immediately; unequip/death destroy visuals and sound")
+for cycle=1,50 do
+ local old=owner.Character
+ tool.Parent=owner.Backpack
+ local fresh=Instance.new("Model"); fresh.Parent=workspace
+ local hand=Instance.new("Part"); hand.Name="RightHand"; hand.Parent=fresh
+ local health=Instance.new("Humanoid"); health.Parent=fresh
+ owner.Character=fresh; owner.CharacterAdded:Fire(fresh); old:Destroy()
+ equip(owner,tool); frames(.8)
+ local previous=activations
+ tool.Activated:Fire()
+ assert(activations==previous+1,"Accumulated activation listeners after respawn")
+ tool.Parent=owner.Backpack; frames(.25)
+ assert(not handle:FindFirstChild("SuctionParticleOrigin") and not nozzle:FindFirstChildOfClass("Sound"))
+ assert(not nozzle:FindFirstChildOfClass("PointLight") and not tool:FindFirstChild("TestVisual"))
+end
+print("PASS: 50 replacement avatars reuse the vacuum with one start intent and zero surviving tool effects after unequip")
 print("NOT TESTED: real audio playback, native input routing or latency")
 ''')
 with tempfile.TemporaryDirectory(prefix='dustfall-lifecycle-check-') as directory:

@@ -142,6 +142,17 @@ end
 
 -- Two thin WedgeParts form one triangle. This uses built-in geometry and needs
 -- neither mesh uploads nor Editable APIs. Lower distant detail is explicit.
+local function wedgeHalf(center,right,up,back,height,length,parent,color,created)
+	if length<0.001 then return end
+	local wedge=Instance.new("WedgePart")
+	decorate(wedge)
+	wedge.Color=color
+	wedge.Size=Vector3.new(0.05,height,length)
+	wedge.CFrame=CFrame.fromMatrix(center,right,up,back)
+	wedge.Parent=parent
+	table.insert(created,wedge)
+end
+
 local function triangle(a,b,c,parent,color,created)
 	local ab,ac,bc=b-a,c-a,c-b
 	if ab:Dot(ab)>ac:Dot(ac) and ab:Dot(ab)>bc:Dot(bc) then a,c=c,a
@@ -153,16 +164,9 @@ local function triangle(a,b,c,parent,color,created)
 	local back=bc.Unit
 	local up=back:Cross(right).Unit
 	local height=math.abs(ab:Dot(up))
-	for _,data in {{(a+b)/2,right,back,math.abs(ab:Dot(back))},{(a+c)/2,-right,-back,math.abs(ac:Dot(back))}} do
-		if height<0.001 or data[4]<0.001 then continue end
-		local wedge=Instance.new("WedgePart")
-		decorate(wedge)
-		wedge.Color=color
-		wedge.Size=Vector3.new(0.05,height,data[4])
-		wedge.CFrame=CFrame.fromMatrix(data[1],data[2],up,data[3])
-		wedge.Parent=parent
-		table.insert(created,wedge)
-	end
+	if height<0.001 then return end
+	wedgeHalf((a+b)/2,right,up,back,height,math.abs(ab:Dot(back)),parent,color,created)
+	wedgeHalf((a+c)/2,-right,up,-back,height,math.abs(ac:Dot(back)),parent,color,created)
 end
 
 function Backend.wedges(quads,parent)

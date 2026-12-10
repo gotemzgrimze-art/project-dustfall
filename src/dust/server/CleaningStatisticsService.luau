@@ -74,17 +74,21 @@ function Service.hotspots(position)
 		local dot=math.clamp(up:Dot(direction),-1,1)
 		if dot<minimum then continue end
 		local distance=math.acos(dot)*Planet.Radius
-		local point=Planet.Center+direction*Height.sample(direction)
 		local id=(face-1)*resolution^2+y*resolution+x+1
 		local remaining=size^2-(Service.world.heat[id] or 0)
 		if remaining<=0 then continue end
-		table.insert(candidates,{Id=id,Position=point,Remaining=remaining,Original=size^2,Distance=distance})
+		table.insert(candidates,{Id=id,Direction=direction,Remaining=remaining,Original=size^2,Distance=distance})
 	end end end
 	table.sort(candidates,function(a,b)
 		if a.Remaining==b.Remaining then return a.Distance<b.Distance end
 		return a.Remaining>b.Remaining
 	end)
 	while #candidates>3 do table.remove(candidates) end
+	for _,spot in candidates do
+		local direction=spot.Direction
+		spot.Position=Planet.Center+direction*Height.sample(direction)
+		spot.Direction=nil
+	end
 	return candidates
 end
 function Service.summary(player,heat)

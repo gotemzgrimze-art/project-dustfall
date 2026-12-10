@@ -7,25 +7,37 @@ function State.new()
 	return setmetatable({chunks={},counts={},partial={},partialCounts={},partialTotal=0,coverage=0,version=0},State)
 end
 
-function State:removed(face,x,y)
-	local id,bit = Grid.address(face,x,y)
+local function isRemoved(self,id,bit)
 	local data = self.chunks[id]
 	return data ~= nil and bit32.band(buffer.readu8(data,math.floor(bit/8)),2^(bit%8))~=0
 end
 
-function State:mask(face,x,y)
-	if self:removed(face,x,y) then return Grid.All end
-	local id,bit=Grid.address(face,x,y)
+function State:removed(face,x,y)
+	return isRemoved(self,Grid.address(face,x,y))
+end
+
+local function maskAt(self,id,bit)
+	if isRemoved(self,id,bit) then return Grid.All end
 	return self.partial[id] and self.partial[id][bit] or 0
 end
 
+function State:mask(face,x,y)
+	return maskAt(self,Grid.address(face,x,y))
+end
+
+-- The prior mask lets bulk restoration publish only new bits without looking up the cell twice.
 function State:cover(face,x,y,mask)
-	local before=self:mask(face,x,y)
+	local id,bit=Grid.address(face,x,y)
+	local before=maskAt(self,id,bit)
 	local after=bit32.bor(before,mask)
-	if before==after then return 0 end
+	if before==after then return 0,before end
 	local added=Grid.pop(after)-Grid.pop(before)
 	self.coverage+=added/16
-	local id,bit = Grid.address(face,x,y)
+	-- Updating an existing partial cell needs no chunk removal or reallocation.
+	if before~=0 and after~=Grid.All then
+		self.partial[id][bit]=after
+		return added,before
+	end
 	if before~=0 then
 		self.partial[id][bit]=nil
 		self.partialCounts[id]-=1
@@ -38,14 +50,14 @@ function State:cover(face,x,y,mask)
 		chunk[bit]=after
 		self.partialCounts[id]=(self.partialCounts[id] or 0)+1
 		self.partialTotal+=1
-		return added
+		return added,before
 	end
 	local data = self.chunks[id]
 	if not data then data=buffer.create(Config.ChunkCells^2/8); self.chunks[id]=data end
 	local offset = math.floor(bit/8)
 	buffer.writeu8(data,offset,bit32.bor(buffer.readu8(data,offset),2^(bit%8)))
 	self.counts[id] = (self.counts[id] or 0)+1
-	return added
+	return added,before
 end
 
 function State:remove(face,x,y)
