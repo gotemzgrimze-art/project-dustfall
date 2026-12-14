@@ -605,11 +605,15 @@ print("PASS: actual avatar bridge retains avatar idle, switches walk/run/jump/fa
 parts.append(r'''
 -- Production client sender with virtual raw input and RemoteEvent capture.
 local scripts=a.PlayerScripts
-scripts.properties.PlayerModule="PlayerModule"
 local raw=Vector3.zero
-modules.PlayerModule={GetControls=function()
- return {GetMoveVector=function() return raw end}
-end}
+Enum.UserInputType={Gamepad1="Gamepad1"}
+local keys={}
+local userInput=services.UserInputService
+userInput.TouchStarted=signal()
+userInput.TouchMoved=signal()
+userInput.TouchEnded=signal()
+function userInput:IsKeyDown(key) return keys[key]==true end
+services.StarterPlayer=Instance.new("StarterPlayer")
 Enum.RenderPriority={Camera={Value=200}}
 local sendFrame
 function services.RunService:BindToRenderStep(_,_,callback) sendFrame=callback end
@@ -622,10 +626,46 @@ local sent={}
 local moveRemote={FireServer=function(_,name,value) table.insert(sent,{name,value}) end}
 animationRoot:SetAttribute("PlanetControllerReady",true)
 ''')
+module('moon/client','PlanetMoveInput')
 source=(root/'src/moon/client/PlanetMovementController.luau').read_text()
 parts.append('local inputClient=(function()\n'+source+'\nend)()')
 parts.append(r'''
-inputClient.start({step=function() end},moveRemote)
+assert(not scripts:FindFirstChild("PlayerModule"))
+assert(inputClient.start({step=function() end},moveRemote)==true and sendFrame)
+keys.W=true;sendFrame(.001)
+assert(#sent==1 and sent[1][2].Magnitude>.99,"No PlayerModule: W failed")
+keys.W=false;sendFrame(.001)
+assert(#sent==2 and sent[2][2].Magnitude==0)
+local candidate=Instance.new("ModuleScript"); candidate.Name="PlayerModule"
+modules[candidate]={ControlModule={Enabled=true}} -- Modern API has no GetControls.
+candidate.Parent=scripts;advance(.6);sendFrame(.001);advance(.01)
+workspace.CurrentCamera.ViewportSize=Vector2.new(800,600)
+local finger={Position=vec(80,300,0)}
+userInput.TouchStarted:Fire(finger,false)
+finger.Position=vec(110,300,0);userInput.TouchMoved:Fire(finger);sendFrame(.001)
+assert(math.abs(sent[#sent][2].Magnitude-.5)<1e-6,"Missing GetControls: touch drag failed")
+userInput.TouchEnded:Fire(finger);sendFrame(.001)
+assert(sent[#sent][2].Magnitude==0)
+userInput.GamepadEnabled=true
+function userInput:GetGamepadState() return {{KeyCode=Enum.KeyCode.Thumbstick1,Position=vec(.6,0,0)}} end
+sendFrame(.001);assert(math.abs(sent[#sent][2].Magnitude-.6)<1e-6)
+userInput.GamepadEnabled=false;sendFrame(.001)
+local contexts=Instance.new("Folder");contexts.Name="InputContexts";contexts.Parent=a
+local context=Instance.new("InputContext");context.Name="CharacterContext";context.Enabled=true;context.Parent=contexts
+local action=Instance.new("InputAction");action.Name="MoveAction";action.Enabled=true
+Enum.InputActionType={Direction2D="Direction2D"};action.Type=Enum.InputActionType.Direction2D
+function action:GetState() return Vector2.new(0,.75) end
+action.Parent=context;advance(.6);sendFrame(.001)
+assert((sent[#sent][2]-modules.PlanetSurfaceUtilities.forward(workspace.CurrentCamera.CFrame.LookVector,modules.PlanetSurfaceUtilities.up(animationRoot.Position))*.75).Magnitude<1e-6)
+contexts:Destroy();candidate:Destroy()
+local legacy=Instance.new("ModuleScript"); legacy.Name="PlayerModule";legacy.Parent=scripts
+modules[legacy]={GetControls=function() task.wait(.2);return {GetMoveVector=function() return raw end} end}
+advance(.6);sendFrame(.001)
+keys.D=true;advance(.05);sendFrame(.001)
+assert(sent[#sent][2].Magnitude>.99,"Delayed GetControls blocked fallback")
+keys.D=false;advance(.3);sendFrame(.001)
+table.clear(sent)
+print("PASS: missing PlayerModule, missing GetControls, native MoveAction, keyboard, touch, gamepad and delayed legacy controls")
 raw=vec(.4,0,0);sendFrame(.001)
 assert(#sent==1 and math.abs(sent[1][2].Magnitude-.4)<1e-6)
 raw=Vector3.zero;sendFrame(.001)

@@ -8,7 +8,7 @@ local shared = ReplicatedStorage:WaitForChild("Dustfall")
 local Config = require(shared.Config)
 local Math = require(shared.PlanetMath)
 local remote = shared:WaitForChild("MovementInput")
-local controls = require(player.PlayerScripts:WaitForChild("PlayerModule")):GetControls()
+local readMovement = require(script.Parent.PlanetMoveInput).start(player)
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "DustfallMovementHUD"
@@ -119,7 +119,7 @@ RunService:BindToRenderStep("DustfallMovement", Enum.RenderPriority.Camera.Value
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.CFrame = CFrame.lookAt(cameraPosition,focus,viewUp)
 	camera.Focus = CFrame.new(focus)
-	local move = controls:GetMoveVector()
+	local move = readMovement()
 	local worldMove = right*move.X-forward*move.Z
 	if UserInputService:GetFocusedTextBox() then worldMove = Vector3.zero end
 	inputClock += dt

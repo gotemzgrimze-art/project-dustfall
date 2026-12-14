@@ -42,8 +42,7 @@ end)
 local remote = Shared:WaitForChild("PlanetInput")
 local Camera = require(script.Parent.PlanetCameraController)
 Camera.start()
-require(script.Parent.PlanetMovementController).start(Camera,remote)
-welcome.controllersReady=true
+welcome.controllersReady = require(script.Parent.PlanetMovementController).start(Camera,remote)
 
 if RunService:IsStudio() and Config.StudioDiagnostics then
 	hud:checkpoints(remote)

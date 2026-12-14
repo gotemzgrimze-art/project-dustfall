@@ -11,7 +11,8 @@ local studio = RunService:IsStudio()
 
 function Movement.start(cameraController,remote)
 	local player = Players.LocalPlayer
-	local controls = require(player.PlayerScripts:WaitForChild("PlayerModule")):GetControls()
+	local readMovement = require(script.Parent.PlanetMoveInput).start(player)
+	readMovement() -- Verify the input reader before publishing controller readiness.
 	local jumpHeld,focused = false,true
 	local elapsed,lastMovement = 0,Vector3.zero
 	local diagnosedRoot
@@ -63,13 +64,13 @@ function Movement.start(cameraController,remote)
 		local up = Surface.up(root.Position)
 		local forward = Surface.forward(camera.CFrame.LookVector,up)
 		local right = forward:Cross(up).Unit
-		local input = controls:GetMoveVector()
+		local input = readMovement()
 		if studio and diagnosedRoot~=root then
 			diagnosedRoot=root
 			character:SetAttribute("StudioAvatarControlsAt",workspace:GetServerTimeNow())
 		end
 		local movement = right*input.X-forward*input.Z
-		if Input:GetFocusedTextBox() or not focused or movement.Magnitude<0.035 then movement=Vector3.zero end
+		if Input:GetFocusedTextBox() or Gui.MenuIsOpen or not focused or movement.Magnitude<0.035 then movement=Vector3.zero end
 		elapsed += dt
 		local moving=movement.Magnitude>0
 		local wasMoving=lastMovement.Magnitude>0
@@ -78,6 +79,7 @@ function Movement.start(cameraController,remote)
 		elapsed,lastMovement=0,movement
 		remote:FireServer("Move",movement)
 	end)
+	return true
 end
 
 return Movement

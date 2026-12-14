@@ -36,6 +36,8 @@ lines = [
     ' local object = Instance.new(class); object.Name = name; object.Source = source; object.Parent = parent',
     'end',
 ]
+move_input = (ROOT / "src/moon/client/PlanetMoveInput.luau").read_text()
+lines.append(f'install(client, "ModuleScript", "PlanetMoveInput", {quote(move_input)})')
 for directory, parent in [("shared", "shared"), ("server", "server"), ("client", "client")]:
     for path in sorted((ROOT / "src" / directory).glob("*.luau")):
         name = path.stem
