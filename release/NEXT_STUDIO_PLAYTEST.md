@@ -9,7 +9,7 @@ Run these commands in PowerShell from a folder where `dustfall-studio-playtest` 
 ```powershell
 git clone --branch feature/owner-admin-panel https://github.com/gotemzgrimze-art/project-dustfall.git dustfall-studio-playtest
 Set-Location dustfall-studio-playtest
-$revision = "63f5d3a640bbd4c636dd7e9c6da5ccdeb01759c2"
+$revision = "2907b6ed70a5763419a45d30c24f2b854d3a082d"
 git switch --detach $revision
 if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -ne $revision) { throw "Wrong gameplay revision" }
 if (git status --porcelain) { throw "Expected a clean checkout" }
@@ -25,6 +25,8 @@ Press **F7** inside Play to cycle **Movement → Dust → Hidden**. The overlay 
 
 ## 1. Time reset and recovery
 
+On the first spawn and after each reset, record the first visible frame and F7 ground distance, motion and recovery count. With a nearly level starter hit, expect contact from the first controller frame and no initial drop animation. Record any dip below rock, sustained sliding or extra recovery. The dust itself is a visual layer. Repeat with a saved base and R6 and R15 avatars.
+
 - Reset using the Roblox menu, then separately trigger an ordinary death from the **server** Command Bar during Play with `game:GetService("Players"):GetPlayers()[1].Character:FindFirstChildOfClass("Humanoid").Health = 0`. Run each case twice. Filter **View → Output** for `[Dustfall respawn` and capture the server and client lines for the same UserId. The trace measures the request, CharacterAdded, the engine return, rig readiness, radial attachment, first camera/input frame, vacuum restoration and observed playability. The client samples final readiness in the existing UI loop, so a small interval is expected between readiness and the final line. The intentional death delay is zero. Measure the first playable frame against the 2–3 second target on a healthy connection.
 - On reset, repeat once during vacuuming and once while equipping an owned upgrade. Verify one vacuum, one movement controller, one gravity force, responsive camera/input and current equipment. Record Coins, Dust, XP and one distinct cleared trail before reset, then confirm all four afterward. A legitimate equipment transaction may finish while the character is absent.
 - Compare reset and death logs stage by stage. Roblox's reset can invalidate cached avatar appearance, so an engine loading interval can differ from ordinary death. Keep the full timing log when either case is slow. [Roblox Player loading order](https://create.roblox.com/docs/reference/engine/classes/Player#LoadCharacterAsync)
@@ -38,6 +40,8 @@ Press **F7** inside Play to cycle **Movement → Dust → Hidden**. The overlay 
 - Compare the same run with zero added delay and **50 ms inbound plus 50 ms outbound**, then optionally add jitter. In Studio, use **Test → Device Simulator → Network**, set the values and select **Apply**. Record the settings and measured ping. F7 shows sampled input and speed, physics owner, recovery count, and client frame interval. Record the key release and the stop together to measure response time. [Roblox Network Simulator](https://create.roblox.com/docs/studio/network-simulator)
 
 ## 3. Check animations
+
+Jump at the equator and at the starter cap. Compare the F7 state to the apex, then descend, land and walk off an uphill ledge. The ascent state should persist while moving outward after a jump. A ledge departure alone should show freefall. Check the actual clips as well as the state names.
 
 Stand still, move with a partial stick if available, walk at full input, jump and land. Turn while vacuuming and reset during suction. Repeat with compatible R6 and R15 avatars if available. Expected behavior is idle at rest, walk/run at the corresponding speed, jump and fall in the air, then a transition back to grounded motion. Old tracks should disappear on reset. Keep any animation asset or Animator errors from Output. Check that a delayed avatar animation load recovers and that switching cameras while moving does not leave stale input.
 
@@ -53,7 +57,12 @@ For a second visual pass, test the wedge fallback in an isolated copy where Robl
 
 Use the same isolated test experience, account and Studio test store. Record Coins, stored Dust, Clean Score and the location of a distinctive curve across a chunk border. Check F7 Dust for the last save status and profile size. Stop Play, allow the save to finish, then start Play again. Return to the same location. The cut should match and the scores and inventory should reload. If this test profile already has an older square clearing, confirm it is still present. Recheck overlapping passes, then sell and verify the usual 1:1 Coins conversion. An old empty strip should not award Dust or XP again.
 
-## 6. Capture a useful bug report
+## 6. Verify mobile controls and synchronization
+
+- In Device Emulator and on a phone, try portrait and landscape at minimum, default and maximum UI scale. Expand navigation, collapse the tutorial, hold Clean, drag off the button and release. Repeat with a second finger steering. Verify Sell, Jump and Roblox controls remain reachable and changing focus stops suction. Fill the final storage slot and check for one last collection effect.
+- During sustained vacuuming, add network delay, cross a chunk boundary and reset. Restore normal network settings and compare the visible trail to a rejoin. Capture any repeated snapshot warning, stalled redraw or duplicated feedback. Use the isolated save only. The [engineering review](ASTRA_63_ENGINEERING_REVIEW.md) lists the headless failure cases and residual limits.
+
+## 7. Capture a useful bug report
 
 - Include the gameplay commit, play mode, avatar rig, vacuum tier, region/checkpoint, renderer mode, network settings, and the brief action that reproduced it.
 - Open **View → Output** in Studio. Copy the first error, full stack trace and preceding warnings from the relevant client or server. **F9** opens the Developer Console for runtime logs and network data. [Roblox debugging](https://create.roblox.com/docs/studio/debugging)
