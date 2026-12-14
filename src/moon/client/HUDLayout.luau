@@ -2,8 +2,8 @@ local Layout={}
 
 -- Reserve room for either the wide row or the taller stacked layout.
 function Layout.fitScale(width,height,wanted)
-	local scale=math.min(wanted,width/280,height/310)
-	scale=math.min(scale,math.max(width/600,height/450))
+	local scale=math.min(wanted,width/320,height/310)
+	scale=math.min(scale,math.max(width/600,height/510))
 	return scale
 end
 
@@ -23,9 +23,14 @@ function Layout.calculate(width,height,touch,scale)
 	local storageWidth=math.min(244,width-margin*2)
 	local storageX=width-margin-storageWidth
 	local storageY=height-margin-84
-	local sellY=if touch then math.max(height-232,if width<600 then navY+58 else margin+122) else storageY-58
+	-- Keep room for one complete navigation row when the popup sits above Sell.
+	local popupY=navY+52
+	local sharedColumn=margin+150+8>storageX
+	local minActionY=if sharedColumn then popupY+68 elseif width<600 then navY+58 else navY
+	local sellY=if touch then math.max(height-232,minActionY) else storageY-58
+	local sellWidth=if touch then storageWidth-72 else storageWidth
 	local popupHeight=math.max(48,math.min(282,height-navY-64))
-	if margin+150>storageX then popupHeight=math.max(48,math.min(popupHeight,storageY-navY-52-margin)) end
+	if sharedColumn then popupHeight=math.min(popupHeight,sellY-popupY-8) end
 	return {
 		location={margin,margin,locationWidth,116},
 		coins={width-margin-coinsWidth,margin,coinsWidth,74},
@@ -35,12 +40,31 @@ function Layout.calculate(width,height,touch,scale)
 		map={margin+188,navY,48,48},
 		score={width-margin-coinsWidth,margin+80,coinsWidth,34},
 		radar=if not touch and width>=900 and height>=650 then {margin,height-margin-150,150,150} else nil,
-		navPopup={margin,navY+52,150,popupHeight},
+		navPopup={margin,popupY,150,popupHeight},
 		storage={storageX,storageY,storageWidth,84},
-		sell={storageX,sellY,storageWidth,48},
+		sell={storageX,sellY,sellWidth,48},
+		clean=if touch then {storageX+sellWidth+8,sellY,64,48} else nil,
 		menu={math.max(margin,(width-math.min(540,width-margin*2))/2),margin,math.min(540,width-margin*2),math.max(180,math.min(430,height-margin*2))},
 		collapsed=collapsed,
 	}
+end
+
+-- The welcome ScreenGui shares the safe insets but uses unscaled pixels.
+function Layout.tutorial(width,height,layout,scale,collapsed)
+	local actionX,actionY=layout.sell[1]*scale,layout.sell[2]*scale
+	local panelHeight=if collapsed then 52 else 192
+	local span=width
+	local bottom=height-8
+	if actionY<panelHeight+16 and actionX>=260 then
+		span=actionX
+	else
+		bottom=actionY-8
+	end
+	local panelScale=math.min(1,(bottom-8)/panelHeight)
+	local panelWidth=math.min(440,(span-24)/panelScale)
+	local x=(span-panelWidth*panelScale)/2
+	local y=math.min(height*.5,bottom-panelHeight*panelScale)
+	return {x,y,panelWidth,panelHeight},panelScale
 end
 
 return Layout

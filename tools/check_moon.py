@@ -253,13 +253,34 @@ for _,direction in {Vector3.yAxis,-Vector3.yAxis,Vector3.xAxis,-Vector3.xAxis,Ve
  local pivotOffset=CFrame.new(vec(1,2,3))
  local character={FindFirstChild=function() return root end,GetPivot=function() return root.CFrame*pivotOffset end}
  function character:PivotTo(target) root.CFrame=target*pivotOffset:Inverse() end
- local up=Spawn.place(character,3,direction)
+ local up,contact=Spawn.place(character,3,direction)
+ assert(contact==nil,"Explicit checkpoints must reacquire terrain after placement")
  local expected=Config.Center+direction*(modules.PlanetHeight.sample(direction)+5)
  assert((root.CFrame.Position-expected).Magnitude<1e-6)
  assert(root.CFrame.UpVector:Dot(direction)>.99999 and up:Dot(direction)>.99999)
  assert(root.AssemblyLinearVelocity.Magnitude==0 and root.AssemblyAngularVelocity.Magnitude==0)
 end
+do
+ local originalDirection,originalRay=Config.SpawnDirection,workspace.Raycast
+ local root={CFrame=CFrame.identity}
+ local character={FindFirstChild=function() return root end,GetPivot=function() return root.CFrame end}
+ function character:PivotTo(target) root.CFrame=target end
+ Config.SpawnDirection=vec(-1,-2,3).Unit
+ local up,hit=Spawn.place(character,3)
+ assert(hit and up:Dot(Config.SpawnDirection)>.99999)
+ local gap=(root.CFrame.Position-hit.Position):Dot(up)-3
+ assert(gap>0 and gap<Config.Movement.GroundMargin)
+ function workspace:Raycast(origin,delta)
+  local tilted=originalRay(self,origin,delta)
+  tilted.Normal=Vector3.xAxis
+  return tilted
+ end
+ local _,contact=Spawn.place(character,3)
+ assert(contact==nil and math.abs((root.CFrame.Position-hit.Position).Magnitude-5)<1e-6)
+ Config.SpawnDirection,workspace.Raycast=originalDirection,originalRay
+end
 Config.Center=center
+print("PASS: level starter uses sensed contact on a rotated Moon, uneven hits keep the original air clearance")
 print("PASS: actual spawn placement at eight directions with analytic surface hits and nonzero model pivot offset")
 function workspace:Raycast() return nil end
 workspace.CurrentCamera={}

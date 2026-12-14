@@ -74,6 +74,14 @@ local function assertReady(player)
 	assert(matchingChildren(root,"RadialGravityAttachment")==1)
 	assert(matchingChildren(character.Humanoid,"Animator")==1)
 	assert((root.Position-config.Center).Unit:Dot(root.CFrame.UpVector)>.99,"Misaligned respawn")
+	local manager=character.PlanetLocomotion
+	local sensor=root.PlanetGroundSensor
+	local clearance=(root.Position-config.Center).Magnitude-config.Radius-manager.PlanetGround.GroundOffset
+	assert(clearance>0 and clearance<config.Movement.GroundMargin,"Spawn starts outside ground acquisition range")
+	assert(root.CanCollide and not root.Anchored and manager.ActiveController==manager.PlanetGround)
+	assert(sensor.SensedPart==workspace.Terrain and sensor.SensedMaterial==Enum.Material.Rock)
+	assert((sensor.HitFrame.Position-config.Center-config.SpawnDirection.Unit*config.Radius).Magnitude<1e-5)
+	assert(root:GetAttribute("Grounded") and root:GetAttribute("PlanetMotion")=="Running")
 	return character,root
 end
 
@@ -139,7 +147,13 @@ for _,lateHumanoid in {true,false} do
 end
 print("PASS: delayed Humanoid and delayed root each attach on the original avatar")
 
-local partialPlayer,partialCounters = playerWithLoader(function(player) present(player,rig(true,true)) end)
+local partialPlayer,partialCounters = playerWithLoader(function(player)
+	local character=rig(true,true)
+	character.HumanoidRootPart.CanCollide=false
+	local torso=Instance.new("Part")
+	torso.Name,torso.CanCollide,torso.Parent="Torso",true,character
+	present(player,character)
+end)
 local failedAttempts=0
 Spawn.place=function(character,...)
 	if character==partialPlayer.Character and failedAttempts==0 then
@@ -154,8 +168,11 @@ local partialCharacter=partialPlayer.Character
 assertDetached(partialCharacter)
 assert(failedAttempts==1 and partialPlayer:GetAttribute("AvatarStartupStatus")=="Recovering")
 assert(not partialCharacter.HumanoidRootPart.Anchored and partialCharacter.Humanoid.EvaluateStateMachine and partialCharacter.Humanoid.AutoRotate)
+assert(partialCharacter.Torso.CanCollide and not partialCharacter.HumanoidRootPart.CanCollide)
+assert(partialCharacter.HumanoidRootPart.CustomPhysicalProperties==nil)
 advance(.65)
 assertReady(partialPlayer)
+assert(not partialCharacter.Torso.CanCollide)
 assert(partialCounters.calls==1 and partialPlayer.Character==partialCharacter)
 leave(partialPlayer)
 Spawn.place=originalPlace

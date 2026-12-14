@@ -331,7 +331,7 @@ Glass.progress=function(parent,name)
  local track=Instance.new("Frame");track.Name=name;track.Parent=parent;return function() end
 end
 local panelButton=Glass.button
-Glass.button=function(...) local button=panelButton(...);return button,function() end end
+Glass.button=function(...) local button=panelButton(...);button.InputBegan=signal();return button,function() end end
 Theme.duration=function() return 0 end
 Theme.Animation={Menu=.2}
 Theme.preferences=function() return {reducedMotion=false,simple=false,transparency=1} end
@@ -350,7 +350,29 @@ local playerGui=Instance.new("PlayerGui");playerGui.Name="PlayerGui";playerGui.P
 ''')
 module('moon/client','LiquidGlassHUD')
 parts.append(r'''
+services.UserInputService.TouchEnabled=true
 local shell=modules.LiquidGlassHUD.get()
+local current=a.Character:FindFirstChildOfClass("Tool")
+if not current then current=Instance.new("Tool");current:SetAttribute("DustfallVacuum",true);current.Parent=a.Character end
+local starts,stops=0,0
+function current:Activate() starts+=1 end
+function current:Deactivate() stops+=1 end
+local finger=Instance.new("InputObject")
+finger.UserInputType=Enum.UserInputType.Touch
+assert(shell.clean.Visible)
+for _,state in {Enum.UserInputState.End,Enum.UserInputState.Cancel} do
+ finger.UserInputState=Enum.UserInputState.Begin
+ shell.clean.InputBegan:Fire(finger)
+ shell.clean.InputBegan:Fire(finger)
+ assert(starts==stops+1)
+ finger.UserInputState=state
+ finger:GetPropertyChangedSignal("UserInputState"):Fire()
+ assert(starts==stops)
+end
+shell.clean.InputBegan:Fire(finger)
+services.UserInputService.WindowFocusReleased:Fire()
+assert(starts==3 and stops==3)
+print("PASS: touch Clean activates one equipped tool and releases on end, cancel and focus loss")
 assert(menuMusic.SoundGroup.Volume==.8 and motorAudio.SoundGroup.Volume==1)
 modules.ClientPreferences.set("MusicVolume",.4)
 modules.ClientPreferences.set("EffectsVolume",.6)

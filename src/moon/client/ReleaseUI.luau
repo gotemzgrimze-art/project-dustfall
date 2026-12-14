@@ -4,6 +4,7 @@ local Input=game:GetService("UserInputService")
 local studio=game:GetService("RunService"):IsStudio()
 local Glass=require(script.Parent.GlassComponents)
 local Theme=require(script.Parent.LiquidGlassTheme)
+local Layout=require(script.Parent.HUDLayout)
 local UI={}
 local titles={"Equip your vacuum","Clean 10 Dust","Sell your dust","Construct your base","Explore and progress"}
 local tips={
@@ -91,6 +92,8 @@ function UI:attach(hud)
  local shared=game:GetService("ReplicatedStorage").DustfallVacuum
  local panel=Glass.panel(self.root,"Tutorial",UDim2.new(.9,0,0,192),UDim2.new(.05,0,.55,0))
  panel.Visible=false;self.tutorial=panel
+ local panelScale=Instance.new("UIScale")
+ panelScale.Parent=panel
  local title=Glass.button(panel,"CollapseTutorial","",UDim2.new(1,-20,0,44),UDim2.fromOffset(10,4))
  title.TextSize=15
  local body=Glass.text(panel,"Instruction","",UDim2.new(1,-32,0,84),UDim2.fromOffset(16,52),14)
@@ -239,12 +242,14 @@ function UI:attach(hud)
    end
    end
    local step=player:GetAttribute("TutorialStep")
-   panel.Visible=self.loaded==true and step~=nil and step<6 and hud.selected==nil
-   local width=math.max(220,math.min(440,self.root.AbsoluteSize.X-24))
-   panel.Size=UDim2.fromOffset(width,if collapsed then 52 else 192)
-   local panelHeight=if collapsed then 52 else 192
-   local top=math.max(8,math.min(self.root.AbsoluteSize.Y-panelHeight-8,self.root.AbsoluteSize.Y*.5))
-   panel.Position=UDim2.new(.5,-width/2,0,top)
+   panel.Visible=self.loaded==true and step~=nil and step<6 and hud.selected==nil and hud.layout~=nil and not (hud.navExpanded and hud.layout.collapsed)
+   if panel.Visible then
+    local size=self.root.AbsoluteSize
+    local rect,scale=Layout.tutorial(size.X,size.Y,hud.layout,hud.interfaceScale.Scale,collapsed)
+    panelScale.Scale=scale
+    panel.Size=UDim2.fromOffset(rect[3],rect[4])
+    panel.Position=UDim2.fromOffset(rect[1],rect[2])
+   end
    body.Visible,guide.Visible,skip.Visible=not collapsed,not collapsed,not collapsed
    if step and step<6 then
     title.Text=step.." / 5 · "..titles[step]..(if collapsed then "  +" else "  −")

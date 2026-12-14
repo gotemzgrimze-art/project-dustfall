@@ -81,9 +81,7 @@ Actions:BindAction("DustfallVacuumHold",function(_,state)
   if boundTool and not Input:GetFocusedTextBox() then held=true;intent:FireServer(true) end
  elseif state==Enum.UserInputState.End or state==Enum.UserInputState.Cancel then stop() end
  return Enum.ContextActionResult.Sink
-end,true,Enum.KeyCode.ButtonR2)
-Actions:SetTitle("DustfallVacuumHold","Clean")
-Actions:SetPosition("DustfallVacuumHold",UDim2.new(1,-76,1,-220))
+end,false,Enum.KeyCode.ButtonR2) -- The HUD owns the touch button beside Sell.
 local characterConnections={}
 local function watchCharacter(character)
 	bind(nil)
@@ -189,7 +187,6 @@ local function applyCosmeticEffect(model,id,setting)
 end
 
 local elapsed=0
-local styledTouchButton
 RunService.Heartbeat:Connect(function(dt)
 	elapsed+=dt
 	if elapsed<.2 then return end
@@ -197,19 +194,6 @@ RunService.Heartbeat:Connect(function(dt)
 	local mine=player.Character and player.Character:FindFirstChildOfClass("Tool")
 	if mine and not isVacuum(mine) then mine=nil end
 	bind(mine)
-	local touchButton=Actions:GetButton("DustfallVacuumHold")
-	if touchButton then
-		touchButton.Visible=mine~=nil
-		if touchButton~=styledTouchButton then
-			local scripts=player:FindFirstChild("PlayerScripts")
-			local moon=scripts and scripts:FindFirstChild("MoonRuntime")
-			local glass=moon and moon:FindFirstChild("GlassComponents")
-			if glass then
-				require(glass).touchButton(touchButton)
-				styledTouchButton=touchButton
-			end
-		end
-	end
 	if held and mine then intent:FireServer(true) end
 	local seen={}
 	for _,owner in Players:GetPlayers() do
@@ -261,7 +245,7 @@ RunService.PreSimulation:Connect(function(dt)
 			local confirmed=tool:GetAttribute("CollectionPulse")
 			if confirmed~=record.lastPulse then
 				record.lastPulse=confirmed
-				if active and confirmed then
+				if confirmed then -- A final pickup can replicate alongside a full tank or release.
 					record.model.emitter:Emit(math.max(1,math.floor(record.model.emitter.Rate*.15)))
 					if record.owner==player and AudioConfig.Dust_Collect and AudioConfig.Dust_Collect~="" and os.clock()-lastCollectSound>.65 then
 						lastCollectSound=os.clock()
@@ -281,6 +265,8 @@ RunService.PreSimulation:Connect(function(dt)
 		end
 		if active~=record.model.wasActive then
 			local oneShot=if active then record.model.startSound else record.model.stopSound
+			local previous=if active then record.model.stopSound else record.model.startSound
+			if previous then previous:Stop() end
 			if oneShot then oneShot:Play() end
 			record.model.wasActive=active
 		end

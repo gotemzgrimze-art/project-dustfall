@@ -23,6 +23,8 @@ local intent=Instance.new("RemoteEvent"); intent.Name="VacuumIntent"; intent.Par
 local activations=0
 intent.OnServerEvent:Connect(function(_,active) if active then activations+=1 end end)
 modules.VacuumConfig.SuctionSoundId="test-fixture://suction"
+modules.EquipmentDefinitions.ById.MK1.Sound.StartId="test-fixture://start"
+modules.EquipmentDefinitions.ById.MK1.Sound.StopId="test-fixture://stop"
 local tool=Instance.new("Tool"); tool:SetAttribute("DustfallVacuumMK1",true)
 local handle=Instance.new("Part"); handle.Name="Handle"; handle.Parent=tool
 local nozzle=Instance.new("Attachment"); nozzle.Name="VacuumNozzle"; nozzle.Parent=handle
@@ -54,12 +56,29 @@ assert(sound and not sound.IsPlaying)
 tool:SetAttribute("SuctionActive",true)
 tool.Activated:Fire(); frames(.02)
 assert(sound.IsPlaying and activations>0)
+local startCue,stopCue
+for _,child in nozzle:GetChildren() do
+ if child:IsA("Sound") then
+  if child.SoundId=="test-fixture://start" then startCue=child end
+  if child.SoundId=="test-fixture://stop" then stopCue=child end
+ end
+end
+assert(startCue.IsPlaying and not stopCue.IsPlaying)
 local stream=handle.SuctionParticleOrigin:FindFirstChildOfClass("ParticleEmitter")
 assert(not stream.Enabled and (stream.Emitted or 0)==0)
 tool:SetAttribute("CollectionPulse",1); frames(.02)
 assert(stream.Emitted>0)
 local particles=stream.Emitted; frames(.02)
 assert(stream.Emitted==particles,"No second burst for the same confirmed collection")
+owner:SetAttribute("DustCapacity",30);owner:SetAttribute("Dust",30)
+tool:SetAttribute("SuctionActive",false);tool:SetAttribute("CollectionPulse",2);frames(.02)
+assert(stopCue.IsPlaying and not startCue.IsPlaying)
+assert(stream.Emitted>particles and not sound.IsPlaying,"Final confirmed pickup must be visible after suction shuts off")
+particles=stream.Emitted;frames(.02)
+assert(stream.Emitted==particles)
+owner:SetAttribute("Dust",0);tool:SetAttribute("SuctionActive",true);frames(.02)
+assert(sound.IsPlaying and startCue.IsPlaying and not stopCue.IsPlaying)
+print("PASS: confirmed final pickup survives full storage shutoff, rapid reversal cancels the opposite cue")
 tool.Deactivated:Fire()
 assert(not sound.IsPlaying,"Release must stop audio before waiting for a server echo")
 frames(.02); assert(not sound.IsPlaying)

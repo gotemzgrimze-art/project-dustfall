@@ -13,11 +13,37 @@ local player=Players.LocalPlayer
 local events=Shared:WaitForChild("DustChanges")
 local snapshot=Shared:WaitForChild("DustSnapshot")
 local intent=Shared:WaitForChild("DebugClean")
-local pending={}
 local renderer
-local latestRestored,drain
-local resync=false
-local lastSnapshot=-math.huge
+-- The server advances one version per record, including silent construction.
+-- Keep a bounded suffix indexed by the version *before* each batch. Never
+-- forget the highest version seen, even when a batch cannot fit in memory.
+local MAX_PENDING_RECORDS=1024
+local pending,order={},{}
+local head,tail=1,1
+local pendingCount,highestSeen=0,0
+local function needsSnapshot()
+	return not renderer or renderer.state.version<highestSeen
+end
+
+local function queueBatch(version,cells)
+	local count=#cells
+	local base=version-count
+	highestSeen=math.max(highestSeen,version)
+	if count==0 or count>MAX_PENDING_RECORDS or pending[base] then return end
+	-- Evict only the oldest batches. A full queue must still retain the
+	-- complete tail received while a fresh snapshot is in flight.
+	while pendingCount+count>MAX_PENDING_RECORDS do
+		local oldest=order[head]
+		pendingCount-=#pending[oldest]
+		pending[oldest]=nil
+		head=head%MAX_PENDING_RECORDS+1
+	end
+	order[tail]=base
+	tail=tail%MAX_PENDING_RECORDS+1
+	pending[base]=cells
+	pendingCount+=count
+end
+
 local function quality()
 	local moon=player:FindFirstChild("PlayerScripts")
 	moon=moon and moon:FindFirstChild("MoonRuntime")
@@ -28,11 +54,11 @@ local function quality()
 end
 
 local function changes(version,cells,silent)
-	if not renderer or resync then table.insert(pending,{version,cells,silent}); return end
+	if renderer and version<=renderer.state.version then return end
+	if needsSnapshot() then queueBatch(version,cells); return end
 	local applied,changed=Renderer.changes(renderer,version,cells)
-	if not applied then resync=true; table.insert(pending,{version,cells,silent}); return end
-	if not changed then return end
-	if silent then return end
+	if not applied then queueBatch(version,cells); return end
+	if not changed or silent then return end
 	local setting=quality()
 	local limit=if setting=="Low" then 2 elseif setting=="High" then 8 else 4
 	local emitted=0
@@ -80,39 +106,59 @@ local function changes(version,cells,silent)
 	end
 end
 events.OnClientEvent:Connect(changes)
--- Compact restored masks replace the logical snapshot; never erase newer deltas.
+-- Both the RPC and the profile restore can finish first. Install a snapshot
+-- only if it covers every gap, including discarded batches. Merge the exact
+-- contiguous tail before publishing the state, without replaying old effects.
+local function installSnapshot(data)
+	if type(data)~="table" then return end
+	local version=data.version
+	if type(version)~="number" or version<0 or version%1~=0 then return end
+	if renderer and (version<renderer.state.version or (version==renderer.state.version and not needsSnapshot())) then return end
+	while version<highestSeen do
+		local cells=pending[version]
+		if not cells then return end
+		version+=#cells
+	end
+	local ok,state=pcall(State.fromSnapshot,data)
+	if not ok then return end
+	while state.version<highestSeen do
+		local cells=pending[state.version]
+		Grid.eachChange(cells,function(face,x,y,mask) state:cover(face,x,y,mask) end)
+		state.version+=#cells
+	end
+	table.clear(pending)
+	table.clear(order)
+	head,tail,pendingCount=1,1,0
+	if renderer then
+		renderer.state=state
+		for face=1,6 do renderer.dirty[face]=true end
+	else
+		renderer=Renderer.new(state)
+	end
+end
+
 task.spawn(function()
- local restored=Shared:WaitForChild("DustRestored")
- restored.OnClientEvent:Connect(function(snapshotData)
-  if not renderer then
-   if not latestRestored or snapshotData.version>latestRestored.version then latestRestored=snapshotData end
-  elseif snapshotData.version>=renderer.state.version then
-   renderer.state=State.fromSnapshot(snapshotData)
-   for face=1,6 do renderer.dirty[face]=true end
-   resync=false
-   if drain then drain() end
-  end
- end)
+	Shared:WaitForChild("DustRestored").OnClientEvent:Connect(installSnapshot)
 end)
-local function getSnapshot()
+
+local lastSnapshot=-math.huge
+local requesting=false
+local function requestSnapshot()
+	if requesting or not needsSnapshot() or os.clock()-lastSnapshot<5.1 then return end
+	requesting=true
 	lastSnapshot=os.clock()
-	local ok,data=pcall(function() return snapshot:InvokeServer() end)
-	if ok and data then return data end
-	warn("Dustfall: dust snapshot unavailable; retrying without resetting progress")
-	return nil
+	-- A slow RPC must not block a push restore or the existing render loop.
+	task.spawn(function()
+		local ok,data=pcall(function() return snapshot:InvokeServer() end)
+		requesting=false
+		if ok and data then installSnapshot(data) end
+		if needsSnapshot() then warn("Dustfall: dust snapshot unavailable or behind, retrying") end
+	end)
 end
-local data=getSnapshot()
-while not data do task.wait(5.1); data=getSnapshot() end
-if latestRestored and latestRestored.version>data.version then data=latestRestored end
-renderer=Renderer.new(State.fromSnapshot(data))
-latestRestored,data=nil,nil
-resync=false
-drain=function()
-	local queued=pending
-	pending={}
-	for _,event in queued do changes(event[1],event[2],event[3]) end
+while not renderer do
+	requestSnapshot()
+	task.wait(.1)
 end
-drain()
 
 local moonRuntime=player.PlayerScripts:WaitForChild("MoonRuntime")
 local hud=require(moonRuntime:WaitForChild("LiquidGlassHUD")).get()
@@ -146,15 +192,7 @@ local built={}
 local lastFace=0
 local priorNear={}
 while gui.Parent do
-	if resync and os.clock()-lastSnapshot>=5.1 then
-		local refreshed=getSnapshot()
-		if refreshed and refreshed.version>=renderer.state.version then
-			renderer.state=State.fromSnapshot(refreshed)
-			for face=1,6 do renderer.dirty[face]=true end
-			resync=false
-			drain()
-		end
-	end
+	requestSnapshot()
 	local character=player.Character
 	local root=character and character:FindFirstChild("HumanoidRootPart")
 	local focus=root and root.Position

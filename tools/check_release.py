@@ -105,13 +105,14 @@ local function print(message)
  if message:find("[Dustfall respawn ",1,true)==1 then table.insert(respawnReports,message) else nativePrint(message) end
 end
 ''')
+module('moon/client','HUDLayout')
 module('moon/client','ReleaseUI')
 parts.append(r'''
 local guest=newPlayer(7001,0);Players.LocalPlayer=guest
 local pg=Instance.new('PlayerGui');pg.Name='PlayerGui';pg.Parent=guest
 local root=guest.Character.HumanoidRootPart
 local waypoint={set=function(self,name,position) self.active={Name=name,Position=position} end,clear=function(self) self.active=nil end}
-local hud={selected=nil,map={waypoint=waypoint},notifyBase=function(self,text) self.message=text end}
+local hud={selected=nil,layout=modules.HUDLayout.calculate(360,640,true,1),interfaceScale={Scale=1},map={waypoint=waypoint},notifyBase=function(self,text) self.message=text end}
 local welcome=modules.ReleaseUI.loading();welcome.root.AbsoluteSize=vec(360,640,0);welcome:attach(hud)
 advance(.1)
 assert(not welcome.loaded and welcome.status.Text:find('saved progress',1,true))

@@ -75,6 +75,56 @@ assert(#folder:GetDescendants()>4)
 fallback:Destroy()
 print("PASS: actual mesh/fallback topology removes coarse and fine cells independently; duplicate removal is safe; 21k triangles split into bounded meshes")
 
+-- Exhaust the actual incremental topology guard. The edit that cannot fit
+-- must still reach logical state and request a replacement face.
+do
+ local crowded=Renderer.new(State.new())
+ task.spawn(function() crowded.faces[3]=assert(Backend.mesh({quad(0,0,512)},crowded.folder)) end)
+ advance(.01)
+ local mesh=crowded.folder:GetChildren()[1].Mesh
+ for n=0,4095 do
+  local x,y=(n%64)*8,math.floor(n/64)*8
+  assert(Renderer.changes(crowded,n+1,{{3,x,y}}))
+  assert(crowded.state:removed(3,x,y))
+  if crowded.dirty[3] then break end
+ end
+ assert(crowded.dirty[3] and mesh.liveFaces<20000 and mesh.nextVertex<60000)
+ local built=false
+ task.spawn(function() built=Renderer.face(crowded,3,nil) end)
+ advance(3)
+ assert(built and mesh.destroyed and crowded.mesh)
+ print("PASS: incremental mesh requested rebuild after",crowded.state.version,"updates at",mesh.liveFaces,"faces and",mesh.nextVertex,"vertices")
+ crowded.faces[3]:Destroy()
+ crowded.folder:Destroy()
+end
+
+-- Lose the native allocation budget on the second batch. The first staged
+-- part and mesh must be released before the fallback takes over.
+do
+ local limited=Renderer.new(State.new())
+ local start=#meshObjects
+ local allocate=AssetService.CreateEditableMesh
+ local attempts=0
+ function AssetService:CreateEditableMesh()
+  attempts+=1
+  if attempts==2 then return nil end
+  return allocate(self)
+ end
+ local built=false
+ task.spawn(function() built=Renderer.face(limited,3,nil) end)
+ advance(3)
+ AssetService.CreateEditableMesh=allocate
+ assert(built and attempts==2 and not limited.mesh)
+ assert(#meshObjects==start+1 and meshObjects[start+1].destroyed)
+ assert(not limited.folder:FindFirstChildWhichIsA("MeshPart",true))
+ assert(limited.folder:FindFirstChildWhichIsA("WedgePart",true))
+ assert(Renderer.changes(limited,1,{{3,8,7}}) and limited.state:removed(3,8,7))
+ limited.faces[3]:Destroy()
+ assert(#limited.folder:GetDescendants()==0)
+ limited.folder:Destroy()
+ print("PASS: second mesh allocation failed, staged mesh released, wedge fallback accepted edits and tore down")
+end
+
 local renderer={state=State.new(),faces={},dirty={}}
 local visual=Index.new(function(q) return q end,function() end)
 visual:insert(quad(0,0,16))
@@ -173,6 +223,9 @@ for p in right do assert(left[p],"Left chunk is missing a shoulder vertex at the
 print("PASS: contour shoulder leaves a one-sample rock opening and agrees on both sides of a chunk seam")
 print("NOT TESTED: native rendered appearance, GPU updates, memory allocation limits, terrain seams or device frame rate")
 ''')
+client=(root/"src/dust/client/DustLayer.client.luau").read_text()
+parts.append(f"local function runDustClient()\n{client}\nend")
+parts.append((root/"tests/dust_resync.spec.luau").read_text())
 with tempfile.TemporaryDirectory(prefix='dustfall-visual-check-') as directory:
     harness=Path(directory)/'check.luau'; harness.write_text('\n'.join(parts))
     subprocess.run([str(args.luau_dir/'luau'),str(harness)],check=True)

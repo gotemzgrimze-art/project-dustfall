@@ -9,7 +9,23 @@ local Controller = {}
 local states = {}
 local slopeLimit=math.cos(math.rad(Config.Movement.MaxSlopeDegrees))
 
-local function configure(state)
+local function setContact(state,hit)
+	local sensor = state.sensor
+	if hit then
+		sensor.SensedPart = hit.Instance
+		sensor.HitNormal = hit.Normal
+		sensor.SensedMaterial = hit.Material
+		sensor.HitFrame = Surface.frame(hit.Position,hit.Normal)
+		state.manager.ActiveController = state.ground
+	else
+		sensor.SensedPart = nil
+		sensor.SensedMaterial = Enum.Material.Air
+		state.supportNormal = nil
+		state.manager.ActiveController = state.air
+	end
+end
+
+local function configure(state,originalCollisions)
 	local character,humanoid,root = state.character,state.humanoid,state.root
 	root.Anchored = true
 	humanoid.EvaluateStateMachine,humanoid.AutoRotate = false,false
@@ -22,7 +38,10 @@ local function configure(state)
 			if part == root then part.CustomPhysicalProperties = PhysicalProperties.new(1,0.3,0,1,1) end
 		end
 	end
-	for _, part in character:GetDescendants() do configurePart(part) end
+	for _, part in character:GetDescendants() do
+		if part:IsA("BasePart") then originalCollisions[part]=part.CanCollide end
+		configurePart(part)
+	end
 	state.collisionConnection = character.DescendantAdded:Connect(configurePart)
 	local manager = Instance.new("ControllerManager")
 	state.manager = manager
@@ -50,18 +69,22 @@ local function configure(state)
 	air.Parent = manager
 	local force = Gravity.attach(root)
 	state.force = force
-	local up = Spawn.place(character,ground.GroundOffset)
+	local up,contact = Spawn.place(character,ground.GroundOffset)
 	manager.UpDirection = up
 	manager.FacingDirection = Surface.forward(root.CFrame.LookVector,up)
-	manager.ActiveController = air
 	local ray = RaycastParams.new()
 	ray.FilterType = Enum.RaycastFilterType.Include
 	ray.RespectCanCollide = true
 	ray.FilterDescendantsInstances = {workspace.Terrain}
 	state.ground,state.air,state.ray = ground,air,ray
+	state.grounded = contact ~= nil
+	state.supportNormal = contact and contact.Normal
+	setContact(state,contact)
 	root.Anchored = false
 	root:SetNetworkOwner(nil)
 	Gravity.step(root,force)
+	root:SetAttribute("Grounded",state.grounded)
+	root:SetAttribute("PlanetMotion",if state.grounded then "Running" else "Freefall")
 	root:SetAttribute("PlanetControllerReady",true)
 end
 
@@ -75,12 +98,15 @@ function Controller.attach(player, character)
 		and root:GetAttribute("PlanetControllerReady") then return humanoid end
 	Controller.remove(player)
 	local state = {root=root,humanoid=humanoid,character=character,move=Vector3.zero,inputTime=-math.huge,
-		lastInput=-math.huge,lastJump=-math.huge,jumpUntil=0,ignoreGround=0,grounded=false,recoveries=0}
+		lastInput=-math.huge,lastJump=-math.huge,jumpUntil=0,ignoreGround=0,grounded=false,ascendingJump=false,recoveries=0}
 	local anchored,evaluate,autoRotate = root.Anchored,humanoid.EvaluateStateMachine,humanoid.AutoRotate
+	local originalCollisions,properties = {},root.CustomPhysicalProperties
 	states[player] = state
-	local ok,message = pcall(configure,state)
+	local ok,message = pcall(configure,state,originalCollisions)
 	if not ok then
 		Controller.remove(player)
+		for part,collidable in originalCollisions do part.CanCollide=collidable end
+		root.CustomPhysicalProperties = properties
 		root.Anchored = anchored
 		humanoid.EvaluateStateMachine,humanoid.AutoRotate = evaluate,autoRotate
 		warn("Dustfall movement controller setup failed: "..tostring(message))
@@ -121,11 +147,10 @@ function Controller.checkpoint(player,direction)
 	state.manager.UpDirection = up
 	state.manager.FacingDirection = Surface.forward(state.root.CFrame.LookVector,up)
 	state.ignoreGround,state.jumpUntil,state.move,state.grounded = os.clock()+0.15,0,Vector3.zero,false
+	state.ascendingJump = false
 	state.manager.MovingDirection=Vector3.zero
 	state.root:SetAttribute("Grounded",false)
-	state.manager.ActiveController = state.air
-	state.sensor.SensedPart = nil
-	state.supportNormal=nil
+	setContact(state,nil)
 end
 
 function Controller.remove(player)
@@ -185,24 +210,16 @@ function Controller.step(dt)
 			local limit=Config.Movement.MaxLandingSpeed
 			if impact>limit then root:ApplyImpulse(hit.Normal*(impact-limit)*root.AssemblyMass) end
 		end
-		if state.grounded then
-			state.sensor.SensedPart = hit.Instance
+		if state.grounded and not jumped then
 			local blend=1-math.exp(-dt*Config.Movement.GroundNormalResponse)
 			state.supportNormal=if wasGrounded and state.supportNormal
 				then Surface.unit(state.supportNormal:Lerp(hit.Normal,blend),hit.Normal) else hit.Normal
-			state.sensor.HitNormal = hit.Normal
-			state.sensor.SensedMaterial = hit.Material
-			state.sensor.HitFrame = Surface.frame(hit.Position,hit.Normal)
-			state.manager.ActiveController = state.ground
+			setContact(state,hit)
 		else
-			state.sensor.SensedPart = nil
-			state.supportNormal=nil
-			state.manager.ActiveController = state.air
+			setContact(state,nil)
 		end
 		if jumped then
 			local speed = root.AssemblyLinearVelocity:Dot(up)
-			state.manager.ActiveController = state.air
-			state.sensor.SensedPart = nil
 			root:ApplyImpulse(up*(Config.Movement.JumpVelocity-speed)*root.AssemblyMass)
 			state.lastJump,state.ignoreGround,state.jumpUntil = now,now+0.2,0
 			state.grounded = false
@@ -218,7 +235,10 @@ function Controller.step(dt)
 			state.manager.FacingDirection = Surface.forward(state.manager.FacingDirection,smoothUp)
 		end
 		state.air.MoveMaxForce = root.AssemblyMass*Config.Movement.AirAcceleration
-		local animation=if state.grounded then "Running" elseif now-state.lastJump<0.20 then "Jumping" else "Freefall"
+		-- Only an accepted impulse starts a jump. Follow local ascent until the
+		-- apex, even on the equator, and never restart it after a ledge or bounce.
+		state.ascendingJump = jumped or (state.ascendingJump and not state.grounded and root.AssemblyLinearVelocity:Dot(up)>0)
+		local animation=if state.grounded then "Running" elseif state.ascendingJump then "Jumping" else "Freefall"
 		if state.animation~=animation then
 			if state.humanoid.ChangeState then
 				if animation=="Running" and state.animation=="Freefall" then state.humanoid:ChangeState(Enum.HumanoidStateType.Landed) end

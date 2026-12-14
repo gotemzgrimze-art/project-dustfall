@@ -40,8 +40,8 @@ local function overlaps(a,b)
  return a[1]<b[1]+b[3] and a[1]+a[3]>b[1] and a[2]<b[2]+b[4] and a[2]+a[4]>b[2]
 end
 for _,touch in {false,true} do
-for _,viewport in {{320,480},{360,640},{390,760},{480,250},{568,320},{600,800},{760,520},{844,320},{1024,768},{1280,720},{1920,1080},{2560,1440}} do
- for _,requested in {0.8,1,1.2} do
+for _,viewport in {{280,240},{320,480},{340,540},{392,810},{412,750},{420,511},{430,900},{600,440},{601,441},{660,480},{740,470},{759,519},{667,375},{844,390},{896,414},{915,412},{360,640},{390,760},{480,250},{568,320},{600,800},{760,520},{844,320},{1024,768},{1280,720},{1920,1080},{2560,1440}} do
+ for _,requested in {0.8,.85,.9,.95,1,1.05,1.1,1.15,1.2} do
  local scale=HUDLayout.fitScale(viewport[1],viewport[2],requested)
  assert(scale<=requested and scale>0)
  local w,h=viewport[1]/scale,viewport[2]/scale
@@ -51,8 +51,25 @@ for _,viewport in {{320,480},{360,640},{390,760},{480,250},{568,320},{600,800},{
   assert(r[1]>=0 and r[2]>=0 and r[3]>0 and r[4]>0 and r[1]+r[3]<=w and r[2]+r[4]<=h,"out of bounds: "..name.." at "..w.."x"..h)
  end
  local names={"location","coins","progress","nav","shop","map","score","storage","sell"}
+ assert((layout.clean~=nil)==touch)
+ if touch then
+  table.insert(names,"clean")
+  local clean=layout.clean
+  assert(clean[1]+clean[3]<=w and clean[2]+clean[4]<=h)
+ end
+ for _,collapsed in {false,true} do
+  local panel,factor=HUDLayout.tutorial(viewport[1],viewport[2],layout,scale,collapsed)
+  local rect={panel[1]/scale,panel[2]/scale,panel[3]*factor/scale,panel[4]*factor/scale}
+  assert(rect[1]>=0 and rect[2]>=0 and rect[1]+rect[3]<=w and rect[2]+rect[4]<=h)
+  for _,key in {"storage","sell","clean"} do
+   assert(not layout[key] or not overlaps(layout[key],rect),"Tutorial blocked "..key)
+  end
+ end
  for i=1,#names do for j=i+1,#names do assert(not overlaps(layout[names[i]],layout[names[j]]),string.format("overlapping HUD: %s/%s at %dx%d, %.2f (%s)",names[i],names[j],viewport[1],viewport[2],scale,tostring(touch))) end end
- if layout.collapsed then assert(not overlaps(layout.navPopup,layout.storage)) end
+ if layout.collapsed then
+  assert(layout.navPopup[4]>=58)
+  for _,name in names do assert(not overlaps(layout.navPopup,layout[name]),"Menu blocked "..name) end
+ end
  if layout.radar then for _,name in names do assert(not overlaps(layout.radar,layout[name]),"radar overlaps "..name) end end
 end
 end
@@ -72,7 +89,7 @@ local unloaded=HUDModel.values({Dust=24,DustCapacity=30},nil,nil,1)
 assert(not unloaded.canSell and unloaded.coins=="—")
 local invalid=HUDModel.values({Coins=0/0,Dust=-1,DustCapacity=0,ZoneCleaningPercent=math.huge},nil,math.huge,1)
 assert(invalid.coins=="—" and invalid.storageRatio==nil and invalid.progress==nil)
-print("PASS: HUD rectangles at 12 desktop/mobile resolutions, 3 interface scales, mouse/touch, no base-panel overlap; Coins, preview and unavailable/empty/full/pending state")
+print("PASS: HUD rectangles at 27 desktop/mobile resolutions, 9 interface scales, mouse/touch, expanded navigation, tutorial clearance for sell, storage and clean; Coins, preview and unavailable/empty/full/pending state")
 
 local function signal()
  local listeners={}

@@ -68,7 +68,40 @@ local function run(n)
 		local actor={kind="Manual",player={}}
 		Dust.setAuthority(function() return true end)
 		local target=modules.PlanetConfig.Center+Grid.direction(3,456,456)*modules.PlanetConfig.Radius
-		assert(#Dust.sweep(target,nil,2.5,5,nil,actor)==0)
+		local startCoverage=Dust.state.coverage
+		local denied=Dust.sweep(target,nil,2.5,5,function() return false end,actor)
+		assert(#denied==0 and Dust.state.coverage==startCoverage)
+		local checks=0
+		-- A full eligible footprint needs no partial slot. Rejecting one sample
+		-- must still prevent a whole-cell award on that same footprint.
+		local function oneCell(point)
+			local f,x,y=Grid.cell((point-modules.PlanetConfig.Center).Unit)
+			return f==3 and x==456 and y==456
+		end
+		local rejected=false
+		local clipped=Dust.sweep(target,nil,2.5,1,function(point)
+			if not oneCell(point) then return false end
+			if not rejected then rejected=true;return false end
+			return true
+		end,actor)
+		assert(#clipped==0 and Dust.state.coverage==startCoverage)
+		local records=Dust.sweep(target,nil,2.5,1,oneCell,actor)
+		print("cap untouched units",#records)
+		assert(#records==1 and Dust.state:removed(3,456,456),"Eligible complete footprint blocked at capacity")
+		assert(rejected and Dust.state.partialTotal==n and Dust.state.coverage==startCoverage+1)
+		assert(Dust.confirm(actor.player,records,"Manual") and not Dust.confirm(actor.player,records,"Manual"))
+		assert(#Dust.sweep(target,nil,2.5,1,oneCell,actor)==0)
+		local updated,credit=Clean.mark(saved,records,"Manual")
+		assert(credit==1 and Clean.read(Clean.merge(saved,updated)).manual==saved.manual+1)
+		actor.kind="Robot"
+		local robot=Dust.sweep(target,nil,2.5,1,function(point)
+			checks+=1
+			return true
+		end,actor)
+		assert(#robot==1 and checks>=16 and Dust.state.partialTotal==n)
+		assert(Dust.confirm(actor.player,robot,"Robot"))
+		local combined=Clean.mark(updated,robot,"Robot")
+		assert(Clean.read(combined).automated==1 and Dust.state.coverage==startCoverage+2)
 		-- Add unrelated preserved metadata to a maximal fragmented profile. Exercise
 		-- Economy.open's actual UpdateAsync transform on both sides of its JSON guard.
 		for i,margin in {-1024,1024} do

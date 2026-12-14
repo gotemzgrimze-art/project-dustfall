@@ -93,6 +93,40 @@ function Service.sweep(position,previous,radius,limit,eligible,actor)
 	return Service.sweepPath(path,radius,limit,eligible,actor)
 end
 
+-- When partial slots run low, a fully covered footprint still fits the
+-- existing full-cell bitmap. Keep brush order and validate every individual
+-- sample, including its original swept position, before committing a unit.
+local function finishWholeCells(candidates,eligible,removed,limit)
+	local buckets,ordered={},{}
+	for _,sample in candidates do
+		local id,bit=Grid.address(sample[1],sample[2],sample[3])
+		local key=id*256+bit
+		local bucket=buckets[key]
+		if not bucket then
+			bucket={}
+			buckets[key]=bucket
+			table.insert(ordered,bucket)
+		end
+		table.insert(bucket,sample)
+	end
+	for _,bucket in ordered do
+		if #removed>=limit then break end
+		if #bucket~=16 then continue end
+		local first=bucket[1]
+		local face,x,y=first[1],first[2],first[3]
+		if Service.state:mask(face,x,y)~=0 then continue end
+		local approvedMask,point=0,nil
+		for _,sample in bucket do
+			point=Surface.ground(sample[6])
+			if eligible and not eligible(point,sample[7],sample[8]) then break end
+			approvedMask=bit32.bor(approvedMask,sample[4])
+		end
+		if approvedMask==Grid.All and Service.state:remove(face,x,y) then
+			table.insert(removed,{face,x,y,0,point,{{face,x,y,approvedMask}}})
+		end
+	end
+end
+
 function Service.sweepPath(path,radius,limit,eligible,actor)
 	if #path==0 or #path>6 or limit<1 or (actor.kind~="Manual" and actor.kind~="Robot")
 		or not authorize(actor.player) then return {} end
@@ -190,9 +224,14 @@ function Service.sweepPath(path,radius,limit,eligible,actor)
 	end
 	local removed,group,byKey={},{},{}
 	local approved=0
+	local deferred
 	for _,sample in nearby do
 		local face,x,y,flag=sample[1],sample[2],sample[3],sample[4]
-		if Service.state.partialTotal>=Grid.MaxPartial-16 and Service.state:mask(face,x,y)==0 then continue end
+		if Service.state.partialTotal>=Grid.MaxPartial-16 and Service.state:mask(face,x,y)==0 then
+			deferred=deferred or {}
+			table.insert(deferred,sample)
+			continue
+		end
 		local point=Surface.ground(sample[6])
 		if eligible and not eligible(point,sample[7],sample[8]) then continue end
 		local id,bit=Grid.address(face,x,y)
@@ -212,6 +251,9 @@ function Service.sweepPath(path,radius,limit,eligible,actor)
 			if #removed>=limit then break end
 			group,byKey,approved={},{},0
 		end
+	end
+	if deferred and #removed<limit then
+		finishWholeCells(deferred,eligible,removed,limit)
 	end
 	if #removed>0 then
 		pending[removed]={player=actor.player,kind=actor.kind}

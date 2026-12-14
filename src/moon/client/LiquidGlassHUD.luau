@@ -30,6 +30,11 @@ function HUD:refresh()
 	local player=Players.LocalPlayer
 	local character=player.Character
 	local tool=character and character:FindFirstChildOfClass("Tool")
+	if self.clean then
+		local vacuum=tool and (tool:GetAttribute("DustfallVacuum") or tool:GetAttribute("DustfallVacuumMK1"))
+		self.clean.Visible=vacuum==true
+		if self.cleanTool and self.cleanTool~=tool then self:releaseClean() end
+	end
 	local values=Model.values({Coins=player:GetAttribute("Coins"),Dust=player:GetAttribute("Dust"),
 		CoinsReady=player:GetAttribute("CoinsReady"),SellingDust=player:GetAttribute("SellingDust"),EquipmentChanging=player:GetAttribute("EquipmentChanging"),
 		DustCapacity=player:GetAttribute("DustCapacity"),ZoneCleaningPercent=player:GetAttribute("ZoneCleaningPercent")},tool and tool.Name,self.moonProgress,EconomyConfig.DUST_TO_COIN_RATE)
@@ -135,7 +140,16 @@ function HUD:close()
 	task.delay(Theme.duration(Theme.Animation.Menu),function() if self.transition==token then self.menu.Visible=false end end)
 end
 
+function HUD:releaseClean()
+	local tool=self.cleanTool
+	if not tool then return end
+	self.cleanTool=nil
+	self.touchState:Disconnect()
+	if tool.Parent then tool:Deactivate() end
+end
+
 function HUD:open(name)
+	self:releaseClean()
 	if self.selected==name and self.menu.Visible then self:close(); return end
 	self.transition+=1
 	self.shop:clear()
@@ -278,6 +292,7 @@ function HUD:resize()
 	rectangle(self.progress,layout.progress)
 	rectangle(self.storage,layout.storage)
 	rectangle(self.sell,layout.sell)
+	if self.clean and layout.clean then rectangle(self.clean,layout.clean) end
 	rectangle(self.navToggle,layout.nav)
 	rectangle(self.shopIcon,layout.shop)
 	rectangle(self.mapIcon,layout.map)
@@ -346,8 +361,27 @@ function HUD.get()
 	self.storageValue=Glass.text(self.storage,"Storage","DUST STORAGE   — / —",UDim2.new(1,-32,0,18),UDim2.fromOffset(16,36),12,Theme.Colors.Secondary)
 	self.storageBar=Glass.progress(self.storage,"StorageBar",UDim2.fromOffset(16,64),UDim2.new(1,-32,0,7))
 	self.sell,self.sellSelect=Glass.button(root,"SellDust","COINS CONNECTING…",UDim2.fromOffset(244,48),position,Theme.Colors.Coins)
-	self.sell.TextSize=12
+	self.sell.TextSize=if Input.TouchEnabled then 11 else 12
+	if Input.TouchEnabled then
+		-- Use the same Tool activation path as desktop and track the initiating
+		-- finger through drag-out, release or cancellation.
+		self.clean=Glass.button(root,"HoldToClean","Clean",UDim2.fromOffset(64,48),position)
+		self.clean.Selectable=false
+		self.clean.InputBegan:Connect(function(input)
+			if input.UserInputType~=Enum.UserInputType.Touch or self.cleanTool or self.selected or Input:GetFocusedTextBox() then return end
+			local tool=player.Character and player.Character:FindFirstChildOfClass("Tool")
+			if not tool or not (tool:GetAttribute("DustfallVacuum") or tool:GetAttribute("DustfallVacuumMK1")) then return end
+			self.cleanTool=tool
+			self.touchState=input:GetPropertyChangedSignal("UserInputState"):Connect(function()
+				if input.UserInputState==Enum.UserInputState.End or input.UserInputState==Enum.UserInputState.Cancel then self:releaseClean() end
+			end)
+			tool:Activate()
+		end)
+		table.insert(self.connections,Input.WindowFocusReleased:Connect(function() self:releaseClean() end))
+		gui.Destroying:Once(function() self:releaseClean() end)
+	end
 	local coin=Glass.text(self.sell,"CoinIcon","C",UDim2.fromOffset(16,18),UDim2.new(0,8,.5,-9),11)
+	coin.Visible=not Input.TouchEnabled
 	coin.TextXAlignment=Enum.TextXAlignment.Center
 	coin.BackgroundColor3=Theme.Colors.Deep:Lerp(Theme.Colors.Coins,.18)
 	coin.BackgroundTransparency=0
