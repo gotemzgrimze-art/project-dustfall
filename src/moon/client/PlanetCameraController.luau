@@ -4,7 +4,7 @@ local Surface = require(Shared.PlanetSurfaceUtilities)
 local Input = game:GetService("UserInputService")
 local Preferences=require(script.Parent.ClientPreferences)
 local Camera = {}
-local lastRoot,position,rayCharacter
+local lastRoot,focus,distance,rayCharacter
 local up,forward = Vector3.yAxis,-Vector3.zAxis
 local yaw,pitch,zoom = 0,0.28,Config.Camera.Distance
 local dragging = false
@@ -27,6 +27,8 @@ function Camera.start()
 	end)
 	Input.WindowFocusReleased:Connect(function()
 		dragging=false
+		touchLook=nil
+		yaw=0
 		Input.MouseBehavior=Enum.MouseBehavior.Default
 	end)
 	Input.InputChanged:Connect(function(input,processed)
@@ -55,19 +57,29 @@ function Camera.step(root,dt)
 	local camera = workspace.CurrentCamera
 	if not camera then return end
 	local targetUp = Surface.up(root.Position)
-	if lastRoot~=root or (position and (position-root.Position).Magnitude>100) then
-		lastRoot,up,position = root,targetUp,nil
+	local targetFocus = root.Position+targetUp*1.4
+	if lastRoot~=root or (targetFocus-focus).Magnitude>100 then
+		lastRoot,up,focus,distance = root,targetUp,targetFocus,zoom
 		forward = Surface.forward(root.CFrame.LookVector,up)
+	else
+		-- Small per-frame arcs can round the dot product to one. The cross
+		-- magnitude keeps the actual turn even on high refresh displays.
+		local axis = up:Cross(targetUp)
+		if axis.Magnitude>1e-7 then
+			local angle = math.atan2(axis.Magnitude,up:Dot(targetUp))
+			forward = CFrame.fromAxisAngle(axis.Unit,angle):VectorToWorldSpace(forward)
+		end
+		up = targetUp
+		forward = Surface.forward(forward,up)
+		-- Filter the pivot, never the aim. Limit radial lag on jumps and
+		-- tangent lag during sharp corrections so the rig stays centered.
+		local errorVector = focus-targetFocus
+		local tangent = Surface.tangent(errorVector,up)
+		local radial = errorVector:Dot(up)*math.exp(-dt*Config.Camera.Response)
+		local lag = tangent*math.exp(-dt*Config.Camera.Response*2)
+		if lag.Magnitude>0.65 then lag=lag.Unit*0.65 end
+		focus = targetFocus+lag+up*math.clamp(radial,-0.55,0.55)
 	end
-	local axis = up:Cross(targetUp)
-	local rotation = CFrame.identity
-	if axis.Magnitude>1e-5 then
-		rotation = CFrame.fromAxisAngle(axis.Unit,math.acos(math.clamp(up:Dot(targetUp),-1,1))*(1-math.exp(-dt*12)))
-	elseif up:Dot(targetUp)<0 then
-		rotation = CFrame.fromAxisAngle(forward,math.min(math.pi,dt*12))
-	end
-	up = rotation:VectorToWorldSpace(up).Unit
-	forward = Surface.forward(rotation:VectorToWorldSpace(forward),up)
 	if Input.GamepadEnabled then
 		for _, input in Input:GetGamepadState(Enum.UserInputType.Gamepad1) do
 			if input.KeyCode==Enum.KeyCode.Thumbstick2 and input.Position.Magnitude>0.15 then
@@ -79,18 +91,17 @@ function Camera.step(root,dt)
 	end
 	forward = CFrame.fromAxisAngle(up,yaw):VectorToWorldSpace(forward)
 	yaw = 0
-	local focus = root.Position+up*1.4
 	local look = forward*math.cos(pitch)-up*math.sin(pitch)
-	local desired = focus-look*zoom
 	if rayCharacter~=root.Parent then
 		rayCharacter=root.Parent
 		ray.FilterDescendantsInstances={rayCharacter}
 	end
-	local hit = workspace:Raycast(focus,desired-focus,ray)
-	if hit then desired=hit.Position+hit.Normal*0.6 end
-	position = if position then position:Lerp(desired,1-math.exp(-dt*Config.Camera.Response)) else desired
-	local obstruction = workspace:Raycast(focus,position-focus,ray)
-	if obstruction then position=obstruction.Position+obstruction.Normal*0.6 end
+	-- Keep the boom on the requested axis even beside slanted walls.
+	-- Collapse immediately for obstruction, ease back out as it clears.
+	distance += (zoom-distance)*(1-math.exp(-dt*Config.Camera.Response))
+	local hit = workspace:Raycast(focus,-look*math.max(distance,zoom),ray)
+	if hit then distance=math.min(distance,math.max(0.05,(hit.Position-focus).Magnitude-0.6)) end
+	local position = focus-look*distance
 	camera.CameraType = Enum.CameraType.Scriptable
 	camera.CFrame = CFrame.lookAt(position,focus,up)
 	camera.Focus = CFrame.new(focus)

@@ -440,9 +440,17 @@ function workspace:Raycast(origin,direction,params)
  return hit
 end
 activeRoot.AssemblyLinearVelocity=vec(10,0,0)
-movement.step(1/60)
-movement.step(1/60)
+movement.step(1/144)
+movement.step(1/144)
 assert(activeRoot:GetAttribute("Grounded"),"A voxel-normal change detached an uphill mover")
+-- Transition from level travel to a 37 degree uphill tangent. The old
+-- normal lags behind the velocity at precisely this point.
+activeRoot.AssemblyLinearVelocity=vec(-14.4,10.8,0)
+movement.step(1/144)
+assert(activeRoot:GetAttribute("Grounded"),"New ramp tangent was treated as a jump")
+activeRoot.AssemblyLinearVelocity=vec(0,12,0)
+movement.step(1/60)
+assert(not activeRoot:GetAttribute("Grounded"),"True separation was suppressed")
 assert(groundRay and floorFilter[2]==bases)
 assert(modules.PlanetSurfaceUtilities.raycast(Vector3.yAxis) and modules.PlanetSurfaceUtilities.raycast(Vector3.xAxis))
 assert(terrainRay and terrainRay~=groundRay)
@@ -703,6 +711,7 @@ assert(#sent==9,"Jump request escaped while character was unready")
 print("PASS: first-frame movement, focused gamepad buttons, and readiness-gated jump")
 print("PASS: production input sender preserves analog magnitude, releases immediately, sends one focus stop and clears stale input on avatar unavailability")
 ''')
+parts.append((root/"tests/locomotion_input.spec.luau").read_text())
 parts.append(r'''
 local playerGui=Instance.new("PlayerGui");playerGui.Name="PlayerGui";playerGui.Parent=a
 local diagnosticsScript=Instance.new("LocalScript")
@@ -737,6 +746,24 @@ services.UserInputService.InputBegan:Fire(press,false)
 heartbeat:Fire(.125);heartbeat:Fire(.125)
 assert(gui.Enabled and label.Text:find("Physics owner Server",1,true) and label.Text:find("recoveries 2",1,true))
 assert(label.Text:find("client step 125.0 ms",1,true))
+animationRoot:SetAttribute("Grounded",true)
+animationRoot:SetAttribute("StudioMoveHeld",true)
+heartbeat:Fire(.02)
+heartbeat:Fire(.02)
+local across=modules.PlanetSurfaceUtilities.forward(Vector3.xAxis,modules.PlanetSurfaceUtilities.up(animationRoot.Position))
+local originalFrame=animationRoot.CFrame
+animationRoot.AssemblyLinearVelocity=across*10
+animationRoot.CFrame=CFrame.new(originalFrame.Position+across*.2)
+heartbeat:Fire(.02)
+animationRoot:SetAttribute("StudioMoveHeld",false)
+heartbeat:Fire(.02)
+animationRoot.CFrame=CFrame.new(originalFrame.Position+across*.4)
+heartbeat:Fire(.02)
+animationRoot.AssemblyLinearVelocity=Vector3.zero
+for i=1,18 do heartbeat:Fire(.02) end
+assert(label.Text:find("Onset 40.00 ms · stop 20.00 ms / 0.20 studs",1,true),label.Text)
+animationRoot.CFrame=originalFrame
+print("PASS: F7 timings and path distance on a scripted move/stop trace")
 services.UserInputService.InputBegan:Fire(press,false)
 heartbeat:Fire(.25)
 assert(a:GetAttribute("StudioDustDiagnostics") and label.Text:find("chunk 17",1,true))

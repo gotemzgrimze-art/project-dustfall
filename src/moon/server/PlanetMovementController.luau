@@ -11,18 +11,19 @@ local slopeLimit=math.cos(math.rad(Config.Movement.MaxSlopeDegrees))
 
 local function setContact(state,hit)
 	local sensor = state.sensor
+	local desired=if hit then state.ground else state.air
 	if hit then
 		sensor.SensedPart = hit.Instance
-		sensor.HitNormal = hit.Normal
+		local normal=state.supportNormal or hit.Normal
+		sensor.HitNormal = normal
 		sensor.SensedMaterial = hit.Material
-		sensor.HitFrame = Surface.frame(hit.Position,hit.Normal)
-		state.manager.ActiveController = state.ground
+		sensor.HitFrame = Surface.frame(hit.Position,normal)
 	else
 		sensor.SensedPart = nil
 		sensor.SensedMaterial = Enum.Material.Air
 		state.supportNormal = nil
-		state.manager.ActiveController = state.air
 	end
+	if state.manager.ActiveController~=desired then state.manager.ActiveController=desired end
 end
 
 local function configure(state,originalCollisions)
@@ -98,7 +99,7 @@ function Controller.attach(player, character)
 		and root:GetAttribute("PlanetControllerReady") then return humanoid end
 	Controller.remove(player)
 	local state = {root=root,humanoid=humanoid,character=character,move=Vector3.zero,inputTime=-math.huge,
-		lastInput=-math.huge,lastJump=-math.huge,jumpUntil=0,ignoreGround=0,grounded=false,ascendingJump=false,recoveries=0}
+		inputTokens=4,lastInput=os.clock(),lastJump=-math.huge,jumpUntil=0,ignoreGround=0,grounded=false,ascendingJump=false,recoveries=0}
 	local anchored,evaluate,autoRotate = root.Anchored,humanoid.EvaluateStateMachine,humanoid.AutoRotate
 	local originalCollisions,properties = {},root.CustomPhysicalProperties
 	states[player] = state
@@ -128,8 +129,13 @@ function Controller.input(player,action,value)
 		if not finite(value) then return end
 		local magnitude=value.Magnitude
 		if magnitude >= 0.01 then
-			if now-state.lastInput < 1/(Config.Movement.InputHz+20) then return end
-			state.lastInput = now
+			-- Reliable input can arrive in a single network frame. Preserve
+			-- reversals and quick restarts in that burst while bounding the
+			-- sustained acceptance rate. Stops always take effect.
+			state.inputTokens=math.min(4,state.inputTokens+(now-state.lastInput)*(Config.Movement.InputHz+20))
+			state.lastInput=now
+			if state.inputTokens<1 then return end
+			state.inputTokens-=1
 		end
 		state.inputTime = now
 		state.move = if magnitude<0.01 then Vector3.zero else value/math.max(1,magnitude)
@@ -193,13 +199,19 @@ function Controller.step(dt)
 			state.ray.FilterDescendantsInstances=if bases then {workspace.Terrain,bases} else {workspace.Terrain}
 		end
 		local margin=if state.grounded then Config.Movement.GroundExitMargin else Config.Movement.GroundMargin
-		local hit = workspace:Raycast(root.Position,-up*(state.ground.GroundOffset+margin),state.ray)
+		local hit = Gravity.sample(root,up,state.ground.GroundOffset+margin,state.ray,state.grounded)
 		local wasGrounded=state.grounded
 		local floorOK=hit and hit.Normal:Dot(up)>=slopeLimit
 		-- Use the previous support plane when already standing. A normal from
 		-- the next voxel can otherwise classify uphill travel as a new jump.
 		local separationNormal=if wasGrounded then state.supportNormal or up else hit and hit.Normal or up
 		local away=root.AssemblyLinearVelocity:Dot(separationNormal)
+		if wasGrounded and floorOK then
+			-- On a ramp the solver may already have redirected the velocity
+			-- while the filtered support still trails it. Detach only when
+			-- separating from both planes. Jump impulses bypass this gate.
+			away=math.min(away,root.AssemblyLinearVelocity:Dot(hit.Normal))
+		end
 		state.grounded=floorOK and now>=state.ignoreGround
 			and away<=(if wasGrounded then Config.Movement.GroundReleaseSpeed else 3) or false
 		local jumped=state.grounded and now<state.jumpUntil
@@ -246,6 +258,10 @@ function Controller.step(dt)
 			end
 			state.animation=animation
 			root:SetAttribute("PlanetMotion",animation)
+		end
+		if studio and state.grounded~=wasGrounded then
+			state.contactChanges=(state.contactChanges or 0)+1
+			root:SetAttribute("StudioContactChanges",state.contactChanges)
 		end
 		if studio and now>=(state.diagnosticAt or 0) then
 			state.diagnosticAt=now+.2

@@ -42,6 +42,7 @@ function Movement.start(cameraController,remote)
 	end
 	Input.WindowFocusReleased:Connect(function()
 		focused,jumpHeld=false,false
+		if studio and diagnosedRoot then diagnosedRoot:SetAttribute("StudioMoveHeld",false) end
 		if lastMovement.Magnitude>0 then remote:FireServer("Move",Vector3.zero) end
 		elapsed,lastMovement=0,Vector3.zero
 	end)
@@ -51,11 +52,13 @@ function Movement.start(cameraController,remote)
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if not root or not root:GetAttribute("PlanetControllerReady") or not humanoid or humanoid.Health<=0 then
+			if studio and diagnosedRoot then diagnosedRoot:SetAttribute("StudioMoveHeld",false);diagnosedRoot=nil end
 			elapsed,lastMovement,jumpHeld=0,Vector3.zero,false
 			return
 		end
 		local camera=workspace.CurrentCamera
 		if not camera then
+			if studio then root:SetAttribute("StudioMoveHeld",false) end
 			if lastMovement.Magnitude>0 then remote:FireServer("Move",Vector3.zero) end
 			elapsed,lastMovement=0,Vector3.zero
 			return
@@ -74,9 +77,23 @@ function Movement.start(cameraController,remote)
 		elapsed += dt
 		local moving=movement.Magnitude>0
 		local wasMoving=lastMovement.Magnitude>0
-		-- Start and stop on the first input frame. Only steady movement is sampled.
-		if moving==wasMoving and (not moving or elapsed<1/Config.Movement.InputHz) then return end
-		elapsed,lastMovement=0,movement
+		-- Edges and sharp turns should never wait behind a steady movement
+		-- refresh. Preserve fractional time so e.g. 144 Hz does not become
+		-- 28.8 Hz, but never send a catch-up burst after a slow frame.
+		local period=1/Config.Movement.InputHz
+		if moving~=wasMoving then
+			if studio then root:SetAttribute("StudioMoveHeld",moving) end
+			elapsed=0
+		elseif not moving then
+			return
+		elseif movement:Dot(lastMovement)<.7*movement.Magnitude*lastMovement.Magnitude then
+			elapsed=0
+		elseif elapsed>=period then
+			elapsed%=period
+		else
+			return
+		end
+		lastMovement=movement
 		remote:FireServer("Move",movement)
 	end)
 	return true

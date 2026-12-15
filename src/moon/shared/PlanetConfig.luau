@@ -16,18 +16,21 @@ return {
 		SmallCraters = 220,
 	},
 	Movement = {
-		Gravity = 56,
+		-- Pair gravity and launch speed to preserve the ~5.14 stud ballistic apex.
+		Gravity = 52,
 		WalkSpeed = 18,
 		WalkAnimationSpeed = 9,
-		JumpVelocity = 24,
+		JumpVelocity = 23.1,
 		JumpCooldown = 0.32,
 		GroundMargin = 0.38,
+		GroundProbeFraction = 0.4, -- Fraction of root width/depth, inside the footprint.
+		GroundSeamTolerance = 0.16, -- Maximum mismatch between two support planes.
 		GroundExitMargin = 0.66,
 		GroundReleaseSpeed = 6,
 		GroundNormalResponse = 24,
 		MaxLandingSpeed = 12,
-		GroundAccelerationTime = 0.13,
-		GroundDecelerationTime = 0.09,
+		GroundAccelerationTime = 0.10,
+		GroundDecelerationTime = 0.07,
 		GroundFriction = 2,
 		OrientationResponse = 14,
 		TurnSpeed = 10,

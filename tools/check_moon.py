@@ -225,6 +225,7 @@ end
 Config.Center=center
 print("PASS: 500 arbitrary gravity vectors, translated center, tangent orthogonality")
 ''')
+bundles.append((root / 'tests/ground_support.spec.luau').read_text())
 # Reload the real generator modules to check deterministic reconstruction.
 bundles.append('local savedCraters=modules.CraterGenerator.List; local savedHeights={}\nfor i=1,100 do savedHeights[i]=modules.PlanetHeight.sample(directions[i]) end\n')
 for name in ("CraterGenerator", "PlanetHeight"):

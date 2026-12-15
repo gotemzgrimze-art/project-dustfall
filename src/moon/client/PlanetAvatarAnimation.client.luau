@@ -26,6 +26,7 @@ local function load(character,humanoid,animator)
 	local animate=character:FindFirstChild("Animate")
 	local rig=fallback[humanoid.RigType.Name] or fallback.R15
 	local tracks,clips={},{}
+	local walkId,sharedGait
 	for _,name in {"Idle","Walk","Run","Jump","Fall","Land"} do
 		local folder=animate and animate:FindFirstChild(string.lower(name))
 		local animation=folder and folder:FindFirstChildWhichIsA("Animation",true)
@@ -41,6 +42,15 @@ local function load(character,humanoid,animator)
 			ok,track=pcall(animator.LoadAnimation,animator,clip)
 		end
 		if ok then
+			-- R6 and some avatar packs use the same cycle for walking and
+			-- running. Keep its phase as the speed crosses the run threshold.
+			if name=="Walk" then walkId=clip.AnimationId end
+			if name=="Run" and walkId==clip.AnimationId then
+				track:Destroy()
+				clip:Destroy()
+				sharedGait=true
+				continue
+			end
 			table.insert(clips,clip)
 			track.Priority=if name=="Idle" then Enum.AnimationPriority.Idle else Enum.AnimationPriority.Movement
 			track.Looped=name~="Jump" and name~="Land"
@@ -62,7 +72,7 @@ local function load(character,humanoid,animator)
 			if track.Priority==Enum.AnimationPriority.Core then track:Stop(0.12) end
 		end
 	end
-	current={character=character,animator=animator,tracks=tracks,clips=clips,animate=animate,enabled=enabled}
+	current={character=character,animator=animator,tracks=tracks,clips=clips,sharedGait=sharedGait,animate=animate,enabled=enabled}
 end
 
 local update=Run.Heartbeat:Connect(function()
@@ -94,15 +104,15 @@ local update=Run.Heartbeat:Connect(function()
 	local name=if motion=="Jumping" then "Jump" elseif motion=="Freefall" then "Fall"
 		elseif (current.landUntil or 0)>now then "Land"
 		elseif speed<idleLimit then "Idle" elseif speed<runLimit then "Walk" else "Run"
-	local track=current.tracks[name]
-	if current.name~=name then
-		local previous=current.tracks[current.name]
-		if previous then previous:Stop(0.13) end
-		current.name=name
+	local track=current.tracks[if current.sharedGait and name=="Run" then "Walk" else name]
+	current.name=name
+	if current.playing~=track then
+		if current.playing then current.playing:Stop(0.13) end
+		current.playing=track
 		if track then track:Play(0.13) end
 	end
 	if track and (name=="Walk" or name=="Run") then
-		local reference=if name=="Walk" then Config.Movement.WalkAnimationSpeed else Config.Movement.WalkSpeed
+		local reference=if name=="Walk" and not current.sharedGait then Config.Movement.WalkAnimationSpeed else Config.Movement.WalkSpeed
 		track:AdjustSpeed(math.clamp(speed/reference,0.25,1.6))
 	end
 	if Run:IsStudio() and root:GetAttribute("PlanetAnimation")~=name then root:SetAttribute("PlanetAnimation",name) end
