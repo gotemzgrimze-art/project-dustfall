@@ -18,6 +18,7 @@ local store
 local Economy={}
 type Account={session:string,ready:boolean,busy:boolean,expires:number,status:string,
  closing:boolean?,closeOperation:any,nextCloseRetry:number?,closeDeadline:number?,finalInventory:any,inventoryReady:boolean?,savedInventoryRevision:number?,nextSave:number?,nextRefresh:number?,lastBytes:number?,coins:number?,sequence:number?,missionDirty:boolean?,xpDirty:boolean?,
+ settings:any,settingsDirty:boolean?,settingsRequest:number?,
  progression:{version:number,totalXP:number,collectionXP:number}?,
  missions:{version:number,active:string?,progress:number,claimed:{[string]:boolean}}?,
  robots:any,robotDirty:boolean?,cleaning:any,cleaningDirty:boolean?,tutorial:any,tutorialDirty:boolean?,
@@ -104,6 +105,9 @@ local function update(player,account,transform)
 	if account.sessionLost then return nil,"SessionLost" end
 	if account.busy then return nil,"Busy" end
 	account.busy=true
+ local settingsSnapshot=if account.settingsDirty then account.settings else nil
+ local wroteSettings=false
+ if account.ready and player.Parent then player:SetAttribute("SaveStatus","Saving") end
  local deadline=math.min(os.clock()+Config.OperationTimeout,account.closeDeadline or math.huge)
  local inventorySnapshot,inventoryRevision
  if account.inventoryReady then
@@ -170,7 +174,17 @@ local function update(player,account,transform)
 				local value,message=transform(old)
 				reason=message
     if value then
+     local priorSettings=value.settings
+     wroteSettings=settingsSnapshot~=nil
+     if settingsSnapshot then value.settings=settingsSnapshot end
      local bytes=#HttpService:JSONEncode(value)
+     -- Never let an optional preference change crowd out progress on a
+     -- nearly full profile. Keep the last durable choices and retry later.
+     if settingsSnapshot and bytes>Config.MaxProfileBytes then
+      value.settings=priorSettings
+      wroteSettings=false
+      bytes=#HttpService:JSONEncode(value)
+     end
      assert(bytes<=Config.MaxProfileBytes,"Profile exceeds safe byte limit; refusing truncated save")
      account.lastBytes=bytes
      proposedWrite=true
@@ -201,6 +215,10 @@ local function update(player,account,transform)
   end
   account.tutorialDirty=account.tutorial.step~=savedTutorial.step or account.tutorial.collected~=savedTutorial.collected
   if inventorySnapshot then account.savedInventoryRevision=inventoryRevision end
+  if wroteSettings and account.settings==settingsSnapshot then
+   account.settingsDirty=false
+   if player.Parent then player:SetAttribute("SettingsPending",false) end
+  end
   account.nextSave=os.clock()+Config.AutosaveSeconds
   account.nextRefresh=os.clock()+Config.RefreshSeconds
   if player.Parent then
@@ -263,6 +281,7 @@ function Economy.open(player)
 			account.events=Ledger.events(result.events)
 			account.processing=Ledger.processingState(result.processing)
 			account.cosmetics=Ledger.cosmetics(result)
+			account.settings=result.settings
 			Inventory.restore(player,Ledger.inventory(result))
    account.inventoryReady=true
    account.savedInventoryRevision=select(2,Inventory.snapshot(player))
@@ -277,6 +296,28 @@ function Economy.open(player)
 		publish(player,account)
 		task.wait(Config.RetrySeconds)
 	end
+end
+
+-- Only the caller's leased profile can be read or updated. Settings edits
+-- replace a small immutable snapshot and ride the existing dirty-save timer.
+function Economy.preferences(player,patch)
+	if not Economy.ready(player) then return nil end
+	local account=accounts[player]
+	local now=os.clock()
+	if now<(account.settingsRequest or 0) then return nil end
+	account.settingsRequest=now+.2
+	local Model=require(game:GetService("ReplicatedStorage").DustfallMoon.SettingsModel)
+	if accounts[player]~=account or not Economy.ready(player) then return nil end
+	local current=Model.read(account.settings)
+	if patch==nil then return current end
+	local nextValues=Model.patch(current,patch)
+	if not nextValues then return nil end
+	if nextValues~=current then
+		account.settings=nextValues
+		account.settingsDirty=true
+		player:SetAttribute("SettingsPending",true)
+	end
+	return table.clone(nextValues)
 end
 
 function Economy.base(player)
@@ -654,7 +695,7 @@ end
 
 local function dirty(player,account)
  local _,revision=Inventory.snapshot(player)
- return account.tutorialDirty or account.missionDirty or account.xpDirty or account.robotDirty or account.cleaningDirty
+ return account.settingsDirty or account.tutorialDirty or account.missionDirty or account.xpDirty or account.robotDirty or account.cleaningDirty
   or (account.inventoryReady and revision~=account.savedInventoryRevision)
 end
 function Economy.save(player)

@@ -132,3 +132,20 @@ local settled=requests
 advance(12)
 assert(requests==settled and not protocolViolation)
 print("PASS: oversized batch, failed resync, duplicate and fractional tail, push beats stale RPC, retries stop")
+
+-- The single RPC never resolves within this test. A rate-limited restore
+-- push must still recover the view without accumulating RPC threads.
+local pushed=0
+changes.OnServerEvent:Connect(function(sender,...)
+	assert(sender==player and select("#",...)==0 and inFlight)
+	pushed+=1
+	if pushed==2 then restored:FireAllClients(server:snapshot()) end
+end)
+response,delay=nil,3600
+assert(server:remove(3,server.version%512,math.floor(server.version/512)))
+deliver(1)
+advance(35)
+assertSynced()
+advance(30)
+assert(pushed==2 and requests==settled+1 and inFlight and not protocolViolation)
+print("PASS: stalled RPC recovered via restore push, one dropped push, retries stopped")

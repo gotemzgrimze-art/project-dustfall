@@ -96,7 +96,7 @@ end
 -- When partial slots run low, a fully covered footprint still fits the
 -- existing full-cell bitmap. Keep brush order and validate every individual
 -- sample, including its original swept position, before committing a unit.
-local function finishWholeCells(candidates,eligible,removed,limit)
+local function finishWholeCells(candidates,eligible,removed,limit,group,approved)
 	local buckets,ordered={},{}
 	for _,sample in candidates do
 		local id,bit=Grid.address(sample[1],sample[2],sample[3])
@@ -108,6 +108,38 @@ local function finishWholeCells(candidates,eligible,removed,limit)
 			table.insert(ordered,bucket)
 		end
 		table.insert(bucket,sample)
+	end
+	-- An isolated partial may have fewer than 16 samples left. Promote it
+	-- and spend a freed slot on one nearby cell in the SAME paid unit.
+	-- Never add fragmentation at capacity or commit an incomplete group.
+	if approved>0 then
+		local freed=0
+		for _,delta in group do
+			local before=Service.state:mask(delta[1],delta[2],delta[3])
+			if before==0 then freed-=1
+			elseif bit32.bor(before,delta[4])==Grid.All then freed+=1 end
+		end
+		if freed>0 then
+			for _,bucket in ordered do
+				if #bucket<16-approved then continue end
+				local first=bucket[1]
+				local face,x,y=first[1],first[2],first[3]
+				if Service.state:mask(face,x,y)~=0 then continue end
+				local mask,point=0,nil
+				for _,sample in bucket do
+					point=Surface.ground(sample[6])
+					if eligible and not eligible(point,sample[7],sample[8]) then continue end
+					mask=bit32.bor(mask,sample[4])
+					if Grid.pop(mask)==16-approved then break end
+				end
+				if Grid.pop(mask)~=16-approved then continue end
+				table.insert(group,{face,x,y,mask})
+				for _,delta in group do Service.state:cover(delta[1],delta[2],delta[3],delta[4]) end
+				Service.state.version+=1
+				table.insert(removed,{face,x,y,0,point,group})
+				break
+			end
+		end
 	end
 	for _,bucket in ordered do
 		if #removed>=limit then break end
@@ -253,7 +285,7 @@ function Service.sweepPath(path,radius,limit,eligible,actor)
 		end
 	end
 	if deferred and #removed<limit then
-		finishWholeCells(deferred,eligible,removed,limit)
+		finishWholeCells(deferred,eligible,removed,limit,group,approved)
 	end
 	if #removed>0 then
 		pending[removed]={player=actor.player,kind=actor.kind}

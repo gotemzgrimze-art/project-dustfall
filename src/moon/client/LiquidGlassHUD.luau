@@ -209,7 +209,24 @@ function HUD:open(name)
 		local config=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetConfig)
 		paragraph(string.format("Current world: Moon\nRadius: %g studs\n\nAdditional planetary operations are not available in this build.",config.Radius))
 	else
-		paragraph("Local controls · changes apply immediately and are kept for this play session. Use − / + to adjust a value. Interface scale fits the available screen.")
+		local player=Players.LocalPlayer
+		local status=paragraph("")
+		local function updateStatus()
+			local state=player:GetAttribute("SaveStatus")
+			local stamp=player:GetAttribute("LastSavedAt")
+			local text
+			if player:GetAttribute("ProfileSessionLost") then text="Session lost · rejoin to save"
+			elseif not player:GetAttribute("CoinsReady") then text="Waiting for profile"
+			elseif state=="Saving" then text="Saving…"
+			elseif state=="Unavailable" or state=="Timeout" or state=="Failed" then text="Save unconfirmed"
+			elseif stamp then text="Last save · "..os.date("!%H:%M:%S",stamp).." UTC"
+			else text="Waiting for first save" end
+			if Preferences.pending() or player:GetAttribute("SettingsPending") then text..=" · Settings pending" end
+			status.Text=text
+		end
+		updateStatus()
+		table.insert(self.settingRefreshers,updateStatus)
+		paragraph("Changes apply immediately and autosave with your profile. Use − / + to adjust a value.")
 		local function settingRow(title,key)
 			local row=Instance.new("Frame")
 			row.Name,row.Size,row.BackgroundTransparency="Setting_"..key,UDim2.new(1,-12,0,48),1
@@ -245,8 +262,9 @@ function HUD:open(name)
 			local button=Glass.button(self.body,"Setting_"..item[2],"",UDim2.new(1,-12,0,44),UDim2.new())
 			button.LayoutOrder=#self.body:GetChildren()
 			local function update() button.Text=item[1]..": "..(if Theme.Overrides[item[2]] then "On" else "Auto") end
-			button.Activated:Connect(function() Theme.setOverride(item[2],not Theme.Overrides[item[2]]);update() end)
+			button.Activated:Connect(function() Preferences.set(item[2],not Preferences.get(item[2])) end)
 			update()
+			table.insert(self.settingRefreshers,update)
 		end
 		local quality=Glass.button(self.body,"EffectsQuality","",UDim2.new(1,-12,0,48),UDim2.new())
 		quality.LayoutOrder=#self.body:GetChildren()
@@ -255,8 +273,9 @@ function HUD:open(name)
 		qualityText()
 		quality.Activated:Connect(function()
 			local index=table.find(options,Theme.Overrides.EffectsQuality) or 1
-			Theme.setEffectsQuality(options[index%#options+1]);qualityText()
+			Preferences.set("EffectsQuality",options[index%#options+1])
 		end)
+		table.insert(self.settingRefreshers,qualityText)
 		local debug=require(game:GetService("ReplicatedStorage").DustfallDust.DustConfig).DebugEnabled
 		paragraph((self.diagnostic or "Dust renderer initializing").."\n"..(self.worldStatus or "Preparing Moon")..(if debug and game:GetService("RunService"):IsStudio() then "\nHold F in Studio to debug-clean dust (no inventory)." else ""))
 		if self.checkpointRemote then
@@ -455,13 +474,24 @@ function HUD.get()
 	end
 	table.insert(self.connections,Preferences.Changed:Connect(function(key,value)
 		if key=="UIScale" then self:resize() end
-		if key=="ReducedMotion" then Theme.setOverride("ReducedMotion",value) end
+		if key=="EffectsQuality" then Theme.setEffectsQuality(value)
+		elseif key=="ReducedMotion" or key=="Opaque" or key=="SimpleEffects" then Theme.setOverride(key,value) end
 		for _,refresh in self.settingRefreshers or {} do refresh() end
 		if self.progression then self.progression:refresh() end
 	end))
 	for _,definition in require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig).Buildings do
 		table.insert(self.connections,player:GetAttributeChangedSignal(definition.SaveKey):Connect(function() self:refresh() end))
 	end
+	local function refreshSettings()
+		if self.selected=="Settings" then
+			for _,refresh in self.settingRefreshers do refresh() end
+		end
+	end
+	for _,attribute in {"SaveStatus","LastSavedAt","CoinsReady","ProfileSessionLost","SettingsPending"} do
+		table.insert(self.connections,player:GetAttributeChangedSignal(attribute):Connect(refreshSettings))
+	end
+	table.insert(self.connections,Preferences.Synced:Connect(refreshSettings))
+	Preferences.start()
 	local characterConnections={}
 	local function characterAdded(character)
 		for _,connection in characterConnections do connection:Disconnect() end

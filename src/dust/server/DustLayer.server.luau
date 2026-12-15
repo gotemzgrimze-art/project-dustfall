@@ -17,13 +17,21 @@ local snapshot=Instance.new("RemoteFunction")
 snapshot.Name,snapshot.Parent="DustSnapshot",Shared
 local clients={}
 Players.PlayerRemoving:Connect(function(player) clients[player]=nil end)
-snapshot.OnServerInvoke=function(player)
+local function readSnapshot(player,...)
+	if player.Parent~=Players or select("#",...)~=0 then return nil end
 	local state=clients[player] or {time=0,tokens=0,last=0,snapshot=-math.huge}
 	clients[player]=state
 	if os.clock()-state.snapshot<5 then return nil end
 	state.snapshot=os.clock()
 	return Service.state:snapshot()
 end
+snapshot.OnServerInvoke=readSnapshot
+events.OnServerEvent:Connect(function(player,...)
+	local restored=Shared:FindFirstChild("DustRestored")
+	if not restored then return end
+	local data=readSnapshot(player,...)
+	if data then restored:FireClient(player,data) end
+end)
 intent.OnServerEvent:Connect(function(player,active)
 	if not Config.DebugEnabled or not RunService:IsStudio() or typeof(active)~="boolean" then return end
 	local state=clients[player]

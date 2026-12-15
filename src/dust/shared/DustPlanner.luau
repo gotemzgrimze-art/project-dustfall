@@ -5,6 +5,7 @@ local Planner={}
 -- drives subdivision even at a distance, so narrow cleaned paths stay holes.
 function Planner.face(face,state,focus,sample,settings)
 	local quads={}
+	local overflow=false
 	local visit
 	local function subdivide(x,y,size,level)
 		local half=size/2
@@ -14,6 +15,8 @@ function Planner.face(face,state,focus,sample,settings)
 		visit(x,y+half,half,level+1)
 	end
 	visit=function(x,y,size,level)
+		if overflow then return end
+		if settings.visible and not settings.visible(x,y,size) then return end
 		local removed=state:count(face,x,y,size)
 		if removed==size*size then return end
 		-- These branches must split independently of their sampled geometry.
@@ -36,9 +39,13 @@ function Planner.face(face,state,focus,sample,settings)
 				return
 			end
 		end
+		if settings.limit and #quads>=settings.limit then overflow=true;return end
 		table.insert(quads,{a,b,c,d,face=face,x=x,y=y,size=size})
 	end
 	visit(0,0,Config.CellsPerFace,0)
+	-- Never return a partially traversed tree. Under exceptional fragmentation
+	-- the renderer can request a complete local partition instead.
+	if overflow then return nil end
 	-- Budget is a target for optional distant detail, never permission to keep
 	-- displaying stale dust over confirmed holes. Backends batch exact geometry.
 	return quads

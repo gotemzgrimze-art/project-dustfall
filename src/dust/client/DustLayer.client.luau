@@ -131,20 +131,32 @@ local function installSnapshot(data)
 	head,tail,pendingCount=1,1,0
 	if renderer then
 		renderer.state=state
+		table.clear(renderer.streamed)
 		for face=1,6 do renderer.dirty[face]=true end
 	else
 		renderer=Renderer.new(state)
 	end
 end
 
+local restored
 task.spawn(function()
-	Shared:WaitForChild("DustRestored").OnClientEvent:Connect(installSnapshot)
+	restored=Shared:WaitForChild("DustRestored")
+	restored.OnClientEvent:Connect(installSnapshot)
 end)
 
 local lastSnapshot=-math.huge
 local requesting=false
 local function requestSnapshot()
-	if requesting or not needsSnapshot() or os.clock()-lastSnapshot<5.1 then return end
+	if not needsSnapshot() or os.clock()-lastSnapshot<5.1 then return end
+	-- An InvokeServer can remain suspended indefinitely. Keep just one RPC
+	-- alive and use the existing restore push for subsequent retries.
+	if requesting then
+		if restored and os.clock()-lastSnapshot>=12 then
+			lastSnapshot=os.clock()
+			events:FireServer()
+		end
+		return
+	end
 	requesting=true
 	lastSnapshot=os.clock()
 	-- A slow RPC must not block a push restore or the existing render loop.
@@ -210,6 +222,7 @@ while gui.Parent do
 		renderer.lastFocus=focus
 		-- Bounded cache; native samples are reconstructed on the next sweep.
 		renderer.cache={}
+		renderer.cached=0
 	end
 	local worked=false
 	for offset=1,6 do

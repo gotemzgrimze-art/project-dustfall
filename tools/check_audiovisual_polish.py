@@ -1,5 +1,6 @@
 """Focused asset and integration checks; native Roblox playback remains untested."""
 import json
+import re
 from pathlib import Path
 import wave
 
@@ -12,7 +13,7 @@ assert len(assets) == 30 and len({entry["name"] for entry in assets}) == 30
 config = (root / "src/moon/shared/AudioConfig.luau").read_text()
 for entry in assets:
     name = entry["name"]
-    assert f'{name}=""' in config, name
+    assert re.search(rf'\b{re.escape(name)}\s*=\s*"(?:rbxassetid://[1-9]\d*)?"',config), name
     for kind, rate in (("master", 48000), ("upload", 24000)):
         path = root / entry[kind]
         assert path.is_file() and path.stat().st_size > 1000, path

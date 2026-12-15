@@ -125,6 +125,54 @@ do
  print("PASS: second mesh allocation failed, staged mesh released, wedge fallback accepted edits and tore down")
 end
 
+-- Force a highly fragmented face, far beyond the ordinary wedge budget.
+-- Verify retained near cells against actual masks, then move the view.
+do
+ local dense=Renderer.new(State.new())
+ dense.mesh=false
+ for y=0,511,2 do for x=0,511,2 do dense.state:remove(3,x,y) end end
+ local before=dense.state.coverage
+ local planner=modules.DustPlanner
+ local real=planner.face
+ local leaves
+ planner.face=function(...)
+  leaves=real(...)
+  return leaves
+ end
+ for _,cx in {256,360} do
+  local focus=modules.DustGrid.direction(3,cx,256)*600
+  local built
+  task.spawn(function() built=Renderer.face(dense,3,focus) end)
+  advance(3)
+  assert(built and dense.streamed[3] and #leaves<=4096 and dense.state.coverage==before)
+  local visible={}
+  for _,q in leaves do
+   assert(q.size==1 and not dense.state:removed(3,q.x,q.y))
+   visible[q.x*512+q.y]=true
+  end
+  for x=cx-4,cx+4 do for y=252,260 do
+   assert((visible[x*512+y]==true)~=dense.state:removed(3,x,y))
+  end end
+  assert(#dense.folder:GetChildren()==1)
+  print("PASS: streamed 65536-hole face, retained leaves",#leaves,"descendants",#dense.folder:GetDescendants())
+ end
+ planner.face=real
+ dense.faces[3]:Destroy()
+ assert(#dense.folder:GetDescendants()==0)
+ dense.folder:Destroy()
+end
+do
+ local start=#meshObjects
+ local stage=Instance.new("Folder")
+ local stopped=0
+ task.spawn(function() assert(not Backend.mesh(large,stage,function() return true end));stopped+=1 end)
+ task.spawn(function() assert(not Backend.wedges(large,stage,function() return true end));stopped+=1 end)
+ advance(.1)
+ assert(stopped==2 and #meshObjects==start+1 and meshObjects[start+1].destroyed)
+ assert(#stage:GetDescendants()==0)
+ print("PASS: superseded mesh and wedge builds cancel during staging and release allocated resources")
+end
+
 local renderer={state=State.new(),faces={},dirty={}}
 local visual=Index.new(function(q) return q end,function() end)
 visual:insert(quad(0,0,16))

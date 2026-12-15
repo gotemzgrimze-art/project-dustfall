@@ -80,10 +80,12 @@ function Renderer.new(state)
 	local folder=Instance.new("Folder")
 	folder.Name="LocalMoonDust"
 	folder.Parent=workspace
-	return {state=state,folder=folder,faces={},mesh=Backend.probe(),cache={},dirty={},building={},lastFocus=nil}
+	return {state=state,folder=folder,faces={},streamed={},mesh=Backend.probe(),cache={},dirty={},building={},lastFocus=nil}
 end
 
 function Renderer.face(renderer,face,focus)
+	local startState=renderer.state
+	local function stale() return renderer.state~=startState end
 	local cache=renderer.cache
 	local edits={}
 	renderer.building[face]=edits
@@ -99,18 +101,50 @@ function Renderer.face(renderer,face,focus)
 		if not record or (near and (not record.native or record.far)) then
 			local position,ground,normal,native=Surface.sample(direction)
 			record={position=position,ground=ground,normal=normal,native=native,far=not near}
+			if (renderer.cached or 0)>=32768 then
+				cache={}
+				renderer.cache=cache
+				renderer.cached=0
+			end
 			cache[key]=record
+			renderer.cached=(renderer.cached or 0)+1
 			if os.clock()-lastYield>0.006 then task.wait(); lastYield=os.clock() end
 		end
 		return record
 	end
 	local function plan()
 		local detail=if renderer.mesh then Config.NearDistance else Config.FallbackNearDistance
-		local quads=Planner.face(face,renderer.state,focus,sample,{
+		local options={
 			near=detail,
 			farLevel=if renderer.mesh then Config.MeshMaxFarLevel else Config.FarLevel,
 			budget=if renderer.mesh then Config.MaxQuadsPerFace else Config.FallbackMaxQuadsPerFace,
-		})
+			limit=if renderer.mesh then 18000 else 4096,
+		}
+		local function partition()
+			return Planner.face(face,startState,focus,sample,options)
+		end
+		local quads
+		if not renderer.streamed[face] then quads=partition() end
+		if not quads then
+			-- Do not allocate a planet-sized checkerboard of wedges. Stream
+			-- nearby exact leaves on this face until the next full snapshot.
+			if not renderer.streamed[face] then
+				warn("Dustfall: streaming local dust on heavily fragmented face "..face)
+			end
+			renderer.streamed[face]=true
+			if not focusDirection then return {} end
+			for _,distance in {48,32,24} do
+				options.visible=function(x,y,size)
+					-- Normalizing points on the cube face cannot expand this
+					-- center-to-corner distance (the face lies one unit out).
+					local center=Grid.direction(face,x+size/2,y+size/2)
+					return (center-focusDirection).Magnitude<=distance/Planet.Radius+math.sqrt(2)*size/Config.CellsPerFace
+				end
+				quads=partition()
+				if quads then break end
+			end
+		end
+		if not quads or stale() then return nil end
 		for i,q in quads do
 			if q.size==1 and focus
 				and (q[1].position-focus).Magnitude<detail+4 then
@@ -124,8 +158,8 @@ function Renderer.face(renderer,face,focus)
 		end
 		return quads
 	end
-	local startState=renderer.state
 	local quads=plan()
+	if not quads then renderer.building[face]=nil;return false end
 	local target=if renderer.mesh then Config.MaxQuadsPerFace else Config.FallbackMaxQuadsPerFace
 	if #quads>target and not renderer.complexityWarning then
 		renderer.complexityWarning=true
@@ -139,7 +173,8 @@ function Renderer.face(renderer,face,focus)
 		staging.Name="DustFace"..face
 		if renderer.mesh then
 			local message
-			replacement,message=Backend.mesh(quads,staging)
+			replacement,message=Backend.mesh(quads,staging,stale)
+			if not replacement and stale() then staging:Destroy();renderer.building[face]=nil;return false end
 			if not replacement then
 				warn("Dust EditableMesh unavailable; using coarse segmented fallback: "..tostring(message))
 				renderer.mesh=false
@@ -147,9 +182,12 @@ function Renderer.face(renderer,face,focus)
 				if not quads then staging:Destroy();renderer.building[face]=nil;return false end
 			end
 		end
-		if not replacement then replacement=Backend.wedges(quads,staging) end
+		if not replacement then
+			replacement=Backend.wedges(quads,staging,stale)
+			if not replacement then staging:Destroy();renderer.building[face]=nil;return false end
+		end
 		-- A snapshot replacement can invalidate even unedited leaves.
-		if renderer.state~=startState then replacement:Destroy();staging:Destroy();renderer.building[face]=nil;return false end
+		if stale() then replacement:Destroy();staging:Destroy();renderer.building[face]=nil;return false end
 		for _,cell in edits do
 			if not visualChange(renderer,replacement,face,cell[2],cell[3],focus) then
 				replacement:Destroy();staging:Destroy();renderer.building[face]=nil;return false
@@ -162,6 +200,7 @@ function Renderer.face(renderer,face,focus)
 		}
 		staging.Parent=renderer.folder
 	end
+	if stale() then renderer.building[face]=nil;return false end
 	renderer.building[face]=nil
 	local old=renderer.faces[face]
 	renderer.faces[face]=replacement

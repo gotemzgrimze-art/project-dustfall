@@ -21,6 +21,13 @@ Replicated:WaitForChild("DustfallDust"):WaitForChild("DustChanges")
 local Dust=require(game:GetService("ServerScriptService").DustRuntime.DustService)
 local intent=Instance.new("RemoteEvent")
 intent.Name,intent.Parent="VacuumIntent",Shared
+local preferences=Instance.new("RemoteFunction")
+preferences.Name="PlayerPreferences"
+preferences.OnServerInvoke=function(player,...)
+	if select("#",...)>1 then return nil end
+	return Economy.preferences(player,...)
+end
+preferences.Parent=Shared
 local states={}
 local initialized={}
 local spawnVersions={}

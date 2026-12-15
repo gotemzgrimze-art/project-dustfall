@@ -20,7 +20,7 @@ function Backend.probe()
 	return false
 end
 
-local function meshBatch(quads,parent)
+local function meshBatch(quads,parent,stale)
 	local mesh
 	local part
 	local index
@@ -80,9 +80,13 @@ local function meshBatch(quads,parent)
 		end)
 		for number,q in quads do
 			index:insert(q)
-			if number%100==0 then task.wait() end
+			if number%100==0 or (q.mask and number%8==0) then
+				task.wait()
+				if stale and stale() then error("Snapshot replaced") end
+			end
 		end
 		part=AssetService:CreateMeshPartAsync(Content.fromObject(mesh))
+		if stale and stale() then error("Snapshot replaced") end
 		decorate(part)
 		part.Color=Color3.new(1,1,1)
 		part.CFrame=CFrame.new(anchor+mesh:GetCenter())
@@ -102,13 +106,13 @@ local function meshBatch(quads,parent)
 	}
 end
 
-function Backend.mesh(quads,parent)
+function Backend.mesh(quads,parent,stale)
 	-- Ten triangles per leaf including skirts: never exceed EditableMesh's
 	-- documented 20,000-triangle limit, and reserve room for local subdivision.
 	local batches={}
 	local batch,cost={},0
 	local function flush()
-		local result,message=meshBatch(batch,parent)
+		local result,message=meshBatch(batch,parent,stale)
 		if not result then
 			for _,handle in batches do handle:Destroy() end
 			return false,message
@@ -169,9 +173,10 @@ local function triangle(a,b,c,parent,color,created)
 	wedgeHalf((a+c)/2,-right,up,-back,height,math.abs(ac:Dot(back)),parent,color,created)
 end
 
-function Backend.wedges(quads,parent)
+function Backend.wedges(quads,parent,stale)
 	local folder=Instance.new("Folder")
 	folder.Name="SegmentedDustFallback"
+	local stagedParts=0
 	local leaves=Index.new(function(q)
 		local variation=(q.x*13+q.y*7+q.face)%7-3
 		local color=Color3.fromRGB(153+variation,152+variation,154+variation)
@@ -187,13 +192,27 @@ function Backend.wedges(quads,parent)
 				triangle(q[i].ground,q[j].ground,q[j].position,folder,color,parts)
 			end
 		end
+		stagedParts+=#parts
 		return parts
 	end,function(parts) for _,part in parts do part:Destroy() end end)
-	for number,q in quads do
-		leaves:insert(q)
-		if number%50==0 then task.wait() end
+	-- A contoured leaf can contain hundreds of parts. Pace staging by
+	-- actual allocation, without yielding from incremental delta application.
+	local ok,message=pcall(function()
+		for _,q in quads do
+			leaves:insert(q)
+			if stagedParts>=256 then
+				stagedParts=0
+				task.wait()
+				if stale and stale() then return end
+			end
+		end
+		folder.Parent=parent
+	end)
+	if not ok or (stale and stale()) then
+		folder:Destroy()
+		if not ok then warn("Dust fallback allocation failed: "..tostring(message)) end
+		return nil
 	end
-	folder.Parent=parent
 	return {
 		Destroy=function() folder:Destroy() end,
 		RemoveCell=function(_,x,y,replace) return leaves:remove(x,y,replace) end,

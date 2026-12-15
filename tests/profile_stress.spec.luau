@@ -102,6 +102,26 @@ local function run(n)
 		assert(Dust.confirm(actor.player,robot,"Robot"))
 		local combined=Clean.mark(updated,robot,"Robot")
 		assert(Clean.read(combined).automated==1 and Dust.state.coverage==startCoverage+2)
+		-- Last row of partials in the first chunk borders untouched terrain.
+		-- An isolated half-cell can finish using eight eligible neighboring
+		-- samples without exceeding the saved limit, even across a rejoin.
+		local seam=modules.PlanetConfig.Center+Grid.direction(1,8.5,2)*modules.PlanetConfig.Radius
+		local function pair(point)
+			local face,xx,yy=Grid.cell((point-modules.PlanetConfig.Center).Unit)
+			return face==1 and xx==8 and (yy==1 or yy==2)
+		end
+		assert(Grid.pop(Dust.state:mask(1,8,1))==8 and Dust.state:mask(1,8,2)==0)
+		local moved=Dust.sweep(seam,nil,3,1,pair,actor)
+		assert(#moved==1 and Dust.state.partialTotal==n and Dust.state.coverage==startCoverage+3)
+		assert(Dust.state:removed(1,8,1) and Grid.pop(Dust.state:mask(1,8,2))==8)
+		assert(#Dust.sweep(seam,nil,3,1,pair,actor)==0)
+		local carried,paid=Clean.mark(combined,moved,"Robot")
+		assert(paid==1 and Clean.read(carried).automated==2)
+		local restored=State.fromSnapshot(Dust.state:snapshot())
+		assert(restored.partialTotal==n and restored:removed(1,8,1))
+		assert(restored:mask(1,8,2)==Dust.state:mask(1,8,2))
+		assert(select(2,Clean.mark(carried,moved,"Robot"))==0)
+		print("PASS: exact slot recycling at capacity, one paid unit and zero on replay")
 		-- Add unrelated preserved metadata to a maximal fragmented profile. Exercise
 		-- Economy.open's actual UpdateAsync transform on both sides of its JSON guard.
 		for i,margin in {-1024,1024} do
