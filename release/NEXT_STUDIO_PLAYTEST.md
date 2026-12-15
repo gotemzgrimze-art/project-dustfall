@@ -2,7 +2,7 @@
 
 This handoff pins the tested gameplay source on `feature/owner-admin-panel`. The Sol audit and player journey report retain their historical test results and link here for the current checkout.
 
-Keep this guide open on GitHub during setup. The [release integration notes](RELEASE_INTEGRATION.md) and [import checklist](ASSET_IMPORT_CHECKLIST.md) are in the documentation commit immediately following the tested source. The detached checkout contains earlier copies of the guides.
+Keep this page open on GitHub while checking out the gameplay revision. For this pass, use the [locomotion comparison](LOCOMOTION_COMPARISON.md) to test both versions with identical F7 instruments. The candidate displays gravity 52. The original displays 56. See the [release integration notes](RELEASE_INTEGRATION.md) and [import checklist](ASSET_IMPORT_CHECKLIST.md) for asset setup.
 
 ## Open the test build
 
@@ -11,7 +11,7 @@ Run these commands in PowerShell from a folder where `dustfall-studio-playtest` 
 ```powershell
 git clone --branch feature/owner-admin-panel https://github.com/gotemzgrimze-art/project-dustfall.git dustfall-studio-playtest
 Set-Location dustfall-studio-playtest
-$revision = "c54409d33ef84e2fe6a73a43f0349e8faddb3636"
+$revision = "8f7ce20aadad00ce79f54ae5d03aeefaad13a151"
 git switch --detach $revision
 if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -ne $revision) { throw "Wrong gameplay revision" }
 if (git status --porcelain) { throw "Expected a clean checkout" }
@@ -37,6 +37,8 @@ On the first spawn and after each reset, record the first visible frame and F7 g
 - Simulated bad rigs and replaced DataStore leases are covered by the headless suites. Use the isolated test profile for a normal purchase, save and rejoin. Record any stuck pending indicator, duplicate charge or unexpected rejoin message with the preceding Output lines.
 
 ## 2. Move and stop
+
+Run the [original and candidate protocol](LOCOMOTION_COMPARISON.md) for five starts and stops at each latency. Save the client Output lines matching `[Dustfall walk]`. F7 now includes observed movement onset, stopping time and path, radial speed, contact transitions, standing height error and camera velocity variation. The tests exercised these calculations with scripted samples. Native measurements remain pending.
 
 - Confirm Workspace → FallenPartsDestroyHeight is -10000 after syncing. Use a flat area first. Hold **W** for two seconds, release, then reverse direction. Repeat diagonally. Alt-tab while holding movement and check that the avatar stops after focus is lost. With a controller, try a partial stick input.
 - Repeat near a crater rim and at the bottom checkpoint. Jump uphill and land on a lower slope. Reset once and repeat the release test.
@@ -82,4 +84,4 @@ The renderer uses the existing 4×4 coverage masks to taper dust shoulders insid
 
 ### Automated coverage
 
-The headless suites exercise movement input release and ownership setup, avatar transitions and respawn, F7's two pages and cleanup, fast brush budgets, cube-corner addressing, exact partial dust deltas, malformed vacuum requests, legacy masks, durable save reconstruction, robot collection, and event dust. Studio physics, rendering, performance, and live persistence still require the checks above. [Readiness audit](FINAL_PRE_STUDIO_READINESS_AUDIT.md)
+Rojo built both versions. All 254 candidate Luau files compiled and 45 automated suites passed. The headless suites exercise movement input release and ownership setup, avatar transitions and respawn, F7's two pages and cleanup, fast brush budgets, cube-corner addressing, exact partial dust deltas, malformed vacuum requests, legacy masks, durable save reconstruction, robot collection, and event dust. Studio physics, rendering, performance, and live persistence still require the checks above. [Readiness audit](FINAL_PRE_STUDIO_READINESS_AUDIT.md)

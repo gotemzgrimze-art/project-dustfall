@@ -109,8 +109,7 @@ Global gravity is zero; VectorForce applies constant center-directed acceleratio
 every simulation step. Native controllers use smoothed radial UpDirection and
 terrain-raycast contacts. Root collision remains enabled; limbs/accessories do not
 compete with the controller. R6 and R15 offsets are computed from rig dimensions.
-Jump impulse uses the ground normal. The theoretical level-ground jump apex is
-5.6 studs and flight time about 0.8 seconds, not measured Studio values.
+If the center ray loses support during walking, opposing footprint probes check for a consistent floor. The jump impulse uses radial up. With acceleration 52 and launch speed 23.1, the ideal level-ground apex is 5.13 studs and flight time is 0.888 seconds. See the [native comparison protocol](../release/LOCOMOTION_COMPARISON.md).
 
 Spawning waits for terrain, raycasts inward from outside the Moon, aligns the
 root, clears residual velocity and places it slightly above the hit. A hidden,
@@ -119,14 +118,13 @@ Baseplate, SpawnLocation and known old generated scene are removed on startup.
 The global kill plane is below the entire sphere.
 
 The camera supports right-drag, wheel zoom, gamepad and touch, and checks terrain
-obstruction before and after smoothing. Increased ambient illumination keeps both
+obstruction along the requested viewing axis after smoothing the focus. Increased ambient illumination keeps both
 hemispheres readable while retaining directional shadows. Existing Sky and all
 six skybox textures are preserved; the previous star setup is created only if no
 Sky exists. LightingStyle=Soft is attempted with a guarded write; use Studio's
 Properties panel if your engine reports a restricted write.
 
-Server-owned simulation prioritizes authority; latency and animation integration
-still need refinement. No custom walk/jump animation integration is claimed.
+Server-owned simulation preserves positional authority. The avatar bridge selects compatible locomotion clips and keeps a shared walk/run cycle in phase. Measure latency and foot contact in Studio.
 All geology is static. Future loose props need their own radial-gravity registration;
 arbitrary dropped physics objects are not yet supported.
 
