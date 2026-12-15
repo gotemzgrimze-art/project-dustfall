@@ -4,7 +4,7 @@ This checklist describes the assets and import tools present on `feature/owner-a
 
 ## Before importing
 
-1. Use the repository's `feature/owner-admin-panel` branch and open the project in Roblox Studio.
+1. Follow the [pinned Studio playtest](NEXT_STUDIO_PLAYTEST.md) on `feature/owner-admin-panel` in an isolated test place.
 2. Build/sync the Rojo project first (commands below). Keep Studio in **Edit** mode while importing.
 3. Use each `*_GameReady.glb`, not `*_Source.glb`, `*_HighDetail.glb`, exploded reference or showcase preview.
 4. In Studio, use **File → Import 3D** to import the GLB. Keep the imported hierarchy and component names. Select the imported root `Model` before running the corresponding helper from `studio/` in the Studio Command Bar. The helper validates and copies the selected model into `ServerStorage`; it does not upload assets or create MeshIds.
@@ -117,17 +117,11 @@ Four vacuum visual-effect packs and some free appearance variants are procedural
 
 ## Audio readiness
 
-The tracked branch contains `Motor_Loop.wav`, `Motor_Start.wav`, and `Motor_Stop.wav` under each of `assets/vacuum_equipment/MK1`–`MK5` and `assets/prismatic_cyclone_x`. All 18 WAV files are nonempty, and each cue has six distinct file hashes across the six equipment sets. Roblox audio upload is manual. The production code's relevant sound-ID configuration fields are empty, so these WAVs will not play in Roblox until uploaded with proper permissions and their returned IDs are configured. Other audio (construction/event/UI/robot/music) is not present in the tracked asset package. Do not put made-up `rbxassetid` values in the source.
+The [audio manifest](../assets/audio/AUDIO_MANIFEST.json) lists 30 original effects including six motor loops and construction, UI, event and robot cues. Upload the desired WAVs from `assets/audio/roblox_upload/` under the experience owner, grant the test experience access and wait for approval. In `src/moon/shared/AudioConfig.luau`, enter each returned `rbxassetid://` URI against its matching cue name. Resync in Edit mode and test the effects volume, loop start and stop, unequip and reset. Empty IDs are silent. The earlier per-tool WAVs are alternatives. The manifest provides no music track.
 
 ## Studio commands and final checks
 
-From the repository root, install/use the project's Rojo version and build the mapped project:
-
-```sh
-rojo build default.project.json -o /tmp/Dustfall.rbxlx
-```
-
-Or open Studio and connect Rojo using the project's `default.project.json` mapping. The import helpers are Studio Command Bar scripts, not shell commands. For each model: import the exact GLB listed above, select the imported root, change only the indicated helper constant, execute the helper in Edit mode, confirm its success message and expected ServerStorage path, then save the place. Run the game and verify visuals against the code-owned fallback, attachment/door/terminal clearance, radial orientation, event placement, and audio configuration. A successful Rojo build alone does not include any imported GLB instances.
+Use the build and serve commands in [NEXT_STUDIO_PLAYTEST.md](NEXT_STUDIO_PLAYTEST.md). Run preparation helpers in the Studio Command Bar while Play is stopped. Check each expected ServerStorage template and save the place. Test clearance, animated components and sound permissions in Play.
 
 ## Audit status and limitations
 

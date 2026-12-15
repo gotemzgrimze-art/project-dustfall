@@ -84,7 +84,8 @@ Existing economy, equipment, progression, missions, robots, Marketplace, gamepla
 
 ## Synchronize and verify in Studio
 
-1. Run `rojo serve default.project.json`, connect the Rojo plugin, synchronize while Play is stopped, then Play. Alternatively run the regenerated `studio/InstallLargeMoon.luau` in Edit-mode Command Bar. Keep one runtime installation.
+1. Follow the [pinned Rojo playtest](../release/NEXT_STUDIO_PLAYTEST.md) and check the [settings migration and save indicator](../release/RELEASE_INTEGRATION.md).
+
 2. Use a published isolated TEST experience; enable Studio API access there. Confirm `_Studio` records, never test destructive migrations on live accounts.
 3. Collect visible dust, wait 60–72 seconds after joining or 60 seconds after the latest checkpoint. Inspect player `SaveStatus`, `LastSavedAt`, `ProfileBytes`, `CoinsReady` and `CleaningReady` attributes in server view.
 4. Leave with unsold dust, rejoin another server: check the quantity, selected equipment, Score, XP, base, missions, robot cargo and the same visible cleaned holes. Respawn should change none of the balances.

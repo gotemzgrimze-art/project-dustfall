@@ -36,7 +36,7 @@ All new components are ModuleScripts under StarterPlayerScripts/MoonRuntime,
 automatically mapped by the existing Rojo project:
 
 - LiquidGlassTheme: requested palette, transparency, corner radii, border and
-  animation policy, native accessibility preferences and session-local overrides.
+  animation policy, native accessibility preferences and saved player overrides.
 - GlassComponents: reusable panels, capsules, typography, reflective borders and
   progress bars. Buttons brighten on hover/focus and compress on press. Selected
   buttons receive a restrained cyan tint. Full storage uses warm orange.
@@ -50,10 +50,7 @@ ratio. Its touch debug button is placed beside the existing touch jump action,
 above the storage panel. No server scripts, remotes, cleaning calculations,
 Moon geometry, gravity, movement, camera, lighting or sky source was changed.
 
-Rojo requires no new mappings. Sync in **Edit mode**, then Play. No Moon rebake
-or gameplay configuration change is required. Dust remains session-only, so
-restarting Play resets it as before. The optional
-InstallLargeMoon installer is regenerated from the same source.
+Follow the [Studio guide](../release/NEXT_STUDIO_PLAYTEST.md). Dust and Settings persist with the player profile. Settings shows the last confirmed save and any pending preference edits.
 
 ## Menus and accessibility
 

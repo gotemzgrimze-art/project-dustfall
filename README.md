@@ -1,6 +1,6 @@
 # Project Dustfall
 
-A Roblox Luau game.
+Start with the [pinned Studio playtest](release/NEXT_STUDIO_PLAYTEST.md) on `feature/owner-admin-panel`. Use the [asset checklist](release/ASSET_IMPORT_CHECKLIST.md) for optional model and audio installation. The [release integration notes](release/RELEASE_INTEGRATION.md) explain the configuration checks. Archived installers and historical reports may describe earlier builds.
 
 The [pre-launch readiness report](LAUNCH_READINESS_REPORT.txt) describes the live
 solo admission safeguard, saved optional tutorial, real-state loading feedback,
@@ -87,21 +87,13 @@ Coins balance and storage meter read authoritative server state.
 The active build now also includes [full-Moon removable dust](docs/FULL_MOON_DUST.md).
 It adds sparse authoritative cleaning data and adaptive client visuals. The Studio
 hold-F debug bypass is now opt-in (`DustConfig.DebugEnabled=false` by default),
-so normal cleaning always fills inventory. All five vacuums use this same ledger. Preferred mesh
+so normal cleaning always fills inventory. All six vacuums use this same ledger. Preferred mesh
 rendering needs Mesh/Image APIs; a labelled coarse wedge fallback is provided.
 Native visual quality, seams and performance still require Studio acceptance.
 
-The active Rojo project loads `src/moon`, `src/dust`, `src/vacuum` and `src/base`: a 600-stud-radius Moon with
+The active Rojo project loads `src/moon`, `src/dust`, `src/vacuum`, `src/base`, `src/events` and `src/admin`: a 600-stud-radius Moon with
 recessed terrain craters, five regions, radial gravity, normal jumping, a planetary
-camera and brighter lighting. Follow [the current setup and Studio checklist](docs/LARGE_MOON.md).
-
-Run `rojo serve default.project.json`, synchronize in Edit mode, optionally run
-`studio/BakeMoon.luau` in the Command Bar and save, then Play. Otherwise terrain
-generates before characters spawn. First generation can take several minutes.
-Change radius, center and movement tuning in `src/moon/shared/PlanetConfig.luau`.
-
-The optional `studio/InstallLargeMoon.luau` installs the same modular source
-without Rojo. Regenerate it with `python3 tools/build_moon_installer.py`.
+camera and brighter lighting. Use the [Studio guide](release/NEXT_STUDIO_PLAYTEST.md) for the current Rojo build and sync procedure. Terrain generates before the first spawn unless already baked.
 
 Validation: `python3 tools/check_moon.py --luau-dir /path/to/luau/binaries` and
 `rojo build default.project.json -o /tmp/dustfall-large-moon.rbxlx`.

@@ -81,15 +81,11 @@ production/mobile renderer.
 - Dynamic EditableMesh budgets may force fallback even after a successful initial
   probe. Full-size allocation, frame time, streaming and rebuild latency are not
   measurable here. High detail must be verified on low-end/mobile hardware.
-- This is session-local, shared-Moon cleaning. There is no planet ownership service
-  in the current game. Owner permissions and persistence are future integration.
+- Personal cleaned masks persist in the existing leased profile. Keep one player per live server while the Moon is shared. The [release notes](../release/RELEASE_INTEGRATION.md) cover fragmented faces and pending snapshots.
 
 ## Installation and files
 
-Use the existing `rojo serve default.project.json` workflow, synchronize in Edit
-mode and Play. Existing baked terrain is reused; **no terrain rebake is required
-for this dust change**. The optional InstallLargeMoon installer now packages both
-the Moon and dust source; regenerate with `python3 tools/build_moon_installer.py`.
+Use the [pinned Rojo procedure](../release/NEXT_STUDIO_PLAYTEST.md) in Edit mode. Existing baked terrain can be reused.
 
 | Studio path | Repository path / responsibility |
 | --- | --- |

@@ -2,6 +2,8 @@
 
 This handoff pins the tested gameplay source on `feature/owner-admin-panel`. The Sol audit and player journey report retain their historical test results and link here for the current checkout.
 
+Keep this guide open on GitHub during setup. The [release integration notes](RELEASE_INTEGRATION.md) and [import checklist](ASSET_IMPORT_CHECKLIST.md) are in the documentation commit immediately following the tested source. The detached checkout contains earlier copies of the guides.
+
 ## Open the test build
 
 Run these commands in PowerShell from a folder where `dustfall-studio-playtest` does not already exist.
@@ -9,7 +11,7 @@ Run these commands in PowerShell from a folder where `dustfall-studio-playtest` 
 ```powershell
 git clone --branch feature/owner-admin-panel https://github.com/gotemzgrimze-art/project-dustfall.git dustfall-studio-playtest
 Set-Location dustfall-studio-playtest
-$revision = "2907b6ed70a5763419a45d30c24f2b854d3a082d"
+$revision = "c54409d33ef84e2fe6a73a43f0349e8faddb3636"
 git switch --detach $revision
 if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -ne $revision) { throw "Wrong gameplay revision" }
 if (git status --porcelain) { throw "Expected a clean checkout" }
@@ -20,6 +22,8 @@ rojo serve default.project.json --port 34872
 ```
 
 Build and serve from the checkout above. Open an isolated Studio test place with Studio API access enabled. With Play stopped, connect the Rojo plugin to `localhost:34872`, confirm one Moon runtime and `Workspace.FallenPartsDestroyHeight = -10000`, then press **F5**. The runtime uses `DustfallPlayerData_v1_Studio` in Studio. Use the synced test place for gameplay. The generated file is the build check. Copy the SHA from `$env:TEMP\Dustfall-tested-commit.txt` into your results. Use the Rojo workflow for this revision. Archived installers and bundled place snapshots can contain older scripts.
+
+Use a separate published test experience. Set Max Players to 1, enable Studio API access only there, and use a single player. Before adding optional assets run `python tools/check_release_config.py` with Luau on PATH. Confirm the unconfigured items are intentional. Use the linked checklist to import optional art while Play is stopped. Keep Studio DataStores isolated.
 
 Press **F7** inside Play to cycle **Movement → Dust → Hidden**. The overlay works in Studio without editing configuration. For optional top, side and bottom checkpoints, run a separate explicitly labeled pass with `StudioDiagnostics = true` in `src/moon/shared/PlanetConfig.luau`. Build and serve that pass from the same modified checkout and record both the SHA and the local config change.
 
@@ -54,6 +58,8 @@ The slow paths should expose rock and have a visible sloped grey shoulder. At fu
 For a second visual pass, test the wedge fallback in an isolated copy where Roblox Mesh / Image APIs are unavailable. F7 should show the fallback mode. Record any uncovered seams, bright geometry, sinking boots or unexpectedly long redraws.
 
 ## 5. Save and reload the same trail
+
+Open Settings and change volume, UI scale, camera sensitivity, motion, opacity, quality, simplified effects and unlock visibility. Check the immediate response. Wait for Settings pending to clear and the last save time to update. Rejoin and check the choices. Repeat while vacuuming. Check Output for snapshot retries and the fragmented face warning. Where the warning appears, walk across the area and inspect close detail, distant transitions and memory on both the mesh and fallback paths.
 
 Use the same isolated test experience, account and Studio test store. Record Coins, stored Dust, Clean Score and the location of a distinctive curve across a chunk border. Check F7 Dust for the last save status and profile size. Stop Play, allow the save to finish, then start Play again. Return to the same location. The cut should match and the scores and inventory should reload. If this test profile already has an older square clearing, confirm it is still present. Recheck overlapping passes, then sell and verify the usual 1:1 Coins conversion. An old empty strip should not award Dust or XP again.
 

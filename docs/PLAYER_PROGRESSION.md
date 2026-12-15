@@ -8,7 +8,7 @@ DataStore, currency, premium entitlement flag or client XP-grant remote.
 
 1. Stop Play, run `rojo serve default.project.json` and sync. Restart Play.
    Existing Rojo folder mappings include every new module automatically.
-   `studio/InstallLargeMoon.luau` is also regenerated for the offline installer.
+   Use the [pinned playtest revision](../release/NEXT_STUDIO_PLAYTEST.md).
 2. Use the existing published test place with Studio API access enabled. Never
    rename the current production store or Studio suffix to test this feature.
 3. Missing progression starts at Level 1 and 0 XP. Equip the existing MK1, collect

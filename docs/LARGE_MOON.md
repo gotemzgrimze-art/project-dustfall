@@ -39,9 +39,7 @@ normal. Humanoid automatic physics evaluation and autorotation are disabled.
 | ServerScriptService/MoonRuntime | src/moon/server |
 | StarterPlayer/StarterPlayerScripts/MoonRuntime | src/moon/client |
 
-Alternatively use `studio/InstallLargeMoon.luau` in the Command Bar in Edit mode;
-it installs identical modular source. Regenerate it with
-`python3 tools/build_moon_installer.py`. Use one sync method consistently.
+Use the [pinned Rojo procedure](../release/NEXT_STUDIO_PLAYTEST.md). The offline installers are historical snapshots.
 
 ## Bake and run
 
@@ -83,8 +81,7 @@ because native terrain resolution remains 4 studs.
   checks; PlanetMovementController handles input; Moon.client starts them and
   shows a compact region/grounded HUD.
 
-All scripts are complete under those directories; the optional installer packages
-them into the exact same Script/ModuleScript/LocalScript hierarchy.
+See `default.project.json` for the full list of runtime mappings.
 
 ## Generated Moon
 

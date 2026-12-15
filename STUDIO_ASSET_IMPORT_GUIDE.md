@@ -1,5 +1,7 @@
 # Project Dustfall Studio asset import
 
+Use the [Studio playtest revision](release/NEXT_STUDIO_PLAYTEST.md) and [complete import checklist](release/ASSET_IMPORT_CHECKLIST.md) for installation order, expansions, events and cosmetics. This reference covers the original model libraries.
+
 Sync `default.project.json` with Rojo in an **Edit** session before importing. The generated source and gameplay GLBs, exact MeshPart names, dimensions, and triangle counts are recorded in [ImportManifest.json](assets/production/ImportManifest.json). Import the `GameReady.glb` files for gameplay. The source files use the same directory and stem with `_HighDetail.glb` for MK1–MK5 and Prismatic, and `_Source.glb` for base, robot and terminal assets. For example, MK1's source is `assets/vacuum_mk1/Dustfall_MK1_HighDetail.glb`, and the base source is `assets/base_station/Dustfall_Base_Modules_Source.glb`.
 
 ## Import order and files
@@ -34,7 +36,8 @@ The preparation scripts reject missing, duplicated or already installed componen
 ## Manual uploads and acceptance checks
 
 - Studio must upload the GLB meshes and embedded vacuum label images under the intended experience owner. The base, rover and terminal GLBs use authored material colors. Inspect glass opacity, normals, scale, logo and lighting in the imported place.
-- Original motor WAVs are in `assets/vacuum_equipment/MK1` through `MK5` and `assets/prismatic_cyclone_x`. Upload and moderate any sounds you use, then set their real IDs in `src/vacuum/shared/EquipmentDefinitions.luau`. Empty sound IDs remain silent.
+- Use [the audio checklist](release/ASSET_IMPORT_CHECKLIST.md#audio-readiness) for the current cue set and configuration.
+
 - Start Play after saving. Equip each vacuum and check the hand pose, nozzle direction, moving rotor and chamber at empty, half and full storage. Open each shop preview. A detailed preview should use the installed mesh, and the Tool should have `ImportedVacuumVisual=true`.
 - Build the floor, walls, roof and collector. Check the door opening, collider clearance, collector prompt and construction animation. Construct the garage and deploy R1. Check wheel contact, rotating fan and sensor, dock clearance and garage door travel.
 - If an installed template is absent, `BaseModelFactory` uses its existing native geometry. `VacuumVisuals` tries its existing runtime mesh path and retains its provisional visual if that API is unavailable. `RobotVisualFactory` retains its native visual. No MeshId is fabricated by the Rojo sources.
