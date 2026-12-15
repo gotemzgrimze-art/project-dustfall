@@ -448,6 +448,11 @@ assert(activeRoot:GetAttribute("Grounded"),"A voxel-normal change detached an up
 activeRoot.AssemblyLinearVelocity=vec(-14.4,10.8,0)
 movement.step(1/144)
 assert(activeRoot:GetAttribute("Grounded"),"New ramp tangent was treated as a jump")
+movement.input(a,"Move",vec(-1,0,1).Unit)
+movement.step(1/60)
+local rampMove=manager.MovingDirection
+assert(math.abs(rampMove.X+rampMove.Z)<.001 and rampMove.Y>0,"Uphill diagonal steered sideways")
+movement.input(a,"Move",Vector3.zero)
 activeRoot.AssemblyLinearVelocity=vec(0,12,0)
 movement.step(1/60)
 assert(not activeRoot:GetAttribute("Grounded"),"True separation was suppressed")

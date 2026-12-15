@@ -34,5 +34,13 @@ do
 	advance(modules.PlanetConfig.Movement.InputTimeout+.01)
 	movement.step(1/60)
 	assert(manager.MovingDirection.Magnitude==0,"Lost release bypassed input timeout")
+	table.clear(sent)
+	raw=vec(.25,0,0)
+	sendFrame(.001)
+	raw=vec(.95,0,0)
+	sendFrame(.001)
+	assert(#sent==2 and sent[2][2].Magnitude>.9,"Fast stick travel waited behind refresh")
+	raw=Vector3.zero
+	sendFrame(.001)
 	print("PASS: first-frame reversal and turn, bunched latest input, flood protection, release and timeout braking requests")
 end

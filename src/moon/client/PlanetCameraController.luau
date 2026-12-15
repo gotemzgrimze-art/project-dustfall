@@ -84,8 +84,12 @@ function Camera.step(root,dt)
 		for _, input in Input:GetGamepadState(Enum.UserInputType.Gamepad1) do
 			if input.KeyCode==Enum.KeyCode.Thumbstick2 and input.Position.Magnitude>0.15 then
 				local sensitivity=Preferences.get("CameraSensitivity")
-				yaw -= input.Position.X*dt*2*sensitivity
-				pitch = math.clamp(pitch-input.Position.Y*dt*2*sensitivity,-1.15,1.15)
+				-- Remap the live stick range so a small aim correction starts
+				-- at zero velocity instead of jumping to 15% turn speed.
+				local magnitude=input.Position.Magnitude
+				local rate=math.clamp((magnitude-.15)/.85,0,1)/magnitude*math.min(dt,.1)*2*sensitivity
+				yaw -= input.Position.X*rate
+				pitch = math.clamp(pitch-input.Position.Y*rate,-1.15,1.15)
 			end
 		end
 	end

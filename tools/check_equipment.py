@@ -10,6 +10,7 @@ import tempfile
 
 parser=argparse.ArgumentParser()
 parser.add_argument('--luau-dir',type=Path,required=True)
+parser.add_argument('--layout-trace', action='store_true')
 args=parser.parse_args()
 root=Path(__file__).resolve().parents[1]
 tree=ast.parse((root/'tools/check_moon.py').read_text())
@@ -211,14 +212,36 @@ hud.menu.Visible=true
 function hud:close() self.menu.Visible=false;self.shop:clear() end
 function hud:open(name) self.selected=name;self.menu.Visible=true end
 ''')
+module('moon/client','HUDIcons')
+module('moon/client','HUDLayout')
 module('moon/client','EquipmentShop')
+parts.append('local traceLayout='+str(args.layout_trace).lower())
 parts.append(r'''
 hud.shop=modules.EquipmentShop.new(hud);advance(.02)
 local body=Instance.new("Frame");body.Parent=hud.menu
 hud.shop:render(body);advance(.5)
 local cards=hud.shop.cards
+do
+ local state={CoinsReady=true,PlayerLevel=10,Coins=1499}
+ local player={GetAttribute=function(_,key) return state[key] end}
+ local config=modules.BaseConfig
+ local overview=config.overview(player)
+ assert(overview:find("Next · FLOOR",1,true) and overview:find("Build first · SOLAR POWER STATION",1,true))
+ for _,item in config.Buildings do
+  if item.Id=="DustSilo" then break end
+  state[item.SaveKey]=true
+ end
+ overview=config.overview(player)
+ assert(overview:find("Next · DUST STORAGE SILO",1,true) and overview:find("Short by 1 Coin",1,true))
+ assert(overview:find("+30% handheld storage",1,true))
+ for _,item in config.Buildings do state[item.SaveKey]=true end
+ assert(config.overview(player):find("All buildings complete",1,true))
+end
 assert(cards.MK1.button.Text=="EQUIP" and cards.MK2.button.Text=="EQUIPPED" and cards.MK3.button.Text=="NEED 300 MORE COINS")
 assert(#hud.shop.previews==5 and hud.shop.largeModel,"All cards and selected tool have actual 3D previews")
+''')
+parts.append((root/'tests/shop_layout.spec.luau').read_text())
+parts.append(r'''
 for i=1,4 do Inventory.collect(a,75);Sell.request(a);advance(1) end
 assert(a:GetAttribute("Coins")==300 and cards.MK3.button.Text=="BUY — 300 COINS")
 rootA.CFrame=promptA.Parent.CFrame*CFrame.new(0,0,-3)

@@ -192,6 +192,46 @@ end
 
 function Visuals.loading(tool) return fallback(tool) end
 
+-- Fit the visible parts in camera space. The invisible handle and Tool
+-- bounds include grip offsets that can otherwise leave the nozzle offscreen.
+function Visuals.framePreview(model,viewport)
+	local camera=viewport.CurrentCamera
+	local axis=Vector3.new(1,.42,-.54).Unit
+	local right=Vector3.yAxis:Cross(axis).Unit
+	local up=axis:Cross(right)
+	local points={}
+	local left,bottom,back=math.huge,math.huge,math.huge
+	local rightEdge,top,front=-math.huge,-math.huge,-math.huge
+	for _,record in model.records do
+		local part=record.part
+		if part.Transparency==1 then continue end
+		local half=part.Size*.5
+		for x=-1,1,2 do for y=-1,1,2 do for z=-1,1,2 do
+			local point=part.CFrame:PointToWorldSpace(Vector3.new(x*half.X,y*half.Y,z*half.Z))
+			local u,v,w=right:Dot(point),up:Dot(point),axis:Dot(point)
+			left,bottom,back=math.min(left,u),math.min(bottom,v),math.min(back,w)
+			rightEdge,top,front=math.max(rightEdge,u),math.max(top,v),math.max(front,w)
+			table.insert(points,Vector3.new(u,v,w))
+		end end end
+	end
+	if #points==0 then return end
+	local mid=Vector3.new(left+rightEdge,bottom+top,back+front)*.5
+	local center=right*mid.X+up*mid.Y+axis*mid.Z
+	local function fit()
+		local size=viewport.AbsoluteSize
+		local aspect=if size and size.Y>0 and size.X>0 then size.X/size.Y else 1
+		local distance=0
+		local scale=1.12/math.tan(math.rad(camera.FieldOfView*.5))
+		for _,point in points do
+			local d=point-mid
+			distance=math.max(distance,d.Z+math.max(.6,math.abs(d.X)*scale/aspect,math.abs(d.Y)*scale))
+		end
+		camera.CFrame=CFrame.lookAt(center+axis*distance,center,Vector3.yAxis)
+	end
+	fit()
+	model.resizeConnection=viewport:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+end
+
 function Visuals.preview(id,parent)
 	local tool=Instance.new("Tool")
 	tool.Name="Preview_"..id
@@ -223,6 +263,10 @@ function Visuals.preview(id,parent)
 	if not ok then tool:Destroy(); error(model) end
 	model.preview=true
 	Visuals.update(model,0,0,false)
+	local viewport=parent.Parent
+	if viewport and viewport:IsA("ViewportFrame") and viewport.CurrentCamera and viewport.Name~="CosmeticPreview" then
+		Visuals.framePreview(model,viewport)
+	end
 	return model
 end
 
@@ -244,7 +288,9 @@ function Visuals.update(model,dt,ratio,suction,reducedMotion)
 	end
 	local smoothing=1-math.exp(-dt*12)
 	model.spin=(model.spin or 0)+((if active then definition(tool).Effects.TurbineSpeed else 0)-(model.spin or 0))*smoothing
-	model.fill=(model.fill or ratio)+(ratio-(model.fill or ratio))*smoothing
+	local level=math.clamp(ratio,0,1)
+	local previous=model.fill or level
+	model.fill=if reducedMotion or math.abs(level-previous)<.001 then level else previous+(level-previous)*smoothing
 	model.trigger=(model.trigger or 0)+((if active then -.16 else 0)-(model.trigger or 0))*smoothing
 	if not reducedMotion then model.angle=(model.angle+dt*model.spin)%(math.pi*2) end
 	local rgb=definition(tool).Effects.RGB or skinId=="PrismaticCyclone"
@@ -301,6 +347,7 @@ end
 function Visuals.destroy(model)
 	if model.released then return end
 	model.released=true
+	if model.resizeConnection then model.resizeConnection:Disconnect() end
 	if model.folder then model.folder:Destroy() end
 	if model.preview then model.tool:Destroy() end
 	for _,entry in model.leases or {} do entry.refs-=1 end

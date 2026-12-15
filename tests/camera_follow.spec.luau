@@ -64,4 +64,16 @@ root=rig()
 Camera.step(root,1/60)
 assert(rays==old+1 and math.abs(boom()-Config.Camera.Distance)<1e-6)
 assert((original-heading()).Magnitude<1e-6)
+input.GamepadEnabled=true
+local stick=vec(.151,0,0)
+function input:GetGamepadState() return {{KeyCode=Enum.KeyCode.Thumbstick2,Position=stick}} end
+local direction=heading()
+Camera.step(root,1/60)
+assert((direction-heading()).Magnitude<.0001,"Stick velocity jumped at the dead zone")
+direction=heading()
+stick=vec(1,0,0)
+Camera.step(root,1/60)
+assert(math.abs(direction:Dot(heading())-math.cos(2/60))<1e-6,"Full stick lost its original turn rate")
+input.GamepadEnabled=false
+print("PASS: fine aim and full stick travel")
 print("PASS: strafe, immediate yaw, slanted obstruction, focus recovery and new rig camera reset")

@@ -189,7 +189,7 @@ local function checkState()
  assert(sameColor(badge.TextColor3,white) and badge.TextTransparency==0)
  assert(not button:FindFirstChildOfClass("UIGradient"),"A button gradient would tint white glyphs")
  local background=button.BackgroundColor3:Lerp(white,button.BackgroundTransparency)
- if button.Reflection.Visible then background=background:Lerp(white,1-button.Reflection.BackgroundTransparency) end
+ if button:FindFirstChild('Reflection') and button.Reflection.Visible then background=background:Lerp(white,1-button.Reflection.BackgroundTransparency) end
  assert(contrast(background)>=4.5,"Button fill against a white backdrop has insufficient contrast")
 end
 advance(.15);checkState()

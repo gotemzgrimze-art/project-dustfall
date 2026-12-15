@@ -30,4 +30,19 @@ function Shop.compare(selected,equipped)
 		equipped.Rate,selected.Rate,change(equipped.Rate,selected.Rate),equipped.Radius,selected.Radius,
 		change(equipped.Radius,selected.Radius),if selected.Premium then "PASS" else string.format("%d COINS",selected.Price),selected.MinLevel or 1)
 end
+-- Logical pixels beneath the shared HUD scale. Both the live menu and
+-- layout verification consume these rectangles.
+function Shop.layout(width)
+	local wide=width>=414
+	local split=if wide then math.floor(width*.48) else 12
+	local bottom=if wide then 184 else 283
+	return {
+		height=bottom+84,
+		name={12,6,width-24,46},
+		preview={8,54,if wide then split-14 else width-16,if wide then 126 else 142},
+		stats={split,if wide then 58 else 196,width-split-8,if wide then 114 else 84},
+		state={12,bottom,width-24,20},
+		action={12,bottom+25,width-24,48},
+	}
+end
 return Shop

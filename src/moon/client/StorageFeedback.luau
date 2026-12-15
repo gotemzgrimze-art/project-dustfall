@@ -79,6 +79,7 @@ function Feedback:showDust(amount)
 end
 
 function Feedback:update(dust,full,selling)
+	local previous=self.lastDust
 	if typeof(dust)=="number" and dust==dust and dust>=0 and dust<math.huge and dust%1==0 then
 		if self.lastDust~=nil and dust>self.lastDust then
 			self.pending+=dust-self.lastDust
@@ -97,7 +98,7 @@ function Feedback:update(dust,full,selling)
 		self.lastDust=dust
 	else self.lastDust=nil end
 	if not full then self.suppressed=false end
-	if full and not self.full and self.hud.audio then self.hud.audio.play("Storage_Full") end
+	if full and not self.full and previous and dust and dust>previous and self.hud.audio then self.hud.audio.play("Storage_Full") end
 	if full and not self.full and Theme.duration(.12)>0 then
 		Glass.animate(self.barScale,{Scale=1.035},.12)
 		task.delay(.13,function()

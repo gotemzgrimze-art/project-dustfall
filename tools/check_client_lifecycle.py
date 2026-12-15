@@ -65,7 +65,7 @@ for _,child in nozzle:GetChildren() do
 end
 assert(startCue.IsPlaying and not stopCue.IsPlaying)
 local stream=handle.SuctionParticleOrigin:FindFirstChildOfClass("ParticleEmitter")
-assert(not stream.Enabled and (stream.Emitted or 0)==0)
+assert(stream.LockedToPart and not stream.Enabled and (stream.Emitted or 0)==0)
 tool:SetAttribute("CollectionPulse",1); frames(.02)
 assert(stream.Emitted>0)
 local particles=stream.Emitted; frames(.02)

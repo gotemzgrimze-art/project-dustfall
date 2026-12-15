@@ -51,4 +51,42 @@ Config.ExpansionTerminals={Research="DISCOVERY ARCHIVE",Processing="DUST PROCESS
 for _,group in {Config.Buildings,Config.FutureBuildings} do
 	for _,item in group do item.MinLevel=Unlocks.required("Buildings",item.Id) end
 end
+local benefits={
+	Floor="Lay the foundation for your habitat", Walls="Enclose the habitat", Roof="Finish the shelter",
+	Collector="Sell Dust at your base", Solar="Power the expansion buildings",
+	DustSilo=string.format("+%d%% handheld storage",math.round((Config.SiloCapacityBonus-1)*100)),
+	ResearchLab="View your discovery archive", ProcessingFacility="Take bonus Dust sale contracts",
+	Garage="Buy and dock a cleaning robot",
+}
+for _,item in Config.Buildings do item.Benefit=benefits[item.Id] end
+
+function Config.overview(player)
+	local rows,goal={},nil
+	local ready=player:GetAttribute("CoinsReady")
+	local coins=player:GetAttribute("Coins") or 0
+	local level=player:GetAttribute("PlayerLevel") or 1
+	local names={}
+	for _,item in Config.Buildings do names[item.SaveKey]=item.Name end
+	for _,item in Config.Buildings do
+		local owned=player:GetAttribute(item.SaveKey)==true
+		local cost=if item.Price==0 then "Free" else item.Price.." Coins"
+		local status="Built"
+		if not owned then
+			local missing={}
+			for _,key in item.Prerequisites do
+				if not player:GetAttribute(key) then table.insert(missing,names[key]) end
+			end
+			if #missing==0 and (not goal or item.MinLevel<goal.MinLevel) then goal=item end
+			status=cost.." · Level "..item.MinLevel
+			if #missing>0 then status..="\nBuild first · "..table.concat(missing,", ")
+			elseif not ready then status..=" · Loading"
+			elseif level>=item.MinLevel then
+				status..=if coins<item.Price then " · Short by "..(item.Price-coins)..(if item.Price-coins==1 then " Coin" else " Coins") else " · Ready"
+			end
+		end
+		table.insert(rows,item.Name.."\n"..status.."\n"..item.Benefit)
+	end
+	local nextStep=if not ready then "Loading your base…" elseif goal then "Next · "..goal.Name else "All buildings complete"
+	return nextStep.."\n\n"..table.concat(rows,"\n\n")
+end
 return Config

@@ -56,5 +56,6 @@ pad_ui=read('src/base/client/Base.client.luau')
 assert 'NEED %d MORE COINS' in base and 'REQUIRES LEVEL %d' in base and 'REQUIRES "..requirementName(key)' in base
 assert 'definition.Price-coins' in pad_ui and 'REQUIRES "..missing' in pad_ui and 'plot.busy' in base
 
-subprocess.run([str(args.luau_dir/'luau'),str(root/'tests/qol_models.spec.luau')],check=True)
+for spec in ('qol_models','quality_feel'):
+    subprocess.run([str(args.luau_dir/'luau'),str(root/f'tests/{spec}.spec.luau')],check=True)
 print('PASS: production integrations for authoritative vacuum reasons, profile settings, unlock indicator, home waypoint, shop comparison and blocked construction are present')

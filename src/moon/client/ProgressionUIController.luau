@@ -11,14 +11,14 @@ Controller.__index=Controller
 function Controller.new(hud)
 	local self=setmetatable({hud=hud,queue={},noticeVersion=0},Controller)
 	local player=Players.LocalPlayer
-	self.button=Glass.button(hud.location,"LevelDetails","LEVEL —",UDim2.new(1,-24,0,23),UDim2.fromOffset(12,64),Theme.Colors.Cyan)
-	self.button.TextSize=11
+	self.button=Glass.button(hud.location,"LevelDetails","LEVEL —",UDim2.new(1,-16,0,34),UDim2.fromOffset(8,54),Theme.Colors.Cyan)
+	self.button.TextSize=13
 	self.button.TextScaled=true
 	local limits=Instance.new("UITextSizeConstraint")
-	limits.MinTextSize,limits.MaxTextSize,limits.Parent=9,11,self.button
+	limits.MinTextSize,limits.MaxTextSize,limits.Parent=10,13,self.button
 	self.button.Activated:Connect(function() hud:open("Progression") end)
 	self.bar=Glass.progress(hud.location,"XPBar",UDim2.fromOffset(16,94),UDim2.new(1,-32,0,5))
-	self.nextLabel=Glass.text(hud.location,"NextUnlock","",UDim2.new(1,-24,0,13),UDim2.fromOffset(12,102),9,Theme.Colors.White)
+	self.nextLabel=Glass.text(hud.location,"NextUnlock","",UDim2.new(1,-20,0,16),UDim2.fromOffset(10,99),11,Theme.Colors.White)
 	self.nextLabel.TextTruncate=Enum.TextTruncate.AtEnd
 	for _,name in {"TotalXP","ProgressionReady","PlayerLevel"} do
 		table.insert(hud.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))

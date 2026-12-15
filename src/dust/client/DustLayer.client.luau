@@ -2,7 +2,7 @@ local Players=game:GetService("Players")
 local Actions=game:GetService("ContextActionService")
 local RunService=game:GetService("RunService")
 local Debris=game:GetService("Debris")
-local Tween=game:GetService("TweenService")
+
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallDust")
 local Config=require(Shared.DustConfig)
 local State=require(Shared.DustState)
@@ -53,6 +53,31 @@ local function quality()
 	return if ok then setting else "Medium"
 end
 
+-- Aim at the live attachment. A fixed end point misses by almost four
+-- studs at walking speed. Keep a single short-lived callback for all grains.
+local flights={}
+local follow
+local function gather(part,nozzle,tool,origin)
+	table.insert(flights,{part=part,nozzle=nozzle,tool=tool,origin=origin,age=0})
+	if follow then return end
+	follow=RunService.RenderStepped:Connect(function(dt)
+		for i=#flights,1,-1 do
+			local flight=flights[i]
+			flight.age+=dt
+			local t=flight.age/.18
+			if t>=1 or not flight.part.Parent or not flight.nozzle.Parent or flight.tool.Parent~=player.Character
+				or (flight.nozzle.WorldPosition-flight.origin).Magnitude>24 then
+				flight.part:Destroy()
+				table.remove(flights,i)
+			else
+				flight.part.Position=flight.origin:Lerp(flight.nozzle.WorldPosition,t*t)
+				flight.part.Transparency=math.clamp((t-.72)/.28,0,1)
+			end
+		end
+		if #flights==0 then follow:Disconnect();follow=nil end
+	end)
+end
+
 local function changes(version,cells,silent)
 	if renderer and version<=renderer.state.version then return end
 	if needsSnapshot() then queueBatch(version,cells); return end
@@ -83,12 +108,12 @@ local function changes(version,cells,silent)
 			emitter.Speed=NumberRange.new(0.5,1)
 			emitter.Rate=0
 			emitter.Parent=puff
-			emitter:Emit(if setting=="Low" then 2 else 4)
+			emitter:Emit(if setting=="Low" then 1 else 2)
 			Debris:AddItem(puff,0.5)
 			local tool=character and character:FindFirstChildOfClass("Tool")
 			local handle=tool and tool:FindFirstChild("Handle")
 			local nozzle=handle and handle:FindFirstChild("VacuumNozzle")
-			if nozzle and tool:GetAttribute("SuctionActive")==true and (nozzle.WorldPosition-cell[5]).Magnitude<18 and setting~="Low" then
+			if #flights<8 and nozzle and tool:GetAttribute("SuctionActive")==true and (nozzle.WorldPosition-cell[5]).Magnitude<18 and setting~="Low" then
 				local fragment=Instance.new("Part")
 				fragment.Name="ConfirmedDustFragment"
 				fragment.Shape=Enum.PartType.Ball
@@ -99,7 +124,8 @@ local function changes(version,cells,silent)
 				fragment.CanCollide,fragment.CanTouch,fragment.CanQuery=false,false,false
 				fragment.Position=cell[5]
 				fragment.Parent=workspace
-				Tween:Create(fragment,TweenInfo.new(.22,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=nozzle.WorldPosition,Transparency=1}):Play()
+				fragment.CastShadow=false
+				gather(fragment,nozzle,tool,cell[5])
 				Debris:AddItem(fragment,.27)
 			end
 		end

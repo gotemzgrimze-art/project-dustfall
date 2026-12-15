@@ -184,10 +184,12 @@ function Shop:switch(category)
 		if self.refreshAccess then self.refreshAccess:FireServer() end
 		local item=Config.Prismatic
 		local panel=card("Prismatic",456)
-		self:label(panel,"Name",item.Name,38,Theme.Colors.White)
+		local heading=self:label(panel,"Name",item.Name.."  ·  PASS",38,Theme.Colors.Coins)
+		heading.TextSize=16
 		local world=self.hud.shop:viewport(panel,"PrismaticPreview",UDim2.new(1,-12,0,140),UDim2.fromOffset(6,44))
 		local premium,ordinary=Equipment.ById[item.EquipmentId],Equipment.ById.MK5
 		local stats=self:label(panel,"Stats",string.format("%d DUST STORAGE\n%d DUST / SECOND\n%g STUD RADIUS\nMK5: %d · %d/s · %g\nUnlimited battery · 1:1 sale",premium.Capacity,premium.Rate,premium.Radius,ordinary.Capacity,ordinary.Rate,ordinary.Radius),108,Theme.Colors.Secondary)
+		stats.TextSize=14
 		stats.Position=UDim2.fromOffset(10,188)
 		local ownership=self:label(panel,"Ownership","CHECKING ACCESS…",34,Theme.Colors.Cyan)
 		ownership.Position=UDim2.fromOffset(10,300)
@@ -233,13 +235,27 @@ function Shop:render(parent)
 	content.ScrollBarThickness,content.CanvasSize,content.AutomaticCanvasSize=3,UDim2.new(),Enum.AutomaticSize.Y
 	content.Parent=root
 	self.content=content
+	local tabs={}
 	for index,name in {"FEATURED","VACUUM SKINS","VACUUM EFFECTS","ROBOT SKINS","BASE THEMES","ASTRONAUT","SUPPORTER","COINS","PREMIUM VACUUMS","CODES","MORE"} do
 		local button,select=Glass.button(sidebar,name,name,UDim2.new(1,-4,0,48),UDim2.fromOffset(0,(index-1)*58))
-		button.TextSize,button.TextWrapped=11,true
+		button.TextSize,button.TextWrapped=12,true
+		tabs[index]=button
 		self.selectors[name]=select
 		button.Activated:Connect(function() self:switch(name) end)
 	end
 	local function resize()
+		local narrow=parent.AbsoluteSize.X<410 and parent.AbsoluteSize.Y>=300
+		for i,tab in tabs do
+			tab.Size=if narrow then UDim2.fromOffset(114,46) else UDim2.new(1,-4,0,48)
+			tab.Position=if narrow then UDim2.fromOffset((i-1)*120,0) else UDim2.fromOffset(0,(i-1)*58)
+		end
+		sidebar.CanvasSize=if narrow then UDim2.fromOffset(11*120,0) else UDim2.fromOffset(0,11*58)
+		if narrow then
+			sidebar.Size=UDim2.new(1,0,0,55)
+			self.status.Position,self.status.Size=UDim2.fromOffset(0,55),UDim2.new(1,0,0,42)
+			content.Position,content.Size=UDim2.fromOffset(0,100),UDim2.new(1,0,1,-100)
+			return
+		end
 		local width=if parent.AbsoluteSize.X<400 then 84 else 116
 		sidebar.Size=UDim2.new(0,width,1,0)
 		self.status.Position,self.status.Size=UDim2.fromOffset(width+8,0),UDim2.new(1,-width-8,0,42)

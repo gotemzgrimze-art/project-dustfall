@@ -320,6 +320,7 @@ local motorAudio=Instance.new("Sound");motorAudio.Name="Drive"
 function game:GetDescendants() return {menuMusic,motorAudio} end
 game.DescendantAdded=signal()
 ''')
+module('moon/client','AmbientMusic')
 module('moon/client','AudioSettingsController')
 parts.append(r'''
 local constructor=Instance.new
@@ -344,10 +345,12 @@ modules.ProgressionUIController={new=function() return {clear=function() end,ren
 modules.MissionUIController={new=function() return {clear=function() end,render=function() end} end}
 modules.SellButtonController={start=function() end}
 Enum.UserInputType=enum()
+Enum.ScrollingDirection=enum()
 local lastInput=Enum.UserInputType.Keyboard
 function services.UserInputService:GetLastInputType() return lastInput end
 local playerGui=Instance.new("PlayerGui");playerGui.Name="PlayerGui";playerGui.Parent=a
 ''')
+module('moon/client','HUDIcons')
 module('moon/client','LiquidGlassHUD')
 parts.append(r'''
 services.UserInputService.TouchEnabled=true

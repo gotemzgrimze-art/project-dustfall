@@ -1,3 +1,4 @@
+local Icons=require(script.Parent.HUDIcons)
 local Players=game:GetService("Players")
 local Theme=require(script.Parent.LiquidGlassTheme)
 local Glass=require(script.Parent.GlassComponents)
@@ -40,7 +41,7 @@ function HUD:refresh()
 		DustCapacity=player:GetAttribute("DustCapacity"),ZoneCleaningPercent=player:GetAttribute("ZoneCleaningPercent")},tool and tool.Name,self.moonProgress,EconomyConfig.DUST_TO_COIN_RATE)
 	self.values=values
 	self.coinValue.Text=values.coins
-	self.toolValue.Text=values.tool
+	self.toolValue.Text=values.tool:gsub("Dustfall Handheld Lunar Vacuum","Lunar Vacuum")
 	self.storageValue.Text=(if values.full then "STORAGE FULL   " else "DUST STORAGE   ")..values.storage
 	self.storageValue.TextColor3=if values.full then Theme.Colors.Warning else Theme.Colors.Secondary
 	local pending=values.selling or self.sellPending
@@ -61,9 +62,7 @@ function HUD:refresh()
 		else (self.map and self.map:guidance()) or cleaningHint or self.worldStatus or "WASD · Space to jump · Right-drag to look"
 	if self.selected=="Base" and self.baseText then
 		local config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
-		local rows={}
-		for _,definition in config.Buildings do table.insert(rows,(if player:GetAttribute(definition.SaveKey)==true then "✓ " else "○ ")..definition.Name) end
-		self.baseText.Text=table.concat(rows,"\n")
+		self.baseText.Text=config.overview(player)
 	end
 end
 
@@ -79,13 +78,13 @@ function HUD:notifyBase(text,priority)
 	end)
 end
 
-function HUD:notifySale(text,earned)
+function HUD:notifySale(text,earned,playedCue)
 	self.noticeToken=(self.noticeToken or 0)+1
 	local token=self.noticeToken
 	self.saleNotice.Text=text
 	self.saleNotice.TextColor3=if earned then Theme.Colors.Coins else Theme.Colors.Secondary
 	self.saleNotice.TextTransparency=0
-	if earned and self.audio then self.audio.play("Coin_Reward") end
+	if earned and self.audio and not playedCue then self.audio.play("Coin_Reward") end
 	task.delay(4,function()
 		if self.gui.Parent and self.noticeToken==token then Glass.animate(self.saleNotice,{TextTransparency=1},.3) end
 	end)
@@ -158,6 +157,7 @@ function HUD:open(name)
 	self.progression:clear()
 	self.robots:clear()
 	self.map:clear()
+	self.menu.Visible=true
 	if Input:GetLastInputType()==Enum.UserInputType.Gamepad1 then
 		if not self.selected then self.focusBeforeMenu=Gui.SelectedObject end
 		Gui.SelectedObject=self.closeButton
@@ -167,10 +167,12 @@ function HUD:open(name)
 	if self.audio then self.audio.play("UI_Open") end
 	for key,select in self.selectors do select(key==name) end
 	self.shopSelect(name=="Shop")
-	self.menu.Visible=true
-	self.menuScale.Scale=if Theme.preferences().reducedMotion then 1 else 0.985
+	self.menuScale.Scale=if Theme.duration(Theme.Animation.Menu)==0 then 1 else 0.985
 	Glass.animate(self.menuScale,{Scale=1},Theme.Animation.Menu)
-	self.menuTitle.Text=({Map="Lunar hologram",Progression="Player progression",Missions="Lunar contracts",Shop="Shop",Tools="Equipment",Base="Base construction",Robots="Robot management",Planets="Planets",Settings="Settings"})[name]
+	local icon=({Tools="Vacuum",Base="Base",Map="Map",Robots="Robots",Progression="Upgrades",Missions="Missions",Settings="Settings",Shop="Shop",Planets="Planets"})[name]
+	if self.titleIcon then self.titleIcon:Destroy() end
+	self.titleIcon=Icons.draw(self.menu,icon,24,UDim2.fromOffset(18,21),Theme.Colors.Cyan)
+	self.menuTitle.Text=({Map="Moon map",Progression="Progress",Missions="Missions",Shop="Shop",Tools="Vacuums",Base="Your base",Robots="Robots",Planets="Planets",Settings="Settings"})[name]
 	for _,child in self.body:GetChildren() do child:Destroy() end
 	self.body.AutomaticCanvasSize=Enum.AutomaticSize.Y
 	local list=Instance.new("UIListLayout")
@@ -197,13 +199,8 @@ function HUD:open(name)
 		self.shop:render(self.body)
 	elseif name=="Base" then
 		local config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
-		paragraph("Your lunar habitat • walk onto ground pads to build.\nAll four starter stages are FREE.")
-		local rows={}
-		for _,definition in config.Buildings do
-			table.insert(rows,(if Players.LocalPlayer:GetAttribute(definition.SaveKey) then "✓ " else "○ ")..definition.Name)
-		end
-		self.baseText=paragraph(table.concat(rows,"\n"))
-		paragraph("The collector and Sell Dust button share your 1 Dust = 1 Coin inventory. Check the construction pads for the price, level and prerequisites of each upgrade.")
+		paragraph("Step onto a green pad to build. The first four stages are free. The garage and solar station have separate pads.")
+		self.baseText=paragraph(config.overview(Players.LocalPlayer))
 	elseif name=="Robots" then self.robots:render(self.body)
 	elseif name=="Planets" then
 		local config=require(game:GetService("ReplicatedStorage").DustfallMoon.PlanetConfig)
@@ -321,6 +318,7 @@ function HUD:resize()
 	rectangle(self.nav,if layout.collapsed then layout.navPopup else layout.nav)
 	self.nav.Visible=not layout.collapsed or self.navExpanded
 	rectangle(self.menu,layout.menu)
+	if self.shop and self.shop.layout then self.shop.layout() end
 end
 
 function HUD.get()
@@ -359,12 +357,13 @@ function HUD.get()
 	local size,position=UDim2.fromOffset(240,74),UDim2.fromOffset(20,20)
 	self.location=Glass.panel(root,"Location",size,position)
 	self.locationTitle=Glass.text(self.location,"PlanetLevel","MOON   ·   LEVEL —",UDim2.new(1,-32,0,20),UDim2.fromOffset(16,10),12,Theme.Colors.Secondary)
-	self.zoneName=Glass.text(self.location,"Zone","Preparing Moon…",UDim2.new(1,-32,0,30),UDim2.fromOffset(16,33),17)
+	self.zoneName=Glass.text(self.location,"Zone","Preparing Moon…",UDim2.new(1,-24,0,24),UDim2.fromOffset(12,28),16)
 	self.coins=Glass.panel(root,"Coins",size,position)
-	Glass.text(self.coins,"Title","COINS",UDim2.new(1,-32,0,18),UDim2.fromOffset(16,7),12,Theme.Colors.Secondary)
+	Glass.text(self.coins,"Title","COINS",UDim2.new(1,-42,0,18),UDim2.fromOffset(34,7),13,Theme.Colors.Secondary)
+	Icons.draw(self.coins,"Coins",18,UDim2.fromOffset(10,7),Theme.Colors.Coins)
 	self.coinValue=Glass.text(self.coins,"Balance","—",UDim2.new(1,-32,0,26),UDim2.fromOffset(16,27),23,Theme.Colors.Coins)
 	self.cleanScore=Glass.panel(root,"CleanScore",UDim2.fromOffset(160,34),position)
-	local scoreTitle=Glass.text(self.cleanScore,"Title","CLEAN SCORE",UDim2.new(1,-16,0,12),UDim2.fromOffset(8,2),9,Theme.Colors.Secondary)
+	local scoreTitle=Glass.text(self.cleanScore,"Title","CLEAN SCORE",UDim2.new(1,-16,0,12),UDim2.fromOffset(8,2),11,Theme.Colors.Secondary)
 	scoreTitle.TextXAlignment=Enum.TextXAlignment.Center
 	self.cleanScoreValue=Glass.text(self.cleanScore,"CleanScoreValue","—",UDim2.new(1,-16,0,17),UDim2.fromOffset(8,14),12,Theme.Colors.Cyan)
 	self.cleanScoreValue.TextXAlignment=Enum.TextXAlignment.Center
@@ -374,13 +373,16 @@ function HUD.get()
 	self.progressValue=Glass.text(self.progress,"Percent","—",UDim2.new(0.3,-14,0,18),UDim2.new(0.7,0,0,10),12)
 	self.progressValue.TextXAlignment=Enum.TextXAlignment.Right
 	self.zoneBar=Glass.progress(self.progress,"ProgressBar",UDim2.fromOffset(14,34),UDim2.new(1,-28,0,7))
-	self.status=Glass.text(self.progress,"Status","Preparing Moon",UDim2.new(1,-28,0,18),UDim2.fromOffset(14,48),11,Theme.Colors.Secondary)
+	self.status=Glass.text(self.progress,"Status","Preparing Moon",UDim2.new(1,-20,0,28),UDim2.fromOffset(10,43),12,Theme.Colors.Secondary)
+	self.status.TextWrapped=true
 	self.storage=Glass.panel(root,"VacuumStorage",size,position)
 	self.toolValue=Glass.text(self.storage,"EquippedVacuum","No vacuum equipped",UDim2.new(1,-32,0,22),UDim2.fromOffset(16,10),14)
-	self.storageValue=Glass.text(self.storage,"Storage","DUST STORAGE   — / —",UDim2.new(1,-32,0,18),UDim2.fromOffset(16,36),12,Theme.Colors.Secondary)
+	self.storageValue=Glass.text(self.storage,"Storage","DUST STORAGE   — / —",UDim2.new(1,-42,0,18),UDim2.fromOffset(32,36),13,Theme.Colors.Secondary)
+	Icons.draw(self.storage,"Dust",17,UDim2.fromOffset(11,35),Theme.Colors.Secondary)
 	self.storageBar=Glass.progress(self.storage,"StorageBar",UDim2.fromOffset(16,64),UDim2.new(1,-32,0,7))
 	self.sell,self.sellSelect=Glass.button(root,"SellDust","COINS CONNECTING…",UDim2.fromOffset(244,48),position,Theme.Colors.Coins)
-	self.sell.TextSize=if Input.TouchEnabled then 11 else 12
+	self.sell.TextSize=if Input.TouchEnabled then 12 else 14
+	self.sell.TextWrapped=true
 	if Input.TouchEnabled then
 		-- Use the same Tool activation path as desktop and track the initiating
 		-- finger through drag-out, release or cancellation.
@@ -399,14 +401,6 @@ function HUD.get()
 		table.insert(self.connections,Input.WindowFocusReleased:Connect(function() self:releaseClean() end))
 		gui.Destroying:Once(function() self:releaseClean() end)
 	end
-	local coin=Glass.text(self.sell,"CoinIcon","C",UDim2.fromOffset(16,18),UDim2.new(0,8,.5,-9),11)
-	coin.Visible=not Input.TouchEnabled
-	coin.TextXAlignment=Enum.TextXAlignment.Center
-	coin.BackgroundColor3=Theme.Colors.Deep:Lerp(Theme.Colors.Coins,.18)
-	coin.BackgroundTransparency=0
-	local coinCorner=Instance.new("UICorner")
-	coinCorner.CornerRadius=UDim.new(1,0)
-	coinCorner.Parent=coin
 	self.nav=Glass.panel(root,"Navigation",UDim2.fromOffset(124,282),position)
 	local scroll=Instance.new("ScrollingFrame")
 	scroll.BackgroundTransparency=1
@@ -418,6 +412,9 @@ function HUD.get()
 	scroll.Parent=self.nav
 	for index,name in {"Tools","Base","Robots","Planets","Settings"} do
 		local button,select=Glass.button(scroll,name,name,UDim2.new(1,-4,0,46),UDim2.fromOffset(0,(index-1)*54))
+		button.Text=""
+		Icons.draw(button,if name=="Tools" then "Inventory" else name,19,UDim2.new(0,7,.5,-10))
+		Glass.text(button,"Label",if name=="Tools" then "Vacuums" else name,UDim2.new(1,-33,1,0),UDim2.fromOffset(31,0),14)
 		self.selectors[name]=select
 		button.Activated:Connect(function() self:open(name); self.navExpanded=false; self:resize() end)
 	end
@@ -425,24 +422,17 @@ function HUD.get()
 	self.navToggle.Activated:Connect(function() self.navExpanded=not self.navExpanded; self:resize() end)
 	self.shopIcon,self.shopSelect=Glass.button(root,"Shop","",UDim2.fromOffset(48,48),position)
 	self.shopIcon.Activated:Connect(function() self:open("Shop");self.navExpanded=false;self:resize() end)
-	self.mapIcon=Glass.button(root,"MoonMap","◎",UDim2.fromOffset(48,48),position)
+	self.mapIcon=Glass.button(root,"MoonMap","",UDim2.fromOffset(48,48),position)
 	self.mapIcon.TextSize=24
 	self.mapIcon.Activated:Connect(function() self:open("Map");self.navExpanded=false;self:resize() end)
-	-- Native vector-like bag silhouette, no external icon asset or extra HUD entry.
-	for _,shape in {{"Bag",16,19,16,18,4},{"Handle",20,12,8,10,4}} do
-		local outline=Instance.new("Frame")
-		outline.Name,outline.Position,outline.Size=shape[1],UDim2.fromOffset(shape[2],shape[3]),UDim2.fromOffset(shape[4],shape[5])
-		outline.BackgroundTransparency,outline.ZIndex=1,3
-		outline.Parent=self.shopIcon
-		local rounded=Instance.new("UICorner");rounded.CornerRadius=UDim.new(0,shape[6]);rounded.Parent=outline
-		local stroke=Instance.new("UIStroke");stroke.Color,stroke.Thickness,stroke.Parent=Theme.Colors.White,1.5,outline
-	end
+	Icons.draw(self.shopIcon,"Shop",24,UDim2.fromOffset(12,12))
+	Icons.draw(self.mapIcon,"Map",24,UDim2.fromOffset(12,12))
 	self.menu=Glass.panel(root,"Menu",UDim2.fromOffset(540,430),position)
 	self.menu.ZIndex=20
 	self.menu.Visible=false
 	self.menuScale=Instance.new("UIScale")
 	self.menuScale.Parent=self.menu
-	self.menuTitle=Glass.text(self.menu,"Title","Equipment",UDim2.new(1,-100,0,32),UDim2.fromOffset(20,16),22)
+	self.menuTitle=Glass.text(self.menu,"Title","Equipment",UDim2.new(1,-118,0,32),UDim2.fromOffset(52,16),20)
 	local close=Glass.button(self.menu,"Close","×",UDim2.fromOffset(44,44),UDim2.new(1,-58,0,14))
 	self.closeButton=close
 	close.Activated:Connect(function() self:close() end)
@@ -456,7 +446,8 @@ function HUD.get()
 	self.body.Size,self.body.Position=UDim2.new(1,-40,1,-86),UDim2.fromOffset(20,72)
 	self.body.BackgroundTransparency=1
 	self.body.BorderSizePixel=0
-	self.body.ScrollBarThickness=3
+	self.body.ScrollBarThickness=5
+	self.body.ScrollingDirection=Enum.ScrollingDirection.Y
 	self.body.CanvasSize=UDim2.new()
 	self.body.AutomaticCanvasSize=Enum.AutomaticSize.Y
 	self.body.Parent=self.menu
@@ -469,7 +460,7 @@ function HUD.get()
 	self.robots=RobotUI.new(self)
 	self.map=MoonMap.new(self)
 	self.map:refresh()
-	for _,name in {"Coins","CoinsReady","SellingDust","EquipmentChanging","Dust","DustCapacity","ZoneCleaningPercent","AvatarStartupStatus"} do
+	for _,name in {"Coins","CoinsReady","SellingDust","EquipmentChanging","Dust","DustCapacity","ZoneCleaningPercent","AvatarStartupStatus","PlayerLevel"} do
 		table.insert(self.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
 	end
 	table.insert(self.connections,Preferences.Changed:Connect(function(key,value)

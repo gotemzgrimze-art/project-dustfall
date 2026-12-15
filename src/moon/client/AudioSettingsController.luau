@@ -29,5 +29,8 @@ function Controller.start()
 	end
 	Preferences.Changed:Connect(update)
 	update()
+	-- Restore a saved mute before the first note, including slow joins.
+	local playlist=require(script.Parent.AmbientMusic)
+	Preferences.Synced:Once(function() playlist.start(music) end)
 end
 return Controller

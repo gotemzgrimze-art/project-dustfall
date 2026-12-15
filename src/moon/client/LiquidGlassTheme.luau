@@ -2,13 +2,13 @@ local GuiService=game:GetService("GuiService")
 local Input=game:GetService("UserInputService")
 local Theme={
 	Colors={
-		Tint=Color3.fromRGB(184,216,237),Deep=Color3.fromRGB(38,60,82),
-		White=Color3.fromRGB(243,250,255),Cyan=Color3.fromRGB(131,241,230),
-		Secondary=Color3.fromRGB(173,197,212),Coins=Color3.fromRGB(255,213,138),
+		Tint=Color3.fromRGB(169,197,209),Deep=Color3.fromRGB(29,44,61),
+		White=Color3.fromRGB(243,250,255),Cyan=Color3.fromRGB(149,224,192),
+		Secondary=Color3.fromRGB(207,220,229),Coins=Color3.fromRGB(255,213,138),
 		Warning=Color3.fromRGB(246,184,93),
 	},
-	Transparency=0.34,Radius=22,ButtonRadius=18,Border=1,
-	Animation={Hover=0.12,Value=0.24,Menu=0.20},
+	Transparency=0.10,Radius=16,ButtonRadius=12,Border=1,
+	Animation={Hover=0.12,Value=0.24,Menu=0.15},
 	Overrides={Opaque=false,ReducedMotion=false,SimpleEffects=false,EffectsQuality="Auto"},
 }
 local changed=Instance.new("BindableEvent")

@@ -2,6 +2,7 @@ local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local Shared=game:GetService("ReplicatedStorage"):WaitForChild("DustfallMoon")
 local Config=require(Shared:WaitForChild("PlanetConfig"))
+local runStride=Config.Movement.WalkSpeed
 local Surface=require(Shared:WaitForChild("PlanetSurfaceUtilities"))
 local player=Players.LocalPlayer
 
@@ -102,7 +103,7 @@ local update=Run.Heartbeat:Connect(function()
 	local idleLimit=if current.name=="Idle" then 0.75 else 0.45
 	local runLimit=if current.name=="Run" then threshold-0.8 else threshold+0.8
 	local name=if motion=="Jumping" then "Jump" elseif motion=="Freefall" then "Fall"
-		elseif (current.landUntil or 0)>now then "Land"
+		elseif (current.landUntil or 0)>now and speed<threshold then "Land"
 		elseif speed<idleLimit then "Idle" elseif speed<runLimit then "Walk" else "Run"
 	local track=current.tracks[if current.sharedGait and name=="Run" then "Walk" else name]
 	current.name=name
@@ -112,7 +113,8 @@ local update=Run.Heartbeat:Connect(function()
 		if track then track:Play(0.13) end
 	end
 	if track and (name=="Walk" or name=="Run") then
-		local reference=if name=="Walk" and not current.sharedGait then Config.Movement.WalkAnimationSpeed else Config.Movement.WalkSpeed
+		-- The clip stride is fixed even when Studio changes the controller speed.
+		local reference=if name=="Walk" and not current.sharedGait then Config.Movement.WalkAnimationSpeed else runStride
 		track:AdjustSpeed(math.clamp(speed/reference,0.25,1.6))
 	end
 	if Run:IsStudio() and root:GetAttribute("PlanetAnimation")~=name then root:SetAttribute("PlanetAnimation",name) end

@@ -141,12 +141,14 @@ function Factory.pad(parent,cf,owner,definition)
 	surface.Transparency=1
 	local anchor=part(model,"LabelAnchor",Vector3.one*.1,cf*CFrame.new(0,3.8,0),Color3.new(),1)
 	local gui=Instance.new("BillboardGui")
-	gui.Name,gui.Size,gui.MaxDistance="PurchaseLabel",UDim2.fromOffset(180,58),65
+	gui.Name,gui.Size,gui.MaxDistance="PurchaseLabel",UDim2.fromOffset(244,88),52
 	gui.AlwaysOnTop=false
 	gui.Parent=anchor
 	local text=Instance.new("TextLabel")
 	text.Name,text.BackgroundTransparency,text.Size="PriceLabel",1,UDim2.fromScale(1,1)
 	text.Font,text.TextSize=Enum.Font.GothamBold,14
+	text.BackgroundColor3,text.BackgroundTransparency=Color3.fromRGB(29,44,61),.1
+	text.TextWrapped,text.BorderSizePixel=true,0
 	text.TextColor3,text.TextStrokeTransparency=Color3.new(1,1,1),.3
 	text.Text="BUILD "..definition.Name.."\n"..(if definition.Price==0 then "FREE" else definition.Price.." COINS")..(if (definition.MinLevel or 1)>1 then "\nREQUIRES LEVEL "..definition.MinLevel else "")
 	text.Parent=gui

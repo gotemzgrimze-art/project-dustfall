@@ -30,6 +30,7 @@ if args.place:
     expected.extend([("Script","Admin"),("LocalScript","Admin"),("LocalScript","BaseCosmetics"),
                      ("LocalScript","Expansion"),("LocalScript","AstronautCosmetics"),
                      ("LocalScript","MoonAtmosphere"),("LocalScript","PlanetAvatarAnimation"),("LocalScript","PlanetDiagnostics")])
+    expected.extend([("Script","StudioWalk"),("LocalScript","StudioWalk")])
     assert entries == sorted(expected), entries
     kill_plane = place.findtext("./Item[@class='Workspace']/Properties/float[@name='FallenPartsDestroyHeight']")
     assert kill_plane is not None and float(kill_plane) == -10000, "Authored kill plane missing"

@@ -238,8 +238,14 @@ function Controller.step(dt)
 		end
 		local move = if now-state.inputTime < Config.Movement.InputTimeout then state.move else Vector3.zero
 		-- Ground projection follows actual crater slopes; gravity remains radial.
-		local movementUp = if state.grounded then state.supportNormal else up
-		local tangent = Surface.tangent(move,movementUp)
+		-- Lift the camera heading onto the support plane along radial up.
+		-- Orthogonal projection onto a ramp shortens the uphill component
+		-- twice, steering diagonal input toward the contour of the crater.
+		local tangent = Surface.tangent(move,up)
+		if state.grounded then
+			local normal=state.supportNormal
+			tangent-=up*(tangent:Dot(normal)/math.max(slopeLimit,up:Dot(normal)))
+		end
 		state.manager.MovingDirection = if tangent.Magnitude>0.001 then tangent.Unit*math.min(1,move.Magnitude) else Vector3.zero
 		if tangent.Magnitude > 0.05 then
 			state.manager.FacingDirection = Surface.forward(tangent,smoothUp)

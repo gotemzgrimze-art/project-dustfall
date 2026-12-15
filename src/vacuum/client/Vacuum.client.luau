@@ -111,8 +111,9 @@ local function effects(tool)
 	emitter.Transparency=NumberSequence.new(.7)
 	emitter.Size=NumberSequence.new(.08)
 	emitter.EmissionDirection=Enum.NormalId.Back -- +Z carries dust back into the -Z-facing mouth.
-	emitter.Speed=NumberRange.new(1.5,2)
-	emitter.Lifetime=NumberRange.new(.25,.35)
+	emitter.LockedToPart=true
+	emitter.Speed=NumberRange.new(2.7,3)
+	emitter.Lifetime=NumberRange.new(.17,.19)
 	emitter.Rate=item.Effects.ParticleRate
 	emitter.Enabled=false
 	emitter.Parent=inlet
@@ -246,6 +247,7 @@ RunService.PreSimulation:Connect(function(dt)
 			if confirmed~=record.lastPulse then
 				record.lastPulse=confirmed
 				if confirmed then -- A final pickup can replicate alongside a full tank or release.
+					record.pulse=1
 					record.model.emitter:Emit(math.max(1,math.floor(record.model.emitter.Rate*.15)))
 					if record.owner==player and AudioConfig.Dust_Collect and AudioConfig.Dust_Collect~="" and os.clock()-lastCollectSound>.65 then
 						lastCollectSound=os.clock()
@@ -259,7 +261,8 @@ RunService.PreSimulation:Connect(function(dt)
 		end
 		if record.model.nozzleLight then
 			local glow=record.model.nozzleLight
-			local target=if active and setting~="Low" then .26 else 0
+			record.pulse=math.max(0,(record.pulse or 0)-dt*5)
+			local target=if active and setting~="Low" then .16+.2*record.pulse else 0
 			glow.Brightness+=(target-glow.Brightness)*(1-math.exp(-12*dt))
 			glow.Enabled=glow.Brightness>.01
 		end

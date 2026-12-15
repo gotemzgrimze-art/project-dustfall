@@ -86,7 +86,8 @@ function Movement.start(cameraController,remote)
 			elapsed=0
 		elseif not moving then
 			return
-		elseif movement:Dot(lastMovement)<.7*movement.Magnitude*lastMovement.Magnitude then
+		elseif math.abs(math.min(1,movement.Magnitude)-math.min(1,lastMovement.Magnitude))>=.35
+			or movement:Dot(lastMovement)<.71*movement.Magnitude*lastMovement.Magnitude then
 			elapsed=0
 		elseif elapsed>=period then
 			elapsed%=period

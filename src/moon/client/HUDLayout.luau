@@ -44,7 +44,7 @@ function Layout.calculate(width,height,touch,scale)
 		storage={storageX,storageY,storageWidth,84},
 		sell={storageX,sellY,sellWidth,48},
 		clean=if touch then {storageX+sellWidth+8,sellY,64,48} else nil,
-		menu={math.max(margin,(width-math.min(540,width-margin*2))/2),margin,math.min(540,width-margin*2),math.max(180,math.min(430,height-margin*2))},
+		menu={math.max(margin,(width-math.min(540,width-margin*2))/2),margin,math.min(540,width-margin*2),math.max(180,math.min(630,height-margin*2))},
 		collapsed=collapsed,
 	}
 end

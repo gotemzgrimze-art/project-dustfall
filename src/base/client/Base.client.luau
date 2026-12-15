@@ -31,7 +31,7 @@ local function refresh()
 						part.Color=color
 						part.LocalTransparencyModifier=if state=="Green" then .035+.025*math.sin(os.clock()*3) else 0
 					elseif part:IsA("TextLabel") and part.Name=="PriceLabel" then
-						part.TextColor3=color
+						part.TextColor3=Color3.new(1,1,1)
 						local missing
 						for _,key in definition.Prerequisites do
 							if purchased[key]~=true then
@@ -41,13 +41,20 @@ local function refresh()
 							end
 						end
 						local coins=player:GetAttribute("Coins") or 0
-						part.Text=if not mine then "PRIVATE BASE\n"..(base:GetAttribute("OwnerName") or "Visitor")
-							elseif purchased[definition.SaveKey] then "COMPLETE\n"..definition.Name
-							elseif missing then "BUILD "..definition.Name.."\nREQUIRES "..missing
-							elseif (player:GetAttribute("PlayerLevel") or 1)<definition.MinLevel then "BUILD "..definition.Name.."\nREQUIRES LEVEL "..definition.MinLevel
-							elseif pad:GetAttribute("Busy") then "SAVING CONSTRUCTION…"
-							elseif definition.Price>coins then "BUILD "..definition.Name.."\nNEED "..(definition.Price-coins).." MORE COINS"
-							else "BUILD "..definition.Name.."\n"..(if definition.Price==0 then "FREE" else definition.Price.." COINS")
+						if not mine then
+							part.Text="Private base\n"..(base:GetAttribute("OwnerName") or "Visitor")
+						elseif purchased[definition.SaveKey] then
+							part.Text="Complete\n"..definition.Name
+						elseif busy or not player:GetAttribute("CoinsReady") then
+							part.Text=if busy then "Saving construction…" else "Loading your base…"
+						else
+							local cost=if definition.Price==0 then "Free" else definition.Price.." Coins"
+							local requirement=if missing then "REQUIRES "..missing
+								elseif (player:GetAttribute("PlayerLevel") or 1)<definition.MinLevel then "Reach level "..definition.MinLevel
+								elseif definition.Price>coins then "Need "..(definition.Price-coins).." more Coins"
+								else "Step here to build"
+							part.Text=definition.Name.."\n"..cost.." · "..requirement.."\n"..definition.Benefit
+						end
 					end
 				end
 			end
