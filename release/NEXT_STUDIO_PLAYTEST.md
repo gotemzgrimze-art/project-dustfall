@@ -2,7 +2,7 @@
 
 This handoff pins the tested gameplay source on `feature/owner-admin-panel`. The Sol audit and player journey report retain their historical test results and link here for the current checkout.
 
-Keep this page open on GitHub while checking out the gameplay revision. For this pass, use the [locomotion comparison](LOCOMOTION_COMPARISON.md) to test both versions with identical F7 instruments. The candidate displays gravity 52. The original displays 56. See the [release integration notes](RELEASE_INTEGRATION.md) and [import checklist](ASSET_IMPORT_CHECKLIST.md) for asset setup.
+Keep this page open on GitHub while checking out the gameplay revision. Start with the pinned gameplay commit below. The [locomotion comparison](LOCOMOTION_COMPARISON.md) describes a historical baseline. The default gravity for this playtest is 52. See the [release integration notes](RELEASE_INTEGRATION.md) and [import checklist](ASSET_IMPORT_CHECKLIST.md) for asset setup.
 
 ## Open the test build
 
@@ -11,7 +11,7 @@ Run these commands in PowerShell from a folder where `dustfall-studio-playtest` 
 ```powershell
 git clone --branch feature/owner-admin-panel https://github.com/gotemzgrimze-art/project-dustfall.git dustfall-studio-playtest
 Set-Location dustfall-studio-playtest
-$revision = "8f7ce20aadad00ce79f54ae5d03aeefaad13a151"
+$revision = "3ab46ba1c8b291d4814a91450e99e0eba5f3f2b3"
 git switch --detach $revision
 if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -ne $revision) { throw "Wrong gameplay revision" }
 if (git status --porcelain) { throw "Expected a clean checkout" }
@@ -26,6 +26,20 @@ Build and serve from the checkout above. Open an isolated Studio test place with
 Use a separate published test experience. Set Max Players to 1, enable Studio API access only there, and use a single player. Before adding optional assets run `python tools/check_release_config.py` with Luau on PATH. Confirm the unconfigured items are intentional. Use the linked checklist to import optional art while Play is stopped. Keep Studio DataStores isolated.
 
 Press **F7** inside Play to cycle **Movement → Dust → Hidden**. The overlay works in Studio without editing configuration. For optional top, side and bottom checkpoints, run a separate explicitly labeled pass with `StudioDiagnostics = true` in `src/moon/shared/PlanetConfig.luau`. Build and serve that pass from the same modified checkout and record both the SHA and the local config change.
+
+## Quality and feel pass
+
+- In single-player Studio Play press **F4** or **F6** in the game window for live tuning. Try F4 if Studio consumes F6. Close hides the panel and leaves the applied values in place. **Reset** restores the starting settings. Ending Play discards all changes. There is no tuning remote in published servers.
+- Begin with Reset. Walk diagonally up a crater, release, reverse, jump, then repeat while cleaning. Check the same route using Quick and Soft. Both presets match the baseline theoretical jump height by changing launch speed with gravity. Use + and − for individual adjustments. The text box reflects server-applied values. Copy the fields using Ctrl+A and Ctrl+C while focused. Keep them with your F7 video and network settings. These fields are a partial configuration. Preserve the other PlanetConfig fields.
+- Open **Vacuums** at the workstation. Compare the thumbnails and large preview with the held tools. Check the nozzle is visible, the displayed improvements match the current loadout and the next action updates after a purchase or equip. Repeat at 80%, 100% and 120% scale with a phone, laptop and gamepad. Read the base menu, step on a pad and verify price, missing requirements, benefit and one completion message.
+- Vacuum while moving. Watch for fragments missing the nozzle, puffs hiding cut edges or effects persisting after unequipping. Fill the chamber, sell, and check for a single reward cue with authorized effects configured.
+- [Equipment layout](../assets/previews/quality_feel/Equipment.png) and [icon sheet](../assets/previews/quality_feel/Icons.png) are technical previews. Run `python tools/preview_quality.py` with Luau and luau-compile on PATH, Pillow, NumPy and DejaVu Sans on Linux to reproduce. The card data, preview cameras and mesh vertices come from the equipment harness. Typography, shading and GUI compositing are approximations.
+
+### Optional soundtrack test
+
+The default playlist is empty. Upload your original ambient tracks, grant the test experience audio access, and put the resulting quoted `rbxassetid://` URIs in order inside `Music.Tracks` (the `Tracks={}` field of `src/moon/client/AmbientMusic.luau`). Rebuild and serve the same edited checkout and record that local change. Configure sound effects separately in `src/moon/shared/AudioConfig.luau`.
+
+After preference sync, one playable track loops. Multiple tracks rotate with an eased overlap up to four seconds. An unresolved track is skipped after twelve seconds for that session. Check the transition through a reset, turn music down while keeping effects audible, rejoin with music muted and check that no initial note plays. Check actual experience permissions and Output if silent. The current build has no authorized music or effects IDs configured.
 
 ## 1. Time reset and recovery
 
@@ -84,4 +98,4 @@ The renderer uses the existing 4×4 coverage masks to taper dust shoulders insid
 
 ### Automated coverage
 
-Rojo built both versions. All 254 candidate Luau files compiled and 45 automated suites passed. The headless suites exercise movement input release and ownership setup, avatar transitions and respawn, F7's two pages and cleanup, fast brush budgets, cube-corner addressing, exact partial dust deltas, malformed vacuum requests, legacy masks, durable save reconstruction, robot collection, and event dust. Studio physics, rendering, performance, and live persistence still require the checks above. [Readiness audit](FINAL_PRE_STUDIO_READINESS_AUDIT.md)
+Rojo built the pinned revision. All 261 Luau files under src, tests, studio and tools compiled. All 45 automated suites passed, including the seven resumed after a runner interruption. Additional tests check diagonal slope heading, analog stick response, tuning reset and export, crossfades, construction guidance and the five Coin vacuum meshes at six screen sizes and three scales. The headless suites exercise movement input release and ownership setup, avatar transitions and respawn, F7's two pages and cleanup, fast brush budgets, cube-corner addressing, exact partial dust deltas, malformed vacuum requests, legacy masks, durable save reconstruction, robot collection, and event dust. Studio physics, rendering, performance, and live persistence still require the checks above. [Readiness audit](FINAL_PRE_STUDIO_READINESS_AUDIT.md)
