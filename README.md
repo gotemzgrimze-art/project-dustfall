@@ -1,5 +1,7 @@
 # Project Dustfall
 
+The [creator-approved game bible](docs/GAME_BIBLE.md) is the authority for future design decisions. Read it before proposing changes to gameplay, art, progression or multiplayer.
+
 Start with the [pinned Studio playtest](release/NEXT_STUDIO_PLAYTEST.md) on `feature/owner-admin-panel`. Use the [asset checklist](release/ASSET_IMPORT_CHECKLIST.md) for optional model and audio installation. The [release integration notes](release/RELEASE_INTEGRATION.md) explain the configuration checks. Archived installers and historical reports may describe earlier builds.
 
 The [pre-launch readiness report](LAUNCH_READINESS_REPORT.txt) describes the live
