@@ -9,6 +9,7 @@ local Glass=require(script.Parent.GlassComponents)
 local gui=Instance.new("ScreenGui")
 gui.Name,gui.ResetOnSpawn,gui.Enabled="StudioWalk",false,false
 gui.DisplayOrder=90
+gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 gui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets
 gui.Parent=player:WaitForChild("PlayerGui")
 local panel=Glass.panel(gui,"WalkLab",UDim2.new(1,-16,1,-16),UDim2.new(1,-8,0,8))
@@ -21,7 +22,7 @@ scroll.BackgroundTransparency,scroll.BorderSizePixel,scroll.ScrollBarThickness=1
 scroll.Position,scroll.Size=UDim2.fromOffset(8,8),UDim2.new(1,-16,1,-16)
 scroll.CanvasSize=UDim2.fromOffset(0,620)
 scroll.Parent=panel
-Glass.text(scroll,"Title","Walking • Solo Studio",UDim2.new(1,-62,0,44),UDim2.fromOffset(6,0),17)
+Glass.text(scroll,"Title","Walk lab",UDim2.new(1,-144,0,44),UDim2.fromOffset(6,0),17)
 Glass.button(scroll,"Close","Close",UDim2.fromOffset(54,44),UDim2.new(1,-60,0,0)).Activated:Connect(function() gui.Enabled=false end)
 local labels={}
 for i,row in Tuning.rows do
@@ -57,4 +58,10 @@ remote.OnClientEvent:Connect(function(values)
 end)
 input.InputBegan:Connect(function(key,processed)
 	if not processed and (key.KeyCode==Enum.KeyCode.F6 or key.KeyCode==Enum.KeyCode.F4) then gui.Enabled=not gui.Enabled end
+end)
+local assets=Glass.button(scroll,"Assets","Assets",UDim2.fromOffset(72,44),UDim2.new(1,-138,0,0))
+assets.Activated:Connect(function()
+	if panel.Visible then
+		require(script.Parent.StudioAssetPage).open(gui,panel,shared:WaitForChild("StudioAssets"),player)
+	end
 end)

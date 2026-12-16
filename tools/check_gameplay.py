@@ -308,6 +308,37 @@ assert(not built:GetAttribute("NativeGeometryFallback") and built:FindFirstChild
 built:Destroy()
 print("PASS: nested GLB selection, duplicate rejection, imported placements and live factory lookup on doubles")
 
+-- Real silo proxy and empty fill must follow the local vertical even on a tilted plot.
+local tilted=plot.frame*CFrame.Angles(1,0,.7)
+local silo=modules.BaseModelFactory.stage(bases,{Id="DustSilo",Model="DustStorageSilo"},tilted)
+local proxy=silo.SiloTankCollision
+assert(proxy.Size.X>proxy.Size.Y and proxy.CFrame.RightVector:Dot(tilted.UpVector)>.999)
+local empty=Instance.new("Folder")
+local displayPlot={model=silo,owner=empty}
+modules.BaseExpansionService.attach(displayPlot,{Id="DustSilo"},tilted)
+local fill=silo.Silo_LiveInventoryFill
+assert(fill.Transparency==1 and (fill.Position-tilted.Position).Magnitude<4)
+empty:SetAttribute("DustCapacity",1000)
+empty:SetAttribute("Dust",1)
+services.RunService.Heartbeat:Fire(.8)
+assert(fill.Transparency<1 and silo:GetAttribute("SiloFillHeight")==.001)
+displayPlot.siloUpdater:Disconnect()
+silo:Destroy()
+local solar=Instance.new("Model")
+solar.Parent=bases
+local plate,grid=Instance.new("MeshPart"),Instance.new("MeshPart")
+plate.Name,plate.Parent,plate.CFrame="SolarPanel_Left",solar,tilted*CFrame.new(-9,6.35,0)
+grid.Name,grid.Parent,grid.CFrame="Solar_CellGrid",solar,tilted*CFrame.new(0,6.71,0)
+local rest,gridRest=plate.Position,grid.Position
+local hinge=(tilted*CFrame.new(-3.8,4.8,0)).Position
+task.spawn(modules.ConstructionAnimationController.play,solar,tilted,"SolarDeploy")
+advance(.01)
+assert((plate.Position-rest).Magnitude>1 and math.abs((plate.Position-hinge).Magnitude-(rest-hinge).Magnitude)<.001)
+advance(1.3)
+assert(grid.Transparency==1 and (grid.Position-gridRest).Magnitude<.001)
+advance(1)
+assert(grid.Transparency==0 and (plate.Position-rest).Magnitude<.001)
+solar:Destroy()
 local temporary=modules.BaseModelFactory.stage(bases,modules.BaseConfig.Buildings[1],plot.frame)
 task.spawn(modules.ConstructionAnimationController.play,temporary,plot.frame,"Rise")
 advance(.01)

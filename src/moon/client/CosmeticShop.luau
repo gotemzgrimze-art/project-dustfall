@@ -17,6 +17,7 @@ function CosmeticShop:clear()
 	if self.importPreview then self.importPreview:Destroy();self.importPreview=nil end
 end
 function CosmeticShop:imported(item,world)
+	local generation=self.generation
 	if not self.state or not self.state.Imported or not self.state.Imported[item.Id] or not self.remote then return false end
 	local ok,available=pcall(function() return self.remote:InvokeServer("Preview",item.Group,item.Id) end)
 	if not ok or not available then
@@ -26,6 +27,7 @@ function CosmeticShop:imported(item,world)
 	if not ok or not available then return false end
 	local assets=game:GetService("ReplicatedStorage"):WaitForChild("DustfallCosmeticPreview",4)
 	local template=assets and assets:WaitForChild(item.Id,4)
+	if generation~=self.generation or not world:IsDescendantOf(game) then return true end
 	if not template or not template:IsA("Model") then return false end
 	local model=template:Clone()
 	model:PivotTo(CFrame.identity)
@@ -34,7 +36,10 @@ function CosmeticShop:imported(item,world)
 	local viewport=world.Parent
 	local camera=viewport.CurrentCamera
 	if camera then
-		local distance=math.max(4,size.Magnitude*1.4)
+		local pixels=viewport.AbsoluteSize
+		local aspect=if pixels.Y>0 then math.clamp(pixels.X/pixels.Y,.1,1) else 1
+		local halfAngle=math.atan(math.tan(math.rad(camera.FieldOfView/2))*aspect)
+		local distance=math.max(4,.53*size.Magnitude/math.sin(halfAngle))
 		camera.CFrame=CFrame.lookAt(center.Position+Vector3.new(1,.7,-1.3).Unit*distance,center.Position)
 	end
 	self.importPreview=model
@@ -110,7 +115,7 @@ function CosmeticShop:render(category)
 					local previous=panel:FindFirstChild("CosmeticPreview");if previous then previous:Destroy() end
 					panel.Size=UDim2.new(1,-8,0,246)
 					local world=shop.hud.shop:viewport(panel,"CosmeticPreview",UDim2.new(1,-20,0,98),UDim2.fromOffset(10,138))
-					if self:imported(item,world) then return end
+					if self:imported(item,world) or not world.Parent or generation~=self.generation then return end
 					local visuals=require(Players.LocalPlayer.PlayerScripts:WaitForChild("VacuumRuntime"):WaitForChild("VacuumVisuals"));shop.visuals=visuals
 					local equipment=Players.LocalPlayer:GetAttribute("EquippedVacuumId") or "MK1"
 					local created,model=pcall(visuals.preview,equipment,world)
@@ -125,7 +130,7 @@ function CosmeticShop:render(category)
 					local previous=panel:FindFirstChild("CosmeticPreview");if previous then previous:Destroy() end
 					panel.Size=UDim2.new(1,-8,0,246)
 					local world=shop.hud.shop:viewport(panel,"CosmeticPreview",UDim2.new(1,-20,0,98),UDim2.fromOffset(10,138))
-					if self:imported(item,world) then return end
+					if self:imported(item,world) or not world.Parent or generation~=self.generation then return end
 					local visuals=require(game:GetService("ReplicatedStorage").DustfallBase.RobotVisualFactory)
 					local ok,model=pcall(visuals.create,world)
 					if ok then visuals.applySkin(model,item.Id);self.robotPreview=model end

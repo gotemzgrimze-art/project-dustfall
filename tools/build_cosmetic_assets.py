@@ -7,7 +7,7 @@ from pathlib import Path
 import copy, json, math
 import numpy as np
 import trimesh
-from PIL import Image, ImageDraw
+from render_final_3d_showcase import render
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'assets'/'cosmetics';OUT.mkdir(parents=True,exist_ok=True)
@@ -106,6 +106,7 @@ def suit(name,high):
 def supporter_flag(high):
  scene=trimesh.Scene()
  mast=trimesh.creation.cylinder(radius=.09,height=8,sections=32 if high else 12)
+ mast.apply_transform(trimesh.transformations.rotation_matrix(-math.pi/2,(1,0,0)))
  mast.apply_translation((0,4,0));add(scene,'FlagMast',mast,'silver')
  add(scene,'FlagCloth',box((3,1.65,.08),(1.52,6.9,0)),'navy')
  add(scene,'FlagSafetyBand',box((3,.18,.1),(1.52,6.25,-.02)),'orange')
@@ -114,21 +115,8 @@ def supporter_flag(high):
  return scene
 
 def preview(scene,path):
- image=Image.new('RGB',(640,540),(12,22,34));draw=ImageDraw.Draw(image)
- vertices=[];faces=[];colors=[]
- for mesh in scene.geometry.values():
-  offset=len(vertices);vertices.extend(mesh.vertices);faces.extend(mesh.faces+offset)
-  rgba=getattr(mesh.visual.material,'baseColorFactor',[190,206,220,255]);colors.extend([tuple(rgba[:3])]*len(mesh.faces))
- v=np.asarray(vertices);f=np.asarray(faces);center=(v.min(0)+v.max(0))/2
- eye=np.array([1.,.75,-1.3]);eye/=np.linalg.norm(eye)
- right=np.cross([0,1,0],eye);right/=np.linalg.norm(right);up=np.cross(eye,right)
- q=v-center;screen=np.stack((q@right,q@up,q@eye),1);span=max(np.ptp(screen[:,0]),np.ptp(screen[:,1]))
- xy=screen[:,:2]*(445/max(span,1e-6))+[320,285];depth=screen[:,2]
- order=np.argsort(depth[f].mean(axis=1))[::max(1,len(f)//5000)]
- for i in order:
-  tri=xy[f[i]];draw.polygon([tuple(p) for p in tri],fill=colors[i])
- draw.text((24,20),path.stem,fill=(230,243,249))
- image.save(path)
+ # Use the showcase depth buffer so thin details aren't obscured by large faces.
+ render(scene,(1.,.75,-1.3),size=(640,540)).save(path)
 
 manifest={'version':1,'models':{}}
 for name,kind in KIND.items():

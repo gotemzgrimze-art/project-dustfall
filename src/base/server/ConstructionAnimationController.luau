@@ -44,14 +44,23 @@ function Animation.play(model,frame,mode)
 			elseif mode=="ProcessingAssemble" and part.Name:find("Processing_Centrifuge") then Vector3.new(0,-6,0)
 			else Vector3.new(0,-2,0)
 		local initial=target+frame:VectorToWorldSpace(offset)
-		if mode=="SolarDeploy" and part.Name:find("SolarPanel") then initial=initial*CFrame.Angles(0,0,if part.Name:find("Left") then math.rad(-58) else math.rad(58)) end
+		-- Both panel faces share a single mesh per material. Reveal them together
+		-- once the independently hinged backing plates have reached their stops.
+		local facing=mode=="SolarDeploy" and (part.Name=="Solar_BlueBlackCells" or part.Name=="Solar_ArrayEdge" or part.Name=="Solar_CellGrid")
+		if facing then initial=target end
+		if mode=="SolarDeploy" and part.Name:find("SolarPanel") then
+			local side=if part.Name:find("Left") then -1 else 1
+			local hinge=frame*CFrame.new(3.8*side,4.8,0)
+			initial=hinge*CFrame.Angles(0,0,side*math.rad(58))*hinge:ToObjectSpace(target)
+		end
 		part.CFrame=initial
 		part.Transparency=1
 		part.CanCollide,part.CanQuery=false,false
 		-- A bounded stagger keeps even detailed assemblies near two seconds.
-		task.delay((index-1)/math.max(1,#parts)*(if mode=="Garage" then 1.8 else .9),function()
+		local delayTime=if facing then 1.7 else (index-1)/math.max(1,#parts)*(if mode=="Garage" then 1.8 else .9)
+		task.delay(delayTime,function()
 			if not part.Parent then return end
-			Tween:Create(part,TweenInfo.new(.8,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{CFrame=target,Transparency=alpha}):Play()
+			Tween:Create(part,TweenInfo.new(if facing then .22 else .8,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{CFrame=target,Transparency=alpha}):Play()
 		end)
 	end
 	local soundId=if Config.ConstructionSoundId~="" then Config.ConstructionSoundId else Audio.Construction_Assembly or ""

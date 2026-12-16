@@ -40,15 +40,15 @@ local function check(economy,access,offers,passes,audio)
 	for key in passes do assert(modules.CosmeticDefinitions.Bundles[key],"Unknown bundle "..key) end
 	local packIds={}
 	for _,pack in offers.CoinPacks do unique(packIds,pack.Key.." product",pack.ProductId) end
-	local silent=0
+	local silent={}
 	local known={}
 	for _,name in cueNames do
 		known[name]=true
 		assert(sound(audio[name]),"Missing or malformed AudioConfig."..name)
-		if audio[name]=="" then silent+=1 end
+		if audio[name]=="" then table.insert(silent,name) end
 	end
 	for key in audio do assert(known[key],"Missing audio manifest entry for "..key) end
-	if silent>0 then table.insert(missing,silent.." silent AudioConfig entries") end
+	if #silent>0 then table.insert(missing,#silent.." silent AudioConfig entries • "..table.concat(silent,", ")) end
 	return missing
 end
 
@@ -81,6 +81,13 @@ assert(not pcall(check,policies,with(admin,"OwnerUserIds",{username=true}),produ
 assert(not pcall(check,policies,admin,products,with(passes,"Architecture",-1),audio))
 assert(not pcall(check,policies,admin,products,with(with(passes,"Architecture",1),"Supporter",1),audio))
 assert(not pcall(check,policies,admin,products,passes,with(audio,cueNames[1],"rbxassetid://0")))
+local tracks={}
+for _,uri in modules.AmbientMusic.Tracks do
+	assert(uri~="" and sound(uri) and not tracks[uri],"Malformed or duplicate music URI")
+	tracks[uri]=true
+end
+if not next(tracks) then table.insert(missing,"Ambient playlist empty") end
+print("Solo guard on. Studio store "..policies.StoreName..policies.StudioSuffix.." • production "..policies.StoreName)
 table.sort(missing)
 for _,message in missing do print("SETUP: "..message) end
 assert(not strict or #missing==0,"Incomplete release configuration")

@@ -24,3 +24,14 @@ Players.PlayerRemoving:Connect(function()
 	Tuning.apply(Config,defaults)
 end)
 remote.Parent=shared
+
+-- Studio only, no arguments or instance paths accepted.
+local inspect=Instance.new("RemoteFunction")
+inspect.Name="StudioAssets"
+local checked=-math.huge
+inspect.OnServerInvoke=function(player,...)
+	if player.Parent~=Players or select("#",...)~=0 or os.clock()-checked<1 then return nil end
+	checked=os.clock()
+	return require(game:GetService("ServerScriptService").BaseRuntime.StudioAssetReport).inspect(player)
+end
+inspect.Parent=shared

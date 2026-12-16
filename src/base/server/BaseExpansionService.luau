@@ -26,19 +26,24 @@ function Service.attach(plot,definition,cf)
 		local display=at(plot.model,"Silo_LiveStatusDisplay",cf*CFrame.new(0,13,-5.25),Vector3.new(2.1,1.15,.08),Color3.fromRGB(37,44,56))
 		local surface=Instance.new("SurfaceGui");surface.Name="StorageReadout";surface.CanvasSize=Vector2.new(300,150);surface.Face=Enum.NormalId.Front;surface.LightInfluence=0;surface.Parent=display
 		local text=Instance.new("TextLabel");text.Name="StorageText";text.Size=UDim2.fromScale(1,1);text.BackgroundTransparency=1;text.Font=Enum.Font.GothamBold;text.TextColor3=Color3.fromRGB(93,212,208);text.TextSize=30;text.Text="STORAGE 0%";text.Parent=surface
-		local level=0;local accumulated=0
+		local level=nil;local accumulated=0
 		plot.model:SetAttribute("SiloFillHeight",0)
-		plot.siloUpdater=game:GetService("RunService").Heartbeat:Connect(function(dt)
-			if plot.cancelled or not fill.Parent then return end
-			accumulated+=dt;if accumulated<.75 then return end;accumulated=0
+		local function update()
 			local capacity=math.max(1,plot.owner:GetAttribute("DustCapacity") or 1)
 			local fraction=math.clamp((plot.owner:GetAttribute("Dust") or 0)/capacity,0,1)
 			local height=math.max(.05,15.2*fraction)
-			if math.abs(fraction-level)<.005 then return end;level=fraction
+			if level==fraction then return end;level=fraction
+			fill.Transparency=if fraction==0 then 1 else .18
 			fill.Size=Vector3.new(height,8.5,8.5)
 			fill.CFrame=cf*CFrame.new(0,3.25+height/2,0)*CFrame.Angles(0,0,math.pi/2)
 			text.Text=string.format("STORAGE %d%%",math.floor(fraction*100+.5))
 			plot.model:SetAttribute("SiloFillHeight",fraction)
+		end
+		update()
+		plot.siloUpdater=game:GetService("RunService").Heartbeat:Connect(function(dt)
+			if plot.cancelled or not fill.Parent then return end
+			accumulated+=dt;if accumulated<.75 then return end;accumulated=0
+			update()
 		end)
 		return
 	end

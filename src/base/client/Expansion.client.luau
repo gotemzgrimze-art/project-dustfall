@@ -15,8 +15,15 @@ local gui=Instance.new("ScreenGui");gui.Name="DustfallExpansionTerminal";gui.Res
 local panel=Instance.new("Frame");panel.Name="GlassPanel";panel.AnchorPoint=Vector2.new(.5,.5);panel.Position=UDim2.fromScale(.5,.52);panel.Size=UDim2.fromOffset(520,390);panel.BackgroundColor3=Color3.fromRGB(24,38,53);panel.BackgroundTransparency=.08;panel.Parent=gui
 Instance.new("UICorner",panel).CornerRadius=UDim.new(0,18)
 local stroke=Instance.new("UIStroke",panel);stroke.Color=Color3.fromRGB(93,212,208);stroke.Transparency=.42;stroke.Thickness=1.4
-local scale=Instance.new("UIScale",panel);scale.Scale=math.clamp(workspace.CurrentCamera.ViewportSize.X/1100,.68,1)
-workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function() scale.Scale=math.clamp(workspace.CurrentCamera.ViewportSize.X/1100,.62,1) end)
+local scale=Instance.new("UIScale",panel)
+local function fit()
+	local size=gui.AbsoluteSize
+	if size.X>0 and size.Y>0 then
+		scale.Scale=math.min(1,math.max(.78,size.X/1100),(size.X-16)/520,(size.Y*.96-16)/390)
+	end
+end
+fit()
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 local function label(parent,name,text,pos,size,textSize,color)
 	local l=Instance.new("TextLabel");l.Name=name;l.Text=text;l.Position=pos;l.Size=size;l.BackgroundTransparency=1;l.TextColor3=color or Color3.fromRGB(239,245,248);l.TextSize=textSize;l.Font=Enum.Font.GothamMedium;l.TextXAlignment=Enum.TextXAlignment.Left;l.TextWrapped=true;l.Parent=parent;return l
 end

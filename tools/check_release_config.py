@@ -45,6 +45,12 @@ for service, node in tree.items():
 require(tree['ServerStorage'].get('$ignoreUnknownInstances'), 'Rojo could remove imported templates')
 require(args.max_players in (None, 1), 'set Max Players to 1 before release')
 
+for entry in ['StudioWalk.server','StudioWalk.client']:
+    folder = 'server' if entry.endswith('.server') else 'client'
+    source = (root / 'src/moon' / folder / (entry+'.luau')).read_text()
+    require(source.lstrip().startswith('if not game:GetService("RunService"):IsStudio() then return end'),
+            f'{entry} missing Studio gate')
+print('Studio gate present on tuning and asset inspection entry points')
 assets = root / 'assets'
 files = set()
 for manifest in assets.rglob('*.json'):
@@ -86,6 +92,7 @@ for folder, modules in {
     'vacuum/server': ['CosmeticPassConfig'],
     'admin/server': ['AdminConfig', 'AdminAuthorization'],
     'moon/shared': ['AudioConfig'],
+    'moon/client': ['AmbientMusic'],
     'base/shared': ['BaseConfig', 'RobotDefinitions'],
 }.items():
     for module in modules:
@@ -104,4 +111,5 @@ with tempfile.TemporaryDirectory() as temp:
 if args.max_players is None:
     print('MANUAL: verify game.Players.MaxPlayers == 1, then pass --max-players 1')
     require(not args.strict, 'Max Players was not supplied')
+print('MANUAL: use Studio F6 > Assets for installed models and startup failures. Check media permissions, mesh APIs and isolated Studio API access.')
 print('PASS: offline configuration checks. Uploads, permissions and live server settings require Studio.')

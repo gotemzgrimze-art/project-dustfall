@@ -2,16 +2,22 @@
 
 This checklist describes the assets and import tools present on `feature/owner-admin-panel`. GLB files are source files on disk; Rojo does **not** upload or install them into a Roblox place. Studio imports and saving the place are manual. The `studio_import` fields in the manifests remain `unverified` until you perform that step.
 
-## Before importing
+## Prepare a batch in Edit mode
 
-1. Follow the [pinned Studio playtest](NEXT_STUDIO_PLAYTEST.md) on `feature/owner-admin-panel` in an isolated test place.
-2. Build/sync the Rojo project first (commands below). Keep Studio in **Edit** mode while importing.
-3. Use each `*_GameReady.glb`, not `*_Source.glb`, `*_HighDetail.glb`, exploded reference or showcase preview.
-4. In Studio, use **File → Import 3D** to import the GLB. Keep the imported hierarchy and component names. Select the imported root `Model` before running the corresponding helper from `studio/` in the Studio Command Bar. The helper validates and copies the selected model into `ServerStorage`; it does not upload assets or create MeshIds.
-5. Save the place after each successful import. The helpers reject duplicate prepared templates rather than silently replacing them. Inspect/remove an old template manually before importing a replacement.
-6. Test in Play mode only after imports are prepared. Native fallback geometry remains available for the systems that support fallback; the GLB itself is not automatically present in a Rojo build.
+1. Follow the [pinned playtest](NEXT_STUDIO_PLAYTEST.md) in an isolated test place. Sync Rojo first. Stop Play and back up the place.
+2. Use Studio’s **3D Importer** for the GameReady files below. Choose the experience’s owner, keep Y up, use one stud per authored unit and preserve separate meshes, node names, materials and hidden markers. Authorize uploads yourself. [Roblox 3D Importer](https://create.roblox.com/docs/studio/importer)
+3. Name each imported **Model** exactly like its file, including the `_GameReady` suffix. The `.glb` extension is optional. Select only those root Models together in Explorer. Run the following command from [PrepareSelectedImports](../studio/PrepareSelectedImports.luau) in the **Edit** Command Bar.
 
-Roblox's importer builds Models/MeshParts from GLB and may add `_Node` to imported node names. Preserve the hierarchy and use the supplied helpers, which account for importer node names. See [Roblox 3D Importer documentation](https://create.roblox.com/docs/studio/importer).
+```luau
+require(game.ServerScriptService.BaseRuntime.StudioMeshImport).prepare()
+```
+
+4. Check each result in Output. Each source is independent. Unexpected meshes, duplicate or missing parts and existing targets are rejected. The helper restores authored dimensions and positions, removes joints and leaves the selection untouched. Move staging originals out of Workspace before Play, keeping a backup. Save the place. To replace a library, first back up and relocate all its old targets outside the template folders. Never run a second helper for an already prepared import.
+5. In Play, press **F6** or **F4**, then **Assets**. The top section reports readiness. Choose **Missing** and select the report text to copy it. Use **All** and **Refresh** after equipping, opening a preview, building, deploying a robot or starting an event. Stop and restart Play after changing templates. Some previews are copied only at startup.
+
+**Imported and valid** means the saved structure matches the recipe. The **Now** line comes from the client scene. It distinguishes an imported instance, a runtime mesh, a fallback and a preview. **Not observed** means that instance is absent from the current snapshot. It can be unequipped, unbuilt, offscreen under streaming or inactive. The inspector cannot prove mesh content permissions, material appearance or physical clearance.
+
+The single-model scripts below remain alternatives for selecting one unnamed import. The preparation stage needs no additional plugins. The Rojo place file does not include the manually imported templates.
 
 ## Import order
 
@@ -20,7 +26,7 @@ Import in this order to validate shared component libraries and then optional ar
 1. Vacuum tools: MK1, MK2, MK3, MK4, MK5, then PRISMATIC.
 2. Base module library, robot module library, base expansion buildings.
 3. Mission terminal and vacuum shop terminal.
-4. Event objects (optional, one at a time).
+4. Event objects (optional).
 5. Cosmetics (optional; previews/appearance templates only where runtime integration supports them).
 
 Imports are optional for functional fallbacks unless marked otherwise below. No imported asset in this list has been verified in Roblox Studio in this handoff.
@@ -72,7 +78,7 @@ Run `studio/PrepareTerminalImport.luau` with the selected model. For the mission
 
 ## Event objects — manual, optional visuals
 
-For each row, import the file, select its root Model, set `modelName` in `studio/PrepareEventImport.luau` to the key below, then run it. The helper validates the model's mesh component prefix, bounds and duplicates; it stores the model in `ServerStorage/DustfallEventAssets/<key>`. Runtime event positions, objectives, prompts, terrain alignment and dust remain server-owned. Missing imports use the event's fallback visuals.
+For each row, import the file, select its root Model, set `modelName` in `studio/PrepareEventImport.luau` to the key below, then run it. The helper checks the entire mesh list, restores authored dimensions and uses a bottom-center pivot. It stores the model in `ServerStorage/DustfallEventAssets/<key>`. Runtime event positions, objectives, prompts, terrain alignment and dust remain server-owned. Missing imports use the event's fallback visuals.
 
 | Event object key | Editable/source file | Exact GameReady file | Required mesh component prefix |
 |---|---|---|
@@ -89,7 +95,7 @@ For each row, import the file, select its root Model, set `modelName` in `studio
 | `ResearchBeacon` |  `assets/events/Dustfall_ResearchBeacon_Source.glb`  | `assets/events/Dustfall_ResearchBeacon_GameReady.glb` | `ResearchBeacon__` |
 ## Cosmetics — manual and only partly runtime-substituted
 
-`studio/PrepareCosmeticImport.luau` imports one selected GameReady cosmetic into `ServerStorage/DustfallCosmeticAssets/<CosmeticID>`. Set `COSMETIC_ID` to the catalog ID matching the file, then run. The helper checks required vacuum chamber/turbine/fill, robot wheel, or astronaut helmet/visor/pack components. Imported astronaut/flag assets are candidates for appearance integration; vacuum and robot cosmetic game behavior is primarily implemented through material/effect variants, while imported models also support previews. A prepared cosmetic model alone does **not** guarantee that runtime equipment is replaced by that mesh.
+`studio/PrepareCosmeticImport.luau` imports one selected GameReady cosmetic into `ServerStorage/DustfallCosmeticAssets/<CosmeticID>`. Set `COSMETIC_ID` to the catalog ID matching the file, then run. The helper checks required vacuum chamber/turbine/fill, robot wheel, or astronaut helmet/visor/pack components. Astronaut pieces and the supporter flag can replace native appearance parts. Vacuum skins, robot skins and base themes use their GLBs in shop previews. Equipped versions use color and material changes on the existing models. A prepared cosmetic model alone does **not** guarantee that runtime equipment is replaced by that mesh.
 
 | Cosmetic ID | Editable/source file | Exact GameReady file | Expected name |
 |---|---|---|
@@ -123,9 +129,8 @@ The [audio manifest](../assets/audio/AUDIO_MANIFEST.json) lists 30 original effe
 
 Use the build and serve commands in [NEXT_STUDIO_PLAYTEST.md](NEXT_STUDIO_PLAYTEST.md). Run preparation helpers in the Studio Command Bar while Play is stopped. Check each expected ServerStorage template and save the place. Test clearance, animated components and sound permissions in Play.
 
-## Audit status and limitations
+## Scope
 
-- The inventory includes source and game-ready GLBs, manifests, WAVs and helpers tracked on this branch. GLB container structure and manifest file references were audited; automated asset checks and Rojo build are required for the final commit.
-- Studio imports, uploads, runtime appearance, collision, mobile performance, audio playback, and live gameplay have **not** been verified in Roblox Studio as part of this checklist.
-- The live Moon, fallback visuals, prompts, collision proxies and gameplay systems remain code-owned.
-- Optional models can be left unimported for the first playtest; import mandatory-looking gameplay meshes only where you explicitly want those visuals. No uploaded Roblox MeshIds or SoundIds are included.
+The automated check covers 89 local GLB files. The 41 import inputs create 69 Model templates. The other 48 files are 44 source or high-detail versions, the exploded base assembly and the standalone Moon, Garage and R1 references. The optional creator mesh `ServerStorage/LunarFormation` has no local GLB. Use a single childless, archivable MeshPart or leave the procedural rocks in place.
+
+Run `python tools/check_studio_assets.py --luau-dir <Luau binary directory>` after changing exports. Refresh the generated event and cosmetic metadata with `python tools/studio_asset_index.py` if needed. The tests use GLB metadata and Luau doubles. Use the [release task list](RELEASE_TASKS.md) for the native checks.

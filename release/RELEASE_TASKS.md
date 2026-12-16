@@ -1,0 +1,24 @@
+# Project Dustfall · first solo release
+
+Use this list for release decisions. The [playtest guide](NEXT_STUDIO_PLAYTEST.md) selects the exact gameplay revision. The [asset inventory](ASSET_IMPORT_CHECKLIST.md) maps each file to its destination. No uploads, permissions or native tests are confirmed by the repository.
+
+## Required before inviting players
+
+- [ ] **Use a separate test experience.** In Creator Hub verify Max Players is **1** for each place that can run the game. The Moon is shared inside a server. Keep `SoloRelease=true`. Enable Studio access to API services only on the isolated test experience. Confirm Studio uses `DustfallPlayerData_v1_Studio`. A live server in a test experience uses its own unsuffixed store. Keep it separate from production.
+- [ ] **Build and sync** from the same checkout using the playtest guide. With Luau on PATH run `python tools/check_release_config.py`. After actually checking the platform value, supply `--max-players 1`. A malformed configuration is a blocker. Optional setup notices can be left disabled. The separate `--strict` mode requires every optional ID, music and owner setup too.
+- [ ] **Check the private place in Play.** Press F6 or F4 → Assets. Copy the Missing report. Resolve any BLOCK line and investigate readiness that stays pending. Check both client and server Output for errors. The inspector cannot start if its own Studio scripts fail to load. Verify the loading screen closes, the tutorial appears once and resetting restores the camera, movement and equipped tool.
+- [ ] **Verify the player loop.** Start on a fresh isolated test account. Walk and stop on slopes, jump, reset, cross the underside, vacuum curved paths while moving, fill storage, sell, buy and equip a vacuum, build and rejoin. Recheck the cleaned area, Coins, equipment and structures. Record the gameplay SHA and any local ID changes. Check at zero and 50 ms each way. Verify F7 diagnostics, phone safe areas, controller focus and readable shop states.
+- [ ] **Check platform permissions in the actual target experience.** Verify uploaded meshes, textures and sounds are owned by or shared with the experience. Check the Mesh & Image APIs permission and eligibility if using runtime editable geometry. Exercise the fallback path as well. Missing API access is a blocker if the chosen fallback is unusable. Test a low-memory device and look for repeated allocation warnings.
+- [ ] **Remove staging originals from Workspace.** Save a backup of the prepared place. Reopen and check ServerStorage. Repair or move invalid templates out of the live folders. Some loaders trust any template with the right name. Missing art with an accepted, tested fallback is optional. A new Rojo build alone will not retain manual imports.
+
+## Finish the chosen art and audio
+
+- [ ] In Edit mode import the chosen GameReady files in the [inventory order](ASSET_IMPORT_CHECKLIST.md#import-order). Select the imported roots and run `require(game.ServerScriptService.BaseRuntime.StudioMeshImport).prepare()`. Read Output, save, then restart Play. Refresh Assets while each item is actually in use. Compare the equipped vacuum and preview, including fill and turbine, against the real nozzle. Check material tint and glass from both sides.
+- [ ] Watch the starter doors, solar panels, silo fill and garage doors. Walk through the lab entrance and use both expansion terminals. Check rover wheels, docking, event prop ground contact and prompts. Check suit, flag and skin previews. The live station and rover keep their gameplay proxies. Several skin imports are preview-only. Do not install the standalone reference Moon, Garage or R1.
+- [ ] For sound, upload desired files from `assets/audio/roblox_upload/` and map the approved URIs using `assets/audio/AUDIO_MANIFEST.json` and `src/moon/shared/AudioConfig.luau`. Add authorized music URIs to `Tracks` in `src/moon/client/AmbientMusic.luau`. Check volume, looping, transition and reset. Empty entries are silent.
+
+## Optional access and commerce
+
+- [ ] Leave owner access empty or set only your numeric UserId in `src/admin/server/AdminConfig.luau`. Keep Studio test authorization off. Check F8 on owner and ordinary accounts. Confirm the Studio tuning, asset and F7 tools are absent in the private live client.
+- [ ] Keep zero IDs unless launching the corresponding offers. Configure Prismatic and Coin packs in `src/vacuum/shared/MonetizationConfig.luau` and cosmetic passes in `src/vacuum/server/CosmeticPassConfig.luau`. Before enabling an offer verify ownership, displayed price, receipt retry and rejoin with Roblox. Never simulate a paid grant in production.
+- [ ] Review [publishing copy](PUBLISHING_COPY.txt) after the rejoin test. Capture real gameplay thumbnails and check the icon at small size. Keep visibility private until the creator approves release.

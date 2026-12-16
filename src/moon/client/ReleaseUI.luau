@@ -256,9 +256,9 @@ function UI:attach(hud)
     local clean=if Input.TouchEnabled then "Hold the Clean touch button" elseif Input.GamepadEnabled then "Hold RT / R2" else "Hold the left mouse button"
     body.Text=({
      "Your free MK1 is in the backpack. Select it, or use Equip below. You can keep playing while this guide is open.",
-     clean.." and move the nozzle over visible dust. Real collection: "..tostring(player:GetAttribute("TutorialCollected") or 0).." / 10. Show Me points to a real dusty sector.",
+     clean.." and sweep across the grey dust. Collected "..tostring(player:GetAttribute("TutorialCollected") or 0).." / 10. Use Show Me to find more dust.",
      "Sell your first load below or beside the storage meter. Each Dust sells for 1 Coin. You can use the base collector after you build it.",
-     "Walk onto BUILD FLOOR — FREE. Construction uses ground circles. If it is already built, this step completes automatically.",
+     "Step on the free floor pad to start your base. Mark Floor Pad shows you the way.",
      "On the Moon map, scroll down the Globe tab to Lunar Contracts. Accept First Sweep before cleaning for credit. Mark Base guides you home."
     })[step]
     guide.Text=if step==1 then "EQUIP VACUUM" elseif step==3 then "SELL DUST"

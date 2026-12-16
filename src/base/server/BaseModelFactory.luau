@@ -100,7 +100,7 @@ function Factory.stage(parent,definition,cf)
 		Factory.collider(model,Vector3.new(3,7,3),cf*CFrame.new(0,4,0),"PowerTowerCollision")
 	elseif definition.Id=="DustSilo" then
 		Factory.collider(model,Vector3.new(11,1,11),cf*CFrame.new(0,.5,0),"SiloFoundationCollision")
-		local tank=Factory.collider(model,Vector3.new(9,18,9),cf*CFrame.new(0,10,0),"SiloTankCollision");tank.Shape=Enum.PartType.Cylinder
+		local tank=Factory.collider(model,Vector3.new(18,9,9),cf*CFrame.new(0,10,0)*CFrame.Angles(0,0,math.pi/2),"SiloTankCollision");tank.Shape=Enum.PartType.Cylinder
 	elseif (definition.Id=="ResearchLab" or definition.Id=="ProcessingFacility") and model:FindFirstChild(definition.Model) and model:FindFirstChild(definition.Model):GetAttribute("VisualRevision")==2 then
 		Factory.collider(model,Vector3.new(26,.5,24),cf*CFrame.new(0,1.1,0),"ExpansionFloorCollision")
 		if definition.Id=="ResearchLab" then

@@ -174,7 +174,7 @@ function Visuals.create(tool)
 		local records={}
 		for _,record in Geometry.parts do
 			local part=tool:WaitForChild(record.name,5)
-			assert(part,"Imported MK1 component has not replicated: "..record.name)
+			assert(part,"Imported vacuum component has not replicated: "..record.name)
 			-- DustFill.Size is already animated locally. Capturing that shrunk
 			-- size on re-equip compounds the scale and eventually empties the model.
 			local size=vector(record.size)
@@ -264,7 +264,7 @@ function Visuals.preview(id,parent)
 	model.preview=true
 	Visuals.update(model,0,0,false)
 	local viewport=parent.Parent
-	if viewport and viewport:IsA("ViewportFrame") and viewport.CurrentCamera and viewport.Name~="CosmeticPreview" then
+	if viewport and viewport:IsA("ViewportFrame") and viewport.CurrentCamera then
 		Visuals.framePreview(model,viewport)
 	end
 	return model
