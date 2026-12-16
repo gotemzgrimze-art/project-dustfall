@@ -4,6 +4,8 @@ This handoff pins the tested gameplay source on `feature/owner-admin-panel`. The
 
 Keep this page open on GitHub while checking out the gameplay revision. Start with the pinned gameplay commit below. The [locomotion comparison](LOCOMOTION_COMPARISON.md) describes a historical baseline. The default gravity for this playtest is 52. See the [release integration notes](RELEASE_INTEGRATION.md) and [import checklist](ASSET_IMPORT_CHECKLIST.md) for asset setup.
 
+Follow the [remaining release tasks](RELEASE_TASKS.md) for setup and manual release gates. Keep your synced test place private.
+
 ## Open the test build
 
 Run these commands in PowerShell from a folder where `dustfall-studio-playtest` does not already exist.
@@ -11,7 +13,7 @@ Run these commands in PowerShell from a folder where `dustfall-studio-playtest` 
 ```powershell
 git clone --branch feature/owner-admin-panel https://github.com/gotemzgrimze-art/project-dustfall.git dustfall-studio-playtest
 Set-Location dustfall-studio-playtest
-$revision = "3ab46ba1c8b291d4814a91450e99e0eba5f3f2b3"
+$revision = "967eabc82f8f12db0fb9bcf326b32c98369b880f"
 git switch --detach $revision
 if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -ne $revision) { throw "Wrong gameplay revision" }
 if (git status --porcelain) { throw "Expected a clean checkout" }
@@ -24,6 +26,8 @@ rojo serve default.project.json --port 34872
 Build and serve from the checkout above. Open an isolated Studio test place with Studio API access enabled. With Play stopped, connect the Rojo plugin to `localhost:34872`, confirm one Moon runtime and `Workspace.FallenPartsDestroyHeight = -10000`, then press **F5**. The runtime uses `DustfallPlayerData_v1_Studio` in Studio. Use the synced test place for gameplay. The generated file is the build check. Copy the SHA from `$env:TEMP\Dustfall-tested-commit.txt` into your results. Use the Rojo workflow for this revision. Archived installers and bundled place snapshots can contain older scripts.
 
 Use a separate published test experience. Set Max Players to 1, enable Studio API access only there, and use a single player. Before adding optional assets run `python tools/check_release_config.py` with Luau on PATH. Confirm the unconfigured items are intentional. Use the linked checklist to import optional art while Play is stopped. Keep Studio DataStores isolated.
+
+In Play, press **F6** or **F4** and choose **Assets**. Use **Missing** to select and copy missing or invalid templates. Use **All** and **Refresh** after equipping the MK1, opening shop previews, visiting terminals or building. An installed template can be unused. The Now line describes observed geometry. Stop Play for the [batch import](ASSET_IMPORT_CHECKLIST.md#prepare-a-batch-in-edit-mode) and save the place before restarting. Use **Back** to return to the walk tuning panel.
 
 Press **F7** inside Play to cycle **Movement → Dust → Hidden**. The overlay works in Studio without editing configuration. For optional top, side and bottom checkpoints, run a separate explicitly labeled pass with `StudioDiagnostics = true` in `src/moon/shared/PlanetConfig.luau`. Build and serve that pass from the same modified checkout and record both the SHA and the local config change.
 
@@ -98,4 +102,6 @@ The renderer uses the existing 4×4 coverage masks to taper dust shoulders insid
 
 ### Automated coverage
 
-Rojo built the pinned revision. All 261 Luau files under src, tests, studio and tools compiled. All 45 automated suites passed, including the seven resumed after a runner interruption. Additional tests check diagonal slope heading, analog stick response, tuning reset and export, crossfades, construction guidance and the five Coin vacuum meshes at six screen sizes and three scales. The headless suites exercise movement input release and ownership setup, avatar transitions and respawn, F7's two pages and cleanup, fast brush budgets, cube-corner addressing, exact partial dust deltas, malformed vacuum requests, legacy masks, durable save reconstruction, robot collection, and event dust. Studio physics, rendering, performance, and live persistence still require the checks above. [Readiness audit](FINAL_PRE_STUDIO_READINESS_AUDIT.md)
+Rojo built the pinned gameplay revision. All 267 Luau files under src, tests, studio and tools compiled. All 46 automated suites passed. The Studio asset suite checked 89 local GLBs, matched 824 component names and bounds across 41 import inputs, prepared 69 template Models with service doubles and exercised all six Tool factories through the shared vacuum loader. It also checked missing and duplicate imports, broken templates and fallback detection. No real assets were uploaded or imported in this run.
+
+Native physics, device layouts, imported material appearance, audio rights, player data and platform settings still require a real playtest. Save the Missing report, a screenshot of any visual discrepancy, both Output logs and the SHA from the command above.
