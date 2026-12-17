@@ -62,7 +62,7 @@ function Page.open(gui,walk,remote,player)
 	scroll.Parent=panel
 	local box=Instance.new("TextBox")
 	box.Size,box.AutomaticSize=UDim2.new(1,-12,0,0),Enum.AutomaticSize.Y
-	box.BackgroundTransparency,box.TextColor3,box.TextSize,box.Font=1,Color3.new(1,1,1),14,Enum.Font.Code
+	box.BackgroundTransparency,box.TextColor3,box.TextSize,box.Font=1,require(script.Parent.LiquidGlassTheme).Colors.Ink,14,Enum.Font.Code
 	box.TextXAlignment,box.TextYAlignment=Enum.TextXAlignment.Left,Enum.TextYAlignment.Top
 	box.TextWrapped,box.MultiLine,box.ClearTextOnFocus=true,true,false
 	box.Parent=scroll

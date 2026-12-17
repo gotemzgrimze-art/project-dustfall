@@ -16,12 +16,12 @@ panel.AnchorPoint=Vector2.new(1,0)
 panel.Visible=false
 local icons=require(moonRuntime.HUDIcons)
 icons.draw(panel,"Events",18,UDim2.fromOffset(8,9),Theme.Colors.Coins)
-local title=Glass.text(panel,"EventTitle","",UDim2.new(1,-62,0,32),UDim2.fromOffset(30,2),12,Theme.Colors.White)
+local title=Glass.text(panel,"EventTitle","",UDim2.new(1,-62,0,32),UDim2.fromOffset(30,2),12,Theme.Colors.Ink)
 title.TextWrapped=true
 local detail=Glass.text(panel,"EventDetail","",UDim2.new(1,-24,0,22),UDim2.fromOffset(12,29),11,Theme.Colors.Secondary)
-local countLabel=Glass.text(panel,"EventCount","",UDim2.new(1,-24,0,18),UDim2.fromOffset(12,51),10,Theme.Colors.White)
+local countLabel=Glass.text(panel,"EventCount","",UDim2.new(1,-24,0,18),UDim2.fromOffset(12,51),10,Theme.Colors.Ink)
 local progress=Glass.progress(panel,"EventProgress",UDim2.fromOffset(12,72),UDim2.new(1,-24,0,7))
-local reward=Glass.text(panel,"EventReward","",UDim2.new(1,-24,0,18),UDim2.fromOffset(12,83),10,Theme.Colors.Coins)
+local reward=Glass.text(panel,"EventReward","",UDim2.new(1,-24,0,18),UDim2.fromOffset(12,83),10,Theme.Colors.Ochre)
 local timer=Glass.text(panel,"EventTimer","",UDim2.new(.55,-12,0,18),UDim2.fromOffset(12,105),10,Theme.Colors.Secondary)
 local waypoint=Glass.button(panel,"EventWaypoint","SET WAYPOINT",UDim2.new(.43,-8,0,24),UDim2.new(.57,0,0,101),Theme.Colors.Cyan)
 waypoint.TextSize=10
@@ -102,7 +102,7 @@ local function render()
  panel.Size=UDim2.fromOffset(if small then 202 else 240,if folded then 36 else 130)
  panel.Position=UDim2.new(1,if small then -8 else -20,0,if small then 116 else 110)
  title.Text=state.Name:upper()
- title.TextColor3=Theme.Colors.White
+ title.TextColor3=Theme.Colors.Ink
  title.Size=UDim2.new(1,-62,0,32)
  detail.Visible=not folded;countLabel.Visible=not folded;reward.Visible=not folded;timer.Visible=not folded;waypoint.Visible=not folded
  local remaining=math.max(0,(if state.Phase=="WARNING" then state.StartsAt else state.EndsAt or 0)-workspace:GetServerTimeNow())

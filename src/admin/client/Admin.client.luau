@@ -20,13 +20,13 @@ if existing then existing:Destroy() end
 local gui=Instance.new("ScreenGui")
 gui.Name="DustfallOwnerAdmin";gui.ResetOnSpawn=false;gui.IgnoreGuiInset=false
 gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling;gui.DisplayOrder=75;gui.Parent=player.PlayerGui
-local shield=Glass.button(gui,"OwnerShield","◇",UDim2.fromOffset(46,46),UDim2.new(0,10,1,-60),Theme.Colors.Cyan)
+local shield=Glass.button(gui,"OwnerShield","◇",UDim2.fromOffset(46,46),UDim2.new(0,10,1,-60),Theme.Colors.Link)
 shield.TextSize=23
 local panel=Glass.panel(gui,"OwnerConsole",UDim2.fromOffset(620,500),UDim2.fromScale(.5,.5))
 panel.AnchorPoint=Vector2.new(.5,.5);panel.Visible=false;panel.ClipsDescendants=true
-local heading=Glass.text(panel,"Title","DUSTFALL CONTROL",UDim2.new(1,-125,0,24),UDim2.fromOffset(18,12),19,Theme.Colors.White)
-heading.Font=Enum.Font.GothamBold
-Glass.text(panel,"Subtitle","OWNER DEVELOPER CONSOLE",UDim2.new(1,-125,0,18),UDim2.fromOffset(18,36),10,Theme.Colors.Cyan)
+local heading=Glass.text(panel,"Title","DUSTFALL CONTROL",UDim2.new(1,-125,0,24),UDim2.fromOffset(18,12),19,Theme.Colors.Ink)
+heading.Font=Theme.font(true)
+Glass.text(panel,"Subtitle","OWNER DEVELOPER CONSOLE",UDim2.new(1,-125,0,18),UDim2.fromOffset(18,36),10,Theme.Colors.Link)
 local close=Glass.button(panel,"Close","×",UDim2.fromOffset(32,29),UDim2.new(1,-42,0,12))
 local minimize=Glass.button(panel,"Minimize","−",UDim2.fromOffset(32,29),UDim2.new(1,-80,0,12))
 local tabs=Instance.new("ScrollingFrame")
@@ -41,7 +41,7 @@ content.Position=UDim2.fromOffset(167,65);content.Size=UDim2.new(1,-180,1,-113)
 content.ScrollBarThickness=4;content.AutomaticCanvasSize=Enum.AutomaticSize.Y;content.CanvasSize=UDim2.new();content.Parent=panel
 local contentLayout=Instance.new("UIListLayout")
 contentLayout.Padding=UDim.new(0,7);contentLayout.Parent=content
-local feedback=Glass.text(panel,"Feedback","OWNER AUTHORIZED",UDim2.new(1,-42,0,25),UDim2.new(0,17,1,-34),12,Theme.Colors.Cyan)
+local feedback=Glass.text(panel,"Feedback","OWNER AUTHORIZED",UDim2.new(1,-42,0,25),UDim2.new(0,17,1,-34),12,Theme.Colors.Link)
 local confirmation=Glass.panel(panel,"Confirmation",UDim2.new(1,-28,0,76),UDim2.new(0,14,1,-90))
 confirmation.Visible=false;confirmation.ZIndex=10
 local confirmationText=Glass.text(confirmation,"ConfirmText","Confirm operation?",UDim2.new(1,-125,0,52),UDim2.fromOffset(12,10),12,Theme.Colors.Warning)
@@ -59,7 +59,7 @@ local lastStatus
 local pendingConfirm
 local function message(value,success)
  feedback.Text=tostring(value)
- feedback.TextColor3=if success then Theme.Colors.Cyan else Theme.Colors.Warning
+ feedback.TextColor3=if success then Theme.Colors.Link else Theme.Colors.Warning
 end
 local function fit()
  local viewport=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800,600)
@@ -143,19 +143,19 @@ local function label(text,accent)
  item.LayoutOrder=#content:GetChildren();return item
 end
 local function button(text,command,args,done)
- local item=Glass.button(content,"Command",text,UDim2.new(1,-12,0,40),UDim2.new(),Theme.Colors.Cyan)
+ local item=Glass.button(content,"Command",text,UDim2.new(1,-12,0,40),UDim2.new(),Theme.Colors.Link)
  item.LayoutOrder=#content:GetChildren()
  item.Activated:Connect(function() request(command,if type(args)=="function" then args() else args,done) end)
  return item
 end
 local function field(hint,default)
  local item=Instance.new("TextBox")
- item.Name="Input";item.Size=UDim2.new(1,-12,0,38);item.BackgroundColor3=Theme.Colors.Deep
- item.BackgroundTransparency=.24;item.TextColor3=Theme.Colors.White;item.PlaceholderColor3=Theme.Colors.Secondary
- item.PlaceholderText=hint;item.Text=default or "";item.Font=Enum.Font.GothamMedium;item.TextSize=14
+ item.Name="Input";item.Size=UDim2.new(1,-12,0,38);item.BackgroundColor3=Theme.Colors.Paper
+ item.BackgroundTransparency=0;item.TextColor3=Theme.Colors.Ink;item.PlaceholderColor3=Theme.Colors.Secondary
+ item.PlaceholderText=hint;item.Text=default or "";item.Font=Theme.font(false);item.TextSize=14
  item.ClearTextOnFocus=false;item.Parent=content
  local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,12);corner.Parent=item
- local stroke=Instance.new("UIStroke");stroke.Color=Theme.Colors.White;stroke.Transparency=.62;stroke.Parent=item
+ local stroke=Instance.new("UIStroke");stroke.Color=Theme.Colors.Ink;stroke.Transparency=.62;stroke.Parent=item
  item.LayoutOrder=#content:GetChildren();return item
 end
 local function number(box)
@@ -178,7 +178,7 @@ local render
 render=function(tab)
  selected=tab;clear()
  if tab=="Events" then
-  label("LUNAR EVENTS · 17 configured contracts",Theme.Colors.White)
+  label("LUNAR EVENTS · 17 configured contracts",Theme.Colors.Ink)
   local search=field("Search events…")
   local list=Instance.new("Frame");list.Name="EventList";list.Size=UDim2.new(1,-12,0,0);list.AutomaticSize=Enum.AutomaticSize.Y
   list.BackgroundTransparency=1;list.Parent=content;list.LayoutOrder=#content:GetChildren()
@@ -195,7 +195,7 @@ render=function(tab)
   end
   search:GetPropertyChangedSignal("Text"):Connect(draw)
   request("EventsList",{},function(result) if result.ok then eventList=result.data;draw() end end)
-  label("SELECTED EVENT: choose a row above",Theme.Colors.Cyan)
+  label("SELECTED EVENT: choose a row above",Theme.Colors.Link)
   for _,choice in {{"START EVENT","EventStart"},{"START NEAR ME","EventStartNear"},{"TRIGGER WARNING","EventWarning"},{"QUEUE NEXT","EventQueue"}} do
    button(choice[1],choice[2],function() return {EventId=selectedEvent and selectedEvent.Id or ""} end)
   end
@@ -207,7 +207,7 @@ render=function(tab)
    end end)
   end
  elseif tab=="Economy" then
-  label("AUTHORITATIVE COINS / XP / DUST",Theme.Colors.White)
+  label("AUTHORITATIVE COINS / XP / DUST",Theme.Colors.Ink)
   for _,amount in {100,1000,10000,100000} do button("ADD "..amount.." COINS","CoinsAdd",{Amount=amount}) end
   local coins=field("Custom Coin amount")
   button("ADD CUSTOM COINS","CoinsAdd",function() return {Amount=number(coins)} end)
@@ -223,15 +223,15 @@ render=function(tab)
   button("FILL CURRENT VACUUM","DustFill",{})
   button("CLEAR STORED DUST","DustClear",{})
  elseif tab=="Player" then
-  label("CURRENT OWNER PROFILE",Theme.Colors.White)
+  label("CURRENT OWNER PROFILE",Theme.Colors.Ink)
   local info=label(statusText(lastStatus))
   button("REFRESH PROFILE","Status",{},function(result) if result.ok then lastStatus=result.data;info.Text=statusText(lastStatus) end end)
   request("Status",{},function(result) if result.ok then lastStatus=result.data;info.Text=statusText(lastStatus) end end)
  elseif tab=="Equipment" then
-  label("NORMAL VACUUM OWNERSHIP · PASS ENTITLEMENTS ARE EXCLUDED",Theme.Colors.White)
+  label("NORMAL VACUUM OWNERSHIP · PASS ENTITLEMENTS ARE EXCLUDED",Theme.Colors.Ink)
   local names={{"MK1","HANDHELD MK1"},{"MK2","LUNAR CYCLONE MK2"},{"MK3","ADVANCED CYCLONE MK3"},{"MK4","INDUSTRIAL MK4"},{"MK5","HEAVY EXTRACTOR MK5"}}
   for _,item in names do
-   label(item[2],Theme.Colors.Cyan)
+   label(item[2],Theme.Colors.Link)
    button("GRANT "..item[1],"EquipmentGrant",{EquipmentId=item[1]})
    button("EQUIP "..item[1],"EquipmentEquip",{EquipmentId=item[1]})
   end
@@ -239,7 +239,7 @@ render=function(tab)
   button("VIEW EQUIPMENT STATUS","EquipmentStatus",{},function(result)
    if result.ok then message("Equipped: "..tostring(result.data.Equipped),true) end
   end)
-  local cosmetics=label("COSMETICS · ownership verified on server",Theme.Colors.Cyan)
+  local cosmetics=label("COSMETICS · ownership verified on server",Theme.Colors.Link)
   button("VIEW COSMETIC INVENTORY","CosmeticStatus",{},function(result)
    if not result.ok or selected~="Equipment" then return end
    local owned={}
@@ -253,7 +253,7 @@ render=function(tab)
   end)
   for _,group in CosmeticCatalog.Groups do button("RESET "..group:upper(),"CosmeticReset",{Group=group}) end
  elseif tab=="World" then
-  label("SPHERICAL SURFACE TELEPORTS",Theme.Colors.White)
+  label("SPHERICAL SURFACE TELEPORTS",Theme.Colors.Ink)
   for _,destination in {{"MOON BASE","Base"},{"STARTER GROUNDS","Starter"},{"DUST PLAINS","DustPlains"},{"CRATER FIELDS","CraterFields"},
    {"METEOR HIGHLANDS","MeteorHighlands"},{"DARK SIDE","DarkSide"},{"CURRENT EVENT","Event"},{"PREVIOUS LOCATION","Previous"}} do
    button("TELEPORT · "..destination[1],"Teleport",{Destination=destination[2]})
@@ -266,14 +266,14 @@ render=function(tab)
    end
   end)
  elseif tab=="Base & Robots" then
-  label("VALID CONSTRUCTION STAGES · PREREQUISITES APPLY",Theme.Colors.White)
+  label("VALID CONSTRUCTION STAGES · PREREQUISITES APPLY",Theme.Colors.Ink)
   for _,id in {"Floor","Walls","Roof","Collector","Garage"} do button("GRANT "..id:upper(),"BaseGrant",{BuildingId=id}) end
   button("VIEW BASE STATUS","BaseStatus",{},function(result) if result.ok then message("Base state refreshed",true) end end)
   button("GRANT LUNAR SWEEPER R1","RobotGrant",{RobotId="R1"})
   button("RECALL ROBOT","RobotRecall",{})
   button("VIEW ROBOT STATUS","RobotStatus",{},function(result) if result.ok then message("Robot activity: "..tostring(result.data.Activity),true) end end)
  else
-  label("SERVER AND PERSISTENCE",Theme.Colors.White)
+  label("SERVER AND PERSISTENCE",Theme.Colors.Ink)
   local info=label(statusText(lastStatus))
   button("REFRESH STATUS","Status",{},function(result) if result.ok then lastStatus=result.data;info.Text=statusText(lastStatus) end end)
   button("REQUEST SAFE SAVE","SafeSave",{},function(result)
@@ -281,7 +281,7 @@ render=function(tab)
   end)
   button("VIEW ADMIN ACTIVITY","Audit",{},function(result)
    if not result.ok then return end
-   clear();label("RECENT ADMIN ACTIONS",Theme.Colors.White)
+   clear();label("RECENT ADMIN ACTIONS",Theme.Colors.Ink)
    for _,entry in result.data do label(os.date("%H:%M:%S",entry.Time).." · "..entry.Command.." "..entry.Arguments.." · "..entry.Result.." · Coins "..tostring(entry.Balance)) end
    button("BACK","Status",{},function() render("Developer") end)
   end)

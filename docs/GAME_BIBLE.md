@@ -31,9 +31,15 @@ Aim for the charm of a handcrafted cartoon 3D world. Give each object a readable
 - **Cleaning** should make the boundary between loose dust and exposed rock satisfying to watch. Keep the result visible through suction effects.
 - **Scenery** should help players recognize a region, find their way or notice a place worth exploring. Vary formations deliberately. Leave quiet stretches of terrain where players can see their work.
 - **Equipment and buildings** should communicate their purpose through shape, color and motion. A moving joint that explains how a tool works earns its detail. Repeated mechanical trim with no readable purpose adds clutter.
-- **Interfaces** should be clean, approachable and easy to read. Keep attention on the Moon. Use a hologram when it helps explain something spatial, such as a route around the sphere.
+- **Interfaces** follow the Retro Lunar Workshop rules below. Keep attention on the Moon.
 
 Avoid generic AI-generated sci-fi styling, mismatched assets, excessive cyan glow, gradients, bloom and decorative overlays. Use consistency and careful placement to make the world feel finished. Adding detail or repeating procedural decorations cannot substitute for those choices.
+
+### Retro Lunar Workshop
+
+**Liquid Glass is retired.** The creator approved [this visual reference](https://chatgpt.com/s/i_6b223c1c953881919bfca5b6a51291c0) for its soft silhouettes, friendly heavy lettering, illustrated tools, breathing room and clear distinction between a selection and its details. Draw original Dustfall shapes and icons. Keep the game recognizably a cozy indie workshop. Generic AI-generated simulator dashboards, reflective overlays, neon outlines and background blur are out of scope.
+
+Use opaque lunar cream (#F1E2C6), deep slate ink (#293C49), teal (#389FA8), amber (#E7AB46), rust (#C86750) and leaf green (#84B98B). Reserve the brightest paints for illustrations, progress and selection. Use darker shades under white button labels. Pair state colors with words or symbols. Use a real model where players need to recognize a tool or building. Respect reduced motion, safe areas and input preferences.
 
 ## Progression and reasons to return
 

@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 root = Path(__file__).resolve().parents[1]
-out = root / "assets/previews/quality_feel"
+out = root / "assets/previews/workshop"
 out.mkdir(parents=True, exist_ok=True)
 trace = subprocess.check_output([sys.executable, str(root / 'tools/check_equipment.py'),
                                  '--luau-dir', str(Path(shutil.which("luau")).parent),
@@ -33,8 +33,8 @@ for line in trace.splitlines():
         icons[fields[0]].append(list(map(float, fields[1:])))
 
 theme = (root/'src/moon/client/LiquidGlassTheme.luau').read_text()
-palette = {k: tuple(map(int, v.split(','))) for k, v in re.findall(r'(\w+)=Color3.fromRGB\(([\d,]+)\)',theme)}
-deep, mint, cream = (palette[k] for k in ('Deep','Cyan','Coins'))
+palette = {k: tuple(map(int, v.split(','))) for k, v in re.findall(r'(\w+)=rgb\(([\d,]+)\)',theme)}
+deep, mint, cream = (palette[k] for k in ('Ink','Leaf','Cream'))
 white = (255,255,255)
 font = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
 scale = 3
@@ -72,48 +72,54 @@ def render_tool(tier, pos, look, fov, x, y, width, height):
         draw.polygon(points.flatten().tolist(),fill=color)
 
 
-image = Image.new('RGB',(1040*scale,878*scale),'#0e1c28')
+image = Image.new('RGB',(1040*scale,878*scale),deep)
 draw = ImageDraw.Draw(image,'RGBA')
 label('Equipment   /   Card layout at 1× UI scale',30,30,20,white,'lm')
 label('Production mesh projections and UI values   ·   Headless rendering with substitute typography',30,61,14,mint,'lm')
+for x,w in [(42,516),(624,342)]:
+    draw.rounded_rectangle(box(x,85,w,778 if w<400 else 580),32*scale,fill=cream,outline=palette['Rim'],width=2*scale)
 for tier,w,h,data,rect in cards:
     if tier not in ('MK2','MK3'):
         continue
     x,y = (638 if w<400 else 56), (100 if tier=='MK2' else 116+h)
-    draw.rounded_rectangle(box(x,y,w,h),radius=16*scale,fill=deep,outline='#435567',width=scale)
+    draw.rounded_rectangle(box(x,y,w,h),radius=19*scale,fill=palette['Paper'],outline=palette['Biscuit'],width=scale)
     for field, (dx,dy,bw,bh) in rect.items():
         px,py=x+dx,y+dy
         if field=='preview':
+            draw.rounded_rectangle(box(px,py,bw,bh),radius=22*scale,fill=palette['Well'])
             render_tool(tier,np.array(data[:3],float),np.array(data[3:6],float),float(data[6]),px,py,bw,bh)
             continue
         if field in ('name','action'):
             selected=field=='name' and tier=='MK2'
-            draw.rounded_rectangle(box(px,py,bw,bh),radius=12*scale,fill='#3a575e' if selected else '#36485b',
-                                   outline=mint if selected else '#647687',width=scale)
+            draw.rounded_rectangle(box(px,py,bw,bh),radius=21*scale,fill=palette['Action' if selected else 'Inactive' if field=='action' else 'Ink'],
+                                   outline=palette['Amber'] if selected else None,width=3*scale)
             label(data[7 if field=='name' else 10],px+bw/2,py+bh/2,16 if field=='name' else 15)
         elif field=='stats':
             for i,stat in enumerate(data[8].split('|')):
-                label(stat,px,py+bh/2+(i-1)*18,15,palette['White'],'lm')
+                label(stat,px,py+bh/2+(i-1)*18,15,deep,'lm')
         else:
-            label(data[9],px,py+bh/2,14,mint if tier=='MK2' else cream,'lm')
+            label(data[9],px,py+bh/2,14,palette['Link' if tier=='MK2' else 'Ochre'],'lm')
 label('1366 × 768  ·  laptop',56,685,16,cream,'lm')
 label('390 × 844  ·  portrait',56,718,16,cream,'lm')
-label('Scrolled card excerpts  /  MK2 equipped',56,762,14,palette['Secondary'],'lm')
-label('Fixture balance   0 Coins    •    Level 10',56,789,14,palette['Secondary'],'lm')
+label('Scrolled card excerpts  /  MK2 equipped',56,762,14,cream,'lm')
+label('Fixture balance   0 Coins    •    Level 10',56,789,14,cream,'lm')
 image.resize((1040,878),Image.Resampling.LANCZOS).save(out/'Equipment.png')
 
 image=Image.new('RGB',(810*scale,380*scale),deep)
 draw=ImageDraw.Draw(image)
 label('HUD   /   Native shape recipes',25,30,19,white,'lm')
+source=(root/'src/moon/client/HUDIcons.luau').read_text()
+paints=[white]+[palette[name] for name in re.findall(r'"(\w+)"',re.search(r'Icons.paints=\{(.+?)\}',source)[1])]
 for i,(name,shapes) in enumerate(sorted(icons.items())):
     x,y=80+160*(i%5),93+106*(i//5)
     for shape in shapes:
-        cx,cy,w,h,r,rotation,stroke=(shape+[0,0])[:7]
+        cx,cy,w,h,r,rotation,stroke,index=(shape+[0,0,0])[:8]
+        color=paints[int(index)]
         tile=Image.new("RGBA",(72*scale,72*scale))
         g=ImageDraw.Draw(tile)
-        g.rounded_rectangle(box(36-w,36-h,2*w,2*h),round(r*2*scale),outline=white if stroke else None,
-                            fill=None if stroke else white,width=round(stroke*2*scale))
+        g.rounded_rectangle(box(36-w,36-h,2*w,2*h),round(r*2*scale),outline=color if stroke else None,
+                            fill=None if stroke else color,width=round(stroke*2*scale))
         tile=tile.rotate(-rotation)
         image.paste(tile,(round((x+2*cx-60)*scale),round((y+2*cy-60)*scale)),tile)
-    label(name,x,y+40,15,mint)
+    label(name,x,y+40,15,cream)
 image.resize((810,380),Image.Resampling.LANCZOS).save(out/'Icons.png')

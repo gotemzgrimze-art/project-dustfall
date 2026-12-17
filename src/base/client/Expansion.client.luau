@@ -12,61 +12,69 @@ local function play(name)
 	if module then local ok,audio=pcall(require,module);if ok and audio then audio.play(name) end end
 end
 local gui=Instance.new("ScreenGui");gui.Name="DustfallExpansionTerminal";gui.ResetOnSpawn=false;gui.IgnoreGuiInset=false;gui.Enabled=false;gui.Parent=player:WaitForChild("PlayerGui")
-local panel=Instance.new("Frame");panel.Name="GlassPanel";panel.AnchorPoint=Vector2.new(.5,.5);panel.Position=UDim2.fromScale(.5,.52);panel.Size=UDim2.fromOffset(520,390);panel.BackgroundColor3=Color3.fromRGB(24,38,53);panel.BackgroundTransparency=.08;panel.Parent=gui
-Instance.new("UICorner",panel).CornerRadius=UDim.new(0,18)
-local stroke=Instance.new("UIStroke",panel);stroke.Color=Color3.fromRGB(93,212,208);stroke.Transparency=.42;stroke.Thickness=1.4
-local scale=Instance.new("UIScale",panel)
+local moon=player:WaitForChild("PlayerScripts"):WaitForChild("MoonRuntime")
+local Glass=require(moon:WaitForChild("GlassComponents"))
+local Theme=require(moon:WaitForChild("LiquidGlassTheme"))
+local colors=Theme.Colors
+gui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets
+gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+local panel=Glass.panel(gui,"WorkshopTerminal",UDim2.fromOffset(520,390),UDim2.fromScale(.5,.5))
+panel.AnchorPoint=Vector2.new(.5,.5)
+local header
 local function fit()
 	local size=gui.AbsoluteSize
 	if size.X>0 and size.Y>0 then
-		scale.Scale=math.min(1,math.max(.78,size.X/1100),(size.X-16)/520,(size.Y*.96-16)/390)
+		panel.Size=UDim2.fromOffset(math.min(520,size.X-16),math.min(390,size.Y-16))
+		header.TextSize=if size.X<365 then 16 else 21
 	end
 end
+local function label(parent,name,text,pos,size,textSize,color)
+	local l=Glass.text(parent,name,text,size,pos,textSize,color)
+	l.TextWrapped=true
+	l.TextTruncate=Enum.TextTruncate.None
+	return l
+end
+header=label(panel,"Header","Workshop",UDim2.fromOffset(22,12),UDim2.new(1,-92,0,30),22,colors.Ink)
 fit()
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-local function label(parent,name,text,pos,size,textSize,color)
-	local l=Instance.new("TextLabel");l.Name=name;l.Text=text;l.Position=pos;l.Size=size;l.BackgroundTransparency=1;l.TextColor3=color or Color3.fromRGB(239,245,248);l.TextSize=textSize;l.Font=Enum.Font.GothamMedium;l.TextXAlignment=Enum.TextXAlignment.Left;l.TextWrapped=true;l.Parent=parent;return l
-end
-local header=label(panel,"Header","DUSTFALL / EXPANSION",UDim2.fromOffset(22,12),UDim2.new(1,-80,0,30),18,Color3.fromRGB(93,212,208));header.Font=Enum.Font.GothamBold
-local subtitle=label(panel,"Subtitle","",UDim2.fromOffset(22,43),UDim2.new(1,-42,0,25),13,Color3.fromRGB(179,199,210))
-local buttonWhite=Color3.fromRGB(255,255,255)
-local buttonFill=Color3.fromRGB(36,57,76)
-local close=Instance.new("TextButton");close.Name="Close";close.Text="×";close.Font=Enum.Font.GothamBold;close.TextSize=24;close.TextColor3=buttonWhite;close.TextTransparency=0;close.BackgroundColor3=buttonFill;close.Position=UDim2.new(1,-52,0,14);close.Size=UDim2.fromOffset(34,34);close.Parent=panel;Instance.new("UICorner",close).CornerRadius=UDim.new(1,0)
+local subtitle=label(panel,"Subtitle","",UDim2.fromOffset(22,43),UDim2.new(1,-85,0,32),14,colors.Secondary)
+local close=Glass.button(panel,"Close","×",UDim2.fromOffset(44,44),UDim2.new(1,-58,0,14))
 local content=Instance.new("ScrollingFrame");content.Name="Content";content.Position=UDim2.fromOffset(22,78);content.Size=UDim2.new(1,-44,1,-135);content.CanvasSize=UDim2.new();content.AutomaticCanvasSize=Enum.AutomaticSize.Y;content.ScrollBarThickness=4;content.BackgroundTransparency=1;content.BorderSizePixel=0;content.Parent=panel
 local layout=Instance.new("UIListLayout",content);layout.Padding=UDim.new(0,9);layout.SortOrder=Enum.SortOrder.LayoutOrder
-local status=label(panel,"Status","",UDim2.new(0,22,1,-49),UDim2.new(1,-44,0,32),13,Color3.fromRGB(246,184,93))
+local status=label(panel,"Status","",UDim2.new(0,22,1,-49),UDim2.new(1,-44,0,32),13,colors.Ochre)
 local currentKind
 local function button(parent,text,order,callback)
-	local b=Instance.new("TextButton");b.LayoutOrder=order;b.Size=UDim2.new(1,-4,0,42);b.BackgroundColor3=buttonFill;b.BackgroundTransparency=.12;b.Text=text;b.TextColor3=buttonWhite;b.TextTransparency=0;b.TextSize=14;b.Font=Enum.Font.GothamSemibold;b.Parent=parent;Instance.new("UICorner",b).CornerRadius=UDim.new(0,10)
-	local s=Instance.new("UIStroke",b);s.Color=Color3.fromRGB(93,212,208);s.Transparency=.72
+	local b=Glass.button(parent,"Action",text,UDim2.new(1,-8,0,46),UDim2.new())
+	b.LayoutOrder=order
+	b.TextWrapped=true
 	b.Activated:Connect(callback);return b
 end
 local function clear() for _,child in content:GetChildren() do if child:IsA("GuiObject") then child:Destroy() end end end
 local function row(text,order,color)
-	local l=label(content,"Record",text,UDim2.new(),UDim2.new(1,-8,0,54),14,color);l.LayoutOrder=order;l.BackgroundColor3=Color3.fromRGB(42,59,75);l.BackgroundTransparency=.25
+	local l=label(content,"Record",text,UDim2.new(),UDim2.new(1,-8,0,72),14,color);l.LayoutOrder=order;l.BackgroundColor3=colors.Paper;l.BackgroundTransparency=0
 	local c=Instance.new("UICorner",l);c.CornerRadius=UDim.new(0,10)
 	local p=Instance.new("UIPadding",l);p.PaddingLeft=UDim.new(0,12);p.PaddingRight=UDim.new(0,9);return l
 end
 local function showArchive()
-	clear();subtitle.Text="SAVED DISCOVERIES · VERIFIED EVENT RECORDS"
+	clear();subtitle.Text="Finds from your lunar expeditions"
 	local ok,data,reason=pcall(function() return stateRemote:InvokeServer("Research") end)
 	if not ok or not data then status.Text="Archive unavailable · "..tostring(reason or data);return end
 	local found=0
 	for i,item in data.records do
 		if item.found then found+=1 end
-		row((item.found and "● FOUND" or "○ NOT DISCOVERED").."   ·   "..string.upper(item.name).."\n"..item.region.."  /  "..string.upper(item.rarity),i,item.found and Color3.fromRGB(93,212,208) or Color3.fromRGB(179,199,210))
+		row((item.found and "● FOUND" or "○ NOT DISCOVERED").."   ·   "..string.upper(item.name).."\n"..item.region.."  /  "..string.upper(item.rarity),i,item.found and colors.Link or colors.Secondary)
 	end
-	row("RESEARCH DATA UNLOCKS\n"..(next(data.unlocks) and table.concat((function() local a={} for id,yes in data.unlocks do if yes then table.insert(a,id) end end table.sort(a);return a end)(),"  ·  ") or "None recorded yet"),#data.records+1,Color3.fromRGB(246,184,93))
-	status.Text=string.format("%d genuine discoveries recorded",found)
+	row("RESEARCH DATA UNLOCKS\n"..(next(data.unlocks) and table.concat((function() local a={} for id,yes in data.unlocks do if yes then table.insert(a,id) end end table.sort(a);return a end)(),"  ·  ") or "None recorded yet"),#data.records+1,colors.Ochre)
+	status.Text=string.format("%d discoveries recorded",found)
 end
 local function showContracts()
-	clear();subtitle.Text="BONUS PAYOUTS FOR COMMITTED DUST SALES"
+	clear();subtitle.Text="Sell dust to earn a bonus."
 	local ok,data,reason=pcall(function() return stateRemote:InvokeServer("Processing") end)
 	if not ok or not data or not data.contract then status.Text="Contracts unavailable · "..tostring(reason or "No contract");return end
 	local c=data.contract
-	row(c.Name.."\nSELL "..c.Required.." DUST  ·  BONUS "..c.Reward.." COINS",1,Color3.fromRGB(93,212,208))
+	row(c.Name.."\nSELL "..c.Required.." DUST  ·  BONUS "..c.Reward.." COINS",1,colors.Link)
 	local pct=math.clamp(data.progress/c.Required,0,1)
-	row((data.active and "ACTIVE CONTRACT" or "NEXT CONTRACT").."\n"..data.progress.." / "..c.Required.." DUST  ·  "..math.floor(pct*100).."%",2,Color3.fromRGB(179,199,210))
+	row((data.active and "ACTIVE CONTRACT" or "NEXT CONTRACT").."\n"..data.progress.." / "..c.Required.." DUST  ·  "..math.floor(pct*100).."%",2,colors.Secondary)
 	if data.readyToClaim then button(content,"CLAIM "..c.Reward.." COINS",3,function()
 		local result,why=request:InvokeServer("Processing","Claim",c.Id,HttpService:GenerateGUID(false))
 		status.Text=if result then "Contract reward committed" else "Claim failed · "..tostring(why);showContracts()
@@ -77,13 +85,13 @@ local function showContracts()
 			local result,why=request:InvokeServer("Processing","Accept",c.Id,HttpService:GenerateGUID(false))
 			status.Text=if result then "Contract accepted · new sales will count" else "Accept failed · "..tostring(why);showContracts()
 		end)
-		b.Active=data.cooldownSeconds<=0;b.AutoButtonColor=b.Active
-	else row("Keep selling at the Dust Collector. Only confirmed sales after acceptance count.",3,Color3.fromRGB(246,184,93)) end
+		b.Active=data.cooldownSeconds<=0;b.Selectable=b.Active
+	else row("Keep selling at the Dust Collector. Only confirmed sales after acceptance count.",3,colors.Ochre) end
 	status.Text=(data.completed or 0).." contracts completed"
 end
 local function open(kind)
 	currentKind=kind;gui.Enabled=true;clear();status.Text=""
-	header.Text=if kind=="Research" then "DUSTFALL / DISCOVERY ARCHIVE" else "DUSTFALL / PROCESSING CONTRACTS"
+	header.Text=if kind=="Research" then "Discovery archive" else "Processing contracts"
 	if kind=="Research" then showArchive() else showContracts() end
 end
 close.Activated:Connect(function() gui.Enabled=false;currentKind=nil end)
@@ -94,7 +102,7 @@ notice.OnClientEvent:Connect(function(action,kind)
 	end
 end)
 game:GetService("UserInputService").InputBegan:Connect(function(input,processed)
-	if not processed and input.KeyCode==Enum.KeyCode.Escape and gui.Enabled then gui.Enabled=false;currentKind=nil end
+	if not processed and (input.KeyCode==Enum.KeyCode.Escape or input.KeyCode==Enum.KeyCode.ButtonB) and gui.Enabled then gui.Enabled=false;currentKind=nil end
 end)
 local lastProcessing=player:GetAttribute("ProcessingContractProgress")
 player:GetAttributeChangedSignal("ProcessingContractProgress"):Connect(function()

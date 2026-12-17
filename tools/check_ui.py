@@ -21,12 +21,7 @@ for file in (root/"src").rglob("*.luau"):
         continue
     source=file.read_text(encoding="utf-8")
     assert not button_writes.search(source), f"Button state overrides white text in {file.relative_to(root)}"
-    if file.name=="Expansion.client.luau":
-        assert "local buttonWhite=Color3.fromRGB(255,255,255)" in source
-        for name in ("close","b"):
-            assert f"{name}.TextColor3=buttonWhite;{name}.TextTransparency=0" in source
-    else:
-        assert not button_creation.search(source), f"Use Glass.button for white text in {file.relative_to(root)}"
+    assert not button_creation.search(source), f"Use shared white-label controls in {file.relative_to(root)}"
 files=[root/f"src/moon/client/{name}.luau" for name in ("LiquidGlassTheme","GlassComponents","HUDModel","HUDLayout","LiquidGlassHUD")]
 subprocess.run([str(args.luau_dir/"luau-compile"),"--null",*map(str,files)],check=True)
 tree=ast.parse((root/"tools/check_moon.py").read_text())
@@ -215,6 +210,93 @@ Glass.touchButton(touchButton)
 assert(sameColor(touchTitle.TextColor3,white) and touchTitle.TextTransparency==0)
 assert(touchTitle.TextStrokeTransparency==0 and contrast(touchButton.ImageColor3)>=4.5)
 print("PASS: actual button and nested label colors stay opaque white in normal, selected, hover, pressed, disabled, focus, touch and opaque styles; fills maintain 4.5:1 modeled contrast")
+''')
+parts.append('modules.GlassComponents=Glass')
+for module in ('HUDIcons','WorkshopPrompts','WorkshopBasePreview'):
+    source=(root/f"src/moon/client/{module}.luau").read_text()
+    parts.append(f'modules.{module}=(function()\n{source}\nend)()')
+parts.append(r'''
+for _,surface in {"Cream","Paper"} do
+ for _,color in {"Ink","Secondary","Link","Ochre","Warning"} do
+  assert(contrast(Theme.Colors[color])/contrast(Theme.Colors[surface])>=4.5,color.." on "..surface)
+ end
+end
+local sheet=Glass.panel(container,"Menu",UDim2.new(),UDim2.new())
+assert(sheet.BackgroundTransparency==0 and sameColor(sheet.BackgroundColor3,Theme.Colors.Cream))
+for name in modules.HUDIcons.shapes do
+ local icon=modules.HUDIcons.draw(sheet,name,24,UDim2.new())
+ local filled=false
+ for _,shape in icon:GetChildren() do
+  if shape.BackgroundTransparency~=1 then filled=true
+  else assert(shape:FindFirstChildOfClass("UIStroke").Thickness>0) end
+ end
+ assert(filled,name.." has no solid shapes")
+end
+Enum.ProximityPromptStyle,Enum.ProximityPromptInputType=enum(),enum()
+local pg=Instance.new("PlayerGui")
+local screen=Instance.new("ScreenGui");screen.Parent=pg
+local bases=workspace:FindFirstChild("DustfallBases")
+local prompt=Instance.new("ProximityPrompt")
+prompt.Name,prompt.Style,prompt.HoldDuration="OpenResearch",Enum.ProximityPromptStyle.Default,0
+prompt.PromptShown,prompt.PromptHidden,prompt.AncestryChanged=signal(),signal(),signal()
+prompt.Enabled=true
+local activated=0
+function methods:InputHoldBegin() activated+=1 end
+function methods:InputHoldEnd() assert(self==prompt) end
+prompt.Parent=bases
+modules.WorkshopPrompts.start(screen)
+assert(prompt.Style==Enum.ProximityPromptStyle.Custom)
+local held=Instance.new("ProximityPrompt")
+held.Name,held.Style,held.HoldDuration=prompt.Name,Enum.ProximityPromptStyle.Default,1
+held.Parent=bases
+assert(held.Style==Enum.ProximityPromptStyle.Default)
+prompt.PromptShown:Fire(Enum.ProximityPromptInputType.Touch)
+prompt.PromptShown:Fire(Enum.ProximityPromptInputType.Touch)
+assert(#pg:GetChildren()==2 and pg.WorkshopPrompt.Use.Label.Text=="Tap   Discovery archive")
+pg.WorkshopPrompt.Use.Activated:Fire()
+prompt.Enabled=false
+pg.WorkshopPrompt.Use.Activated:Fire()
+assert(activated==1)
+prompt.PromptHidden:Fire()
+assert(not pg:FindFirstChild("WorkshopPrompt"))
+screen:Destroy()
+assert(prompt.Style==Enum.ProximityPromptStyle.Default)
+print("PASS: workshop panel contrast, visible sticker fills and prompt routing, touch activation and cleanup")
+local lookAt=CFrame.lookAt
+CFrame.lookAt=function(p,t,u) return lookAt(p,t,u or Vector3.yAxis) end
+function methods:GetBoundingBox()
+ assert(#self:GetChildren()==1)
+ return self:GetChildren()[1].CFrame,vec(10,10,10)
+end
+local shop={calls=0}
+function shop:viewport(parent,name,size,position)
+ self.calls+=1
+ local v=Instance.new('ViewportFrame');v.Name=name;v.Parent=parent
+ v.CurrentCamera={FieldOfView=30}
+ local w=Instance.new('WorldModel');w.Parent=v
+ return w
+end
+local config={Buildings={{Id="Floor"}}}
+local owner={UserId=22}
+local function drawBase() modules.WorkshopBasePreview.show(sheet,shop,owner,config) end
+drawBase()
+assert(shop.calls==0,"No plot yet")
+local plot=Instance.new("Model");plot.Name="Base_22";plot.Parent=bases
+local floor=Instance.new("Model");floor.Name="Floor";floor.Parent=plot
+local proxy=Instance.new("Part");proxy.Name="FloorCollision";proxy.Anchored=true;proxy.Archivable=true
+proxy.Transparency=1;proxy.CFrame=CFrame.new(0,600,0);proxy.Parent=floor
+local tile=Instance.new("MeshPart");tile.Anchored=true;tile.Archivable=true
+tile.CFrame=CFrame.new(0,601,0);tile.Parent=floor
+local use=Instance.new("ProximityPrompt");use.Parent=tile
+drawBase()
+local copy=sheet.WorkshopPlot.WorldModel.Model.MeshPart
+assert(shop.calls==1 and copy~=tile and copy.CFrame.Position.Y==1)
+assert(not copy.CanCollide and not copy.CanQuery and not copy.CanTouch and #copy:GetChildren()==0)
+assert(tile.CanCollide and tile.Position.Y==601 and use.Parent==tile)
+for i=1,420 do tile:Clone().Parent=floor end
+drawBase()
+assert(shop.calls==1,"Dense plots must skip the viewport")
+print("PASS: local base preview excludes proxies and prompts, leaves live parts untouched and skips dense plots")
 ''')
 with tempfile.TemporaryDirectory(prefix="dustfall-ui-check-") as directory:
     harness=Path(directory)/"check.luau"

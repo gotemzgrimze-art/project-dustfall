@@ -44,7 +44,9 @@ function Controller:render(parent)
 	Glass.text(card,"RobotName",Config.Name,UDim2.new(1,-28,0,28),UDim2.fromOffset(14,12),19)
 	local viewport=Instance.new("ViewportFrame")
 	viewport.Name,viewport.Size,viewport.Position="RobotPreview",UDim2.new(1,-28,0,160),UDim2.fromOffset(14,45)
-	viewport.BackgroundTransparency=1
+	viewport.BackgroundTransparency=0
+	viewport.BackgroundColor3=Theme.Colors.Well
+	Instance.new("UICorner",viewport).CornerRadius=UDim.new(0,22)
 	viewport.Ambient,viewport.LightColor=Color3.fromRGB(170,185,205),Color3.fromRGB(255,247,233)
 	viewport.LightDirection=Vector3.new(-1,-1,-1)
 	viewport.Parent=card
@@ -53,14 +55,14 @@ function Controller:render(parent)
 	camera.FieldOfView,camera.CFrame=36,CFrame.lookAt(Vector3.new(7,5,-8),Vector3.new(0,1.3,0),Vector3.yAxis)
 	camera.Parent,viewport.CurrentCamera=viewport,camera
 	self.preview=Visuals.create(world)
-	self.status=Glass.text(card,"RobotStatus","",UDim2.new(1,-28,0,52),UDim2.fromOffset(14,212),12,Theme.Colors.Cyan)
+	self.status=Glass.text(card,"RobotStatus","",UDim2.new(1,-28,0,52),UDim2.fromOffset(14,212),13,Theme.Colors.Link)
 	self.status.TextWrapped=true
 	self.stats=Glass.text(card,"RobotStatistics","",UDim2.new(1,-28,0,95),UDim2.fromOffset(14,270),12,Theme.Colors.Secondary)
 	self.stats.TextWrapped=true
 	self.tank=Glass.progress(card,"RobotTankBar",UDim2.fromOffset(14,371),UDim2.new(1,-28,0,7))
 	self.battery=Glass.progress(card,"RobotBatteryBar",UDim2.fromOffset(14,388),UDim2.new(1,-28,0,7))
 	self.button=Glass.button(card,"RobotAction","",UDim2.new(1,-28,0,46),UDim2.fromOffset(14,412),Theme.Colors.Warning)
-	self.button.TextSize=12
+	self.button.TextSize=14
 	self.button.Activated:Connect(function() if self.action and self.button.Active and self.request then self.request:FireServer(self.action) end end)
 	local note=Glass.text(card,"RobotRules","Works near its garage. Returns to unload and recharge. Robot dust grants no player XP or manual contract progress.",UDim2.new(1,-28,0,76),UDim2.fromOffset(14,474),12,Theme.Colors.Secondary)
 	note.TextWrapped=true

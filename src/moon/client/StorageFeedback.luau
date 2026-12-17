@@ -10,7 +10,7 @@ function Feedback.new(hud)
 	self.notice=Glass.panel(hud.storage,"CollectionNotice",UDim2.new(1,-24,0,28),UDim2.fromOffset(12,8))
 	self.notice.ZIndex=5
 	self.notice.Visible=false
-	self.label=Glass.text(self.notice,"Amount","",UDim2.fromScale(1,1),UDim2.new(),14,Theme.Colors.Cyan)
+	self.label=Glass.text(self.notice,"Amount","",UDim2.fromScale(1,1),UDim2.new(),14,Theme.Colors.Link)
 	self.label.TextXAlignment=Enum.TextXAlignment.Center
 	self.barScale=Instance.new("UIScale")
 	self.barScale.Scale=1

@@ -19,7 +19,7 @@ function Radar.new(hud,waypoint)
 		local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(1,0);corner.Parent=ring
 		local stroke=Instance.new("UIStroke");stroke.Color,stroke.Transparency,stroke.Thickness,stroke.Parent=Theme.Colors.Cyan,.75,1,ring
 	end
-	local center=Glass.text(self.panel,"Player","▲",UDim2.fromOffset(18,18),UDim2.fromOffset(66,66),14,Theme.Colors.White)
+	local center=Glass.text(self.panel,"Player","▲",UDim2.fromOffset(18,18),UDim2.fromOffset(66,66),14,Theme.Colors.Ink)
 	center.TextXAlignment=Enum.TextXAlignment.Center
 	local title=Glass.text(self.panel,"RadarTitle","LUNAR RADAR",UDim2.fromOffset(112,15),UDim2.fromOffset(19,9),9,Theme.Colors.Secondary)
 	title.TextXAlignment=Enum.TextXAlignment.Center
@@ -72,7 +72,7 @@ function Radar:update(markers,hotspots)
 			local radius=math.min(1,bearing.distance/Config.RadarRange)*54
 			dot.Position=UDim2.fromOffset(69+bearing.x*radius,69+bearing.y*radius)
 				dot.Text=if waypoint then "◆" elseif marker.Kind=="Dust" then "·" elseif marker.Kind=="Event" then "✦" else "•"
-				dot.TextColor3=if waypoint then Theme.Colors.Coins elseif marker.Kind=="Dust" then Theme.Colors.Secondary elseif marker.Kind=="Event" then ({Common=Color3.fromRGB(96,195,177),Uncommon=Color3.fromRGB(91,162,230),Rare=Color3.fromRGB(184,116,230),Legendary=Theme.Colors.Coins})[marker.Rarity] or Theme.Colors.Cyan else Theme.Colors.Cyan
+				dot.TextColor3=if waypoint then Theme.Colors.Ochre elseif marker.Kind=="Dust" then Theme.Colors.Secondary elseif marker.Kind=="Event" then ({Common=Color3.fromRGB(19,95,88),Uncommon=Color3.fromRGB(40,81,151),Rare=Color3.fromRGB(115,61,132),Legendary=Theme.Colors.Ochre})[marker.Rarity] or Theme.Colors.Link else Theme.Colors.Link
 		end
 	end
 	for id,dot in self.dots do if not shown[id] then dot:Destroy();self.dots[id]=nil end end

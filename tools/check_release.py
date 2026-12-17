@@ -87,6 +87,7 @@ assert(not verified and not returning:GetAttribute('PrismaticActive'))
 market.GetPassOwnershipAsync=extended
 print('PASS: documented UserOwnsGamePassAsync fallback verifies real user/pass identifiers; unavailable verification fails closed')
 local UDim={new=function(...) return {...} end}
+services.GuiService.PreferredTransparency=1
 local Glass={panel=function(parent,name,size,position)
  local p=Instance.new('Frame');p.Name=name;p.Size=size;p.Position=position;p.Parent=parent;return p
 end,text=function(parent,name,text,size,position)
@@ -95,7 +96,7 @@ end,button=function(parent,name,text,size,position)
  local p=Instance.new('TextButton');p.Name=name;p.Text=text;p.Size=size;p.Position=position;p.Parent=parent;return p
 end,animate=function(object,properties) for key,value in properties do object[key]=value end end}
 modules.GlassComponents=Glass
-modules.LiquidGlassTheme={preferences=function() return {reducedMotion=false} end}
+
 ''')
 parts.append(r'''
 function services.RunService:IsStudio() return true end
@@ -105,6 +106,7 @@ local function print(message)
  if message:find("[Dustfall respawn ",1,true)==1 then table.insert(respawnReports,message) else nativePrint(message) end
 end
 ''')
+module('moon/client','LiquidGlassTheme')
 module('moon/client','HUDLayout')
 module('moon/client','ReleaseUI')
 parts.append(r'''
@@ -116,6 +118,20 @@ local hud={selected=nil,layout=modules.HUDLayout.calculate(360,640,true,1),inter
 local welcome=modules.ReleaseUI.loading();welcome.root.AbsoluteSize=vec(360,640,0);welcome:attach(hud)
 advance(.1)
 assert(not welcome.loaded and welcome.status.Text:find('saved progress',1,true))
+for _,screen in {{320,480},{390,844},{844,350},{768,1024},{1366,768},{1920,1080}} do
+ local w,h=table.unpack(screen)
+ welcome.root.AbsoluteSize=vec(w,h,0);advance(.3)
+ local card,moon,brand=welcome.panel,welcome.moon,welcome.brand
+ assert(card.Size[1]<=w-24 and card.Position[4]+card.Size[2]<=h)
+ assert(brand.Position[1]>=0 and brand.Position[1]+brand.Size[1]<=w)
+ assert(brand.Position[2]+brand.Size[2]<=welcome.subtitle.Position[2])
+ local bottom=if welcome.operations.Visible then welcome.operations else welcome.subtitle
+ assert(moon.Position[1]>=0 and moon.Position[1]+moon.Size[1]<=w)
+ assert(moon.Position[2]+moon.Size[2]<=card.Position[4])
+ assert(brand.Position[1]+brand.Size[1]<=moon.Position[1] or bottom.Position[2]+bottom.Size[2]<=moon.Position[2],"Brand overlaps Moon at "..w)
+end
+welcome.root.AbsoluteSize=vec(360,640,0)
+print("PASS: production loading composition fits six phone, tablet and desktop sizes")
 advance(46)
 assert(welcome.dismiss.Visible and welcome.detail.Text:find('Still waiting',1,true))
 welcome.dismiss.Activated:Fire();assert(welcome.panel.Visible~=false and welcome.moon.Visible==false)
@@ -199,7 +215,7 @@ local count=0;for _,child in pg:GetChildren() do if child.Name=='DustfallWelcome
 assert(count==1 and firstWelcome.gui.Parent==nil and secondWelcome.gui.ResetOnSpawn==false)
 secondWelcome.gui:Destroy()
 print('PASS: loading waits for data/restoration/controller, explicit prolonged wait/terrain failure, tutorial shared sale action, local pad waypoint, touch text, collapse and cleanup; no fake percentage')
-print('NOT TESTED: native Roblox boot/matchmaking/input, glass layout/readability, live cloud or physics')
+print('NOT TESTED: native Roblox boot/matchmaking/input, workshop layout/readability, live cloud or physics')
 ''')
 with tempfile.TemporaryDirectory(prefix='dustfall-release-check-') as directory:
     harness=Path(directory)/'check.luau';harness.write_text('\n'.join(parts))

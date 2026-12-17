@@ -66,7 +66,11 @@ end
 function Shop:viewport(parent,name,size,position)
 	local viewport=Instance.new("ViewportFrame")
 	viewport.Name,viewport.Size,viewport.Position=name,size,position
-	viewport.BackgroundTransparency=1
+	viewport.BackgroundColor3=Theme.Colors.Well
+	viewport.BackgroundTransparency=0
+	local rim=Instance.new("UICorner")
+	rim.CornerRadius=UDim.new(0,22)
+	rim.Parent=viewport
 	viewport.Ambient,viewport.LightColor=Color3.fromRGB(170,185,205),Color3.fromRGB(255,247,233)
 	viewport.LightDirection=Vector3.new(-1,-1,-1)
 	viewport.Parent=parent
@@ -111,17 +115,17 @@ function Shop:render(parent)
 		return frame
 	end
 	local header=row(72)
-	self.balance=Glass.text(header,"RealCoins","",UDim2.new(1,0,0,24),UDim2.new(),17,Theme.Colors.Coins)
+	self.balance=Glass.text(header,"RealCoins","",UDim2.new(1,0,0,24),UDim2.new(),17,Theme.Colors.Ochre)
 	self.status=Glass.text(header,"ShopStatus","",UDim2.new(1,0,0,44),UDim2.fromOffset(0,26),14,Theme.Colors.Secondary)
 	self.status.TextWrapped=true
 	self.status.TextTruncate=Enum.TextTruncate.None
-	self.message="Buy at the base workstation. Tap a name to compare. Equip anywhere."
+	self.message="Choose a vacuum to compare. Buy at your base and equip anywhere."
 	local feature=Glass.panel(parent,"SelectedEquipment",UDim2.new(1,-12,0,344),UDim2.new())
 	feature.LayoutOrder=#parent:GetChildren()
-	self.focusTitle=Glass.text(feature,"Selection","",UDim2.new(1,-24,0,46),UDim2.fromOffset(12,4),18)
+	self.focusTitle=Glass.text(feature,"Selection","",UDim2.new(1,-24,0,46),UDim2.fromOffset(12,4),20)
 	self.focusTitle.TextWrapped=true
 	self.large=self:viewport(feature,"LargePreview",UDim2.new(1,-16,0,156),UDim2.fromOffset(8,50))
-	self.comparison=Glass.text(feature,"EquipmentComparison","",UDim2.new(1,-24,0,128),UDim2.fromOffset(12,208),14,Theme.Colors.White)
+	self.comparison=Glass.text(feature,"EquipmentComparison","",UDim2.new(1,-24,0,128),UDim2.fromOffset(12,208),14,Theme.Colors.Ink)
 	self.comparison.TextWrapped=true
 	self.comparison.TextTruncate=Enum.TextTruncate.None
 	local generation=self.generation
@@ -136,10 +140,10 @@ function Shop:render(parent)
 			self:select(item.Id)
 			parent.CanvasPosition=Vector2.zero
 		end)
-		local stats=Glass.text(card,"Statistics","",UDim2.new(),UDim2.new(),15,Theme.Colors.White)
+		local stats=Glass.text(card,"Statistics","",UDim2.new(),UDim2.new(),15,Theme.Colors.Ink)
 		stats.TextWrapped=true
 		stats.TextTruncate=Enum.TextTruncate.None
-		local status=Glass.text(card,"Ownership","",UDim2.new(),UDim2.new(),14,Theme.Colors.Coins)
+		local status=Glass.text(card,"Ownership","",UDim2.new(),UDim2.new(),14,Theme.Colors.Ochre)
 		local button,selectAction=Glass.button(card,"PurchaseOrEquip","",UDim2.new(),UDim2.new(),Theme.Colors.Cyan)
 		button.TextSize,button.TextWrapped=15,true
 		local record={item=item,status=status,button=button,stats=stats,card=card,title=title,
@@ -231,7 +235,7 @@ function Shop:refresh()
 		record.state=state
 		local locked=(player:GetAttribute("PlayerLevel") or 1)<item.MinLevel and state.status~="OWNED"
 		record.status.Text=string.format("%s · Level %d",if locked then "Locked · "..item.Price.." Coins" else state.status,item.MinLevel)
-		record.status.TextColor3=if state.status=="OWNED" then Theme.Colors.Cyan else Theme.Colors.Coins
+		record.status.TextColor3=if state.status=="OWNED" then Theme.Colors.Link else Theme.Colors.Ochre
 		if record.selectCard then record.selectCard(id==self.selected) end
 		record.title.NextSelectionDown=if state.enabled then record.button else nil
 		record.button.NextSelectionUp=record.title

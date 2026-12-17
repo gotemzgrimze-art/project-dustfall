@@ -13,17 +13,15 @@ local tips={
  "Explore five distinct regions of the Moon.","Follow lunar events using your Moon radar.",
  "Your permanent Moon cleanup progress is saved.","View earned discoveries in your Research Laboratory.",
 }
-local navy=Color3.fromRGB(11,19,32)
-local white=Color3.fromRGB(232,237,240)
-local cyan=Color3.fromRGB(93,212,208)
-local orange=Color3.fromRGB(246,184,93)
+local paint=Theme.Colors
+local navy,white,cyan,orange=paint.Ink,paint.Cream,paint.Teal,paint.Amber
 local function label(parent,name,value,size,position,textSize,color)
  local object=Instance.new("TextLabel")
  object.Name,object.Text=name,value
  object.Size,object.Position=size,position
  object.BackgroundTransparency=1
  object.TextColor3=color or white
- object.Font=Enum.Font.GothamMedium
+ object.Font=Theme.font(textSize>=16)
  object.TextSize=textSize
  object.TextXAlignment=Enum.TextXAlignment.Left
  object.TextWrapped=true
@@ -43,6 +41,7 @@ function UI.loading()
  local gui=Instance.new("ScreenGui")
  gui.Name,gui.ResetOnSpawn,gui.DisplayOrder="DustfallWelcome",false,60
  gui.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets
+ gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
  gui.Parent=parent
  local root=Instance.new("Frame")
  root.Name="CinematicCanvas";root.Size=UDim2.fromScale(1,1);root.BackgroundColor3=navy;root.BorderSizePixel=0;root.Parent=gui
@@ -53,37 +52,37 @@ function UI.loading()
   local star=rounded(stars,if index%5==0 then cyan else white,UDim2.fromOffset(if index%4==0 then 3 else 2,if index%4==0 then 3 else 2),UDim2.fromScale(x,y))
   star.BackgroundTransparency=if index%3==0 then .45 else .7
  end
- local moon=rounded(root,Color3.fromRGB(145,155,168),UDim2.fromOffset(430,430),UDim2.fromScale(.64,.13))
+ local moon=rounded(root,paint.Cream,UDim2.fromOffset(430,430),UDim2.fromScale(.64,.13))
  moon.Name="CrateredMoon"
  local moonAspect=Instance.new("UIAspectRatioConstraint");moonAspect.AspectRatio=1;moonAspect.Parent=moon
- local rim=Instance.new("UIStroke");rim.Color=cyan;rim.Thickness=2;rim.Transparency=.45;rim.Parent=moon
+ local rim=Instance.new("UIStroke");rim.Color=paint.Rim;rim.Thickness=5;rim.Transparency=0;rim.Parent=moon
  local craters={{.15,.18,.16},{.55,.16,.09},{.70,.39,.17},{.28,.51,.11},{.53,.70,.16},{.09,.72,.07},{.81,.72,.06},{.42,.31,.055}}
  for index,crater in craters do
-  local pit=rounded(moon,Color3.fromRGB(89,101,115),UDim2.fromScale(crater[3],crater[3]),UDim2.fromScale(crater[1],crater[2]))
-  pit.Name="Crater"..index;pit.BackgroundTransparency=.22
-  local edge=Instance.new("UIStroke");edge.Color=Color3.fromRGB(200,209,217);edge.Thickness=2;edge.Transparency=.45;edge.Parent=pit
+  local pit=rounded(moon,paint.Biscuit,UDim2.fromScale(crater[3],crater[3]),UDim2.fromScale(crater[1],crater[2]))
+  pit.Name="Crater"..index;pit.BackgroundTransparency=0
+  local edge=Instance.new("UIStroke");edge.Color=paint.Rim;edge.Thickness=2;edge.Transparency=.45;edge.Parent=pit
  end
  local art=Instance.new("ImageLabel")
  art.Name="MoonArtwork";art.Size=UDim2.fromScale(1,1);art.BackgroundTransparency=1
  art.Image="" -- Set after uploading assets/release/Dustfall_LoadingMoon.png in Studio.
  art.Visible=art.Image~="";art.Parent=moon
  local brand=label(root,"Brand","PROJECT DUSTFALL",UDim2.new(.86,0,0,76),UDim2.new(.07,0,.18,0),46,white)
- brand.Font=Enum.Font.GothamBold
+ brand.Font=Theme.font(true)
  brand.TextTransparency=1
  Glass.animate(brand,{TextTransparency=0},.6)
- local subtitle=label(root,"Subtitle","RESTORE THE MOON",UDim2.new(.8,0,0,34),UDim2.new(.075,0,.29,0),21,cyan)
- local operations=label(root,"Operations","LUNAR CLEANUP OPERATIONS  /  MISSION 01",UDim2.new(.8,0,0,24),UDim2.new(.075,0,.35,0),12,orange)
+ local subtitle=label(root,"Subtitle","RESTORE THE MOON",UDim2.new(.8,0,0,34),UDim2.new(.075,0,.29,0),21,paint.Leaf)
+ local operations=label(root,"Operations","One little patch at a time",UDim2.new(.8,0,0,24),UDim2.new(.075,0,.35,0),16,orange)
  local panel=Glass.panel(root,"Loading",UDim2.new(.86,0,0,168),UDim2.new(.07,0,1,-196))
- local status=label(panel,"Status","CONNECTING TO LUNAR SYSTEMS...",UDim2.new(1,-34,0,36),UDim2.fromOffset(17,14),17,white)
+ local status=label(panel,"Status","CONNECTING TO LUNAR SYSTEMS...",UDim2.new(1,-40,0,42),UDim2.fromOffset(20,10),17,paint.Link)
  local scanner=rounded(panel,cyan,UDim2.fromOffset(8,8),UDim2.fromOffset(19,59));scanner.Name="Scanner"
- local track=Instance.new("Frame");track.Name="ProgressTrack";track.Size=UDim2.new(1,-64,0,5);track.Position=UDim2.fromOffset(45,60);track.BackgroundColor3=Color3.fromRGB(50,78,100);track.BorderSizePixel=0;track.Parent=panel
+ local track=Instance.new("Frame");track.Name="ProgressTrack";track.Size=UDim2.new(1,-64,0,5);track.Position=UDim2.fromOffset(45,60);track.BackgroundColor3=paint.Track;track.BorderSizePixel=0;track.Parent=panel
  local fill=rounded(track,cyan,UDim2.fromScale(.18,1),UDim2.fromScale(0,0));fill.Name="ProgressFill"
- local tip=label(panel,"Tip",tips[1],UDim2.new(1,-34,0,42),UDim2.fromOffset(17,82),13,white)
- local detail=label(panel,"Detail","Waiting for verified mission systems",UDim2.new(1,-34,0,22),UDim2.fromOffset(17,131),12,Color3.fromRGB(163,185,197))
- local dismiss=Glass.button(panel,"DismissLoading","HIDE MOON ART",UDim2.new(0,140,0,32),UDim2.new(1,-152,0,8))
+ local tip=label(panel,"Tip",tips[1],UDim2.new(1,-34,0,42),UDim2.fromOffset(20,74),15,paint.Ink)
+ local detail=label(panel,"Detail","Waiting for verified mission systems",UDim2.new(1,-40,0,40),UDim2.fromOffset(20,118),13,paint.Secondary)
+ local dismiss=Glass.button(panel,"DismissLoading","HIDE MOON ART",UDim2.fromOffset(156,44),UDim2.fromOffset(12,-50))
  dismiss.Visible=false
  local self={gui=gui,root=root,panel=panel,status=status,dismiss=dismiss,moon=moon,stars=stars,brand=brand,subtitle=subtitle,operations=operations,fill=fill,scanner=scanner,tip=tip,detail=detail,started=os.clock(),tipIndex=1,controllersReady=false}
- dismiss.Activated:Connect(function() moon.Visible=false;stars.Visible=false;dismiss.Visible=false end)
+ dismiss.Activated:Connect(function() self.artHidden=true;moon.Visible=false;stars.Visible=false;dismiss.Visible=false end)
  return setmetatable(self,{__index=UI})
 end
 function UI:attach(hud)
@@ -216,7 +215,7 @@ function UI:attach(hud)
      self.fill.Size=UDim2.fromScale(math.max(.03,math.min(.97,terrainProgress/100)),1)
     end
     if os.clock()-self.started>45 then
-     self.dismiss.Visible=true
+     self.dismiss.Visible=not self.artHidden and self.root.AbsoluteSize.Y>=460
      if not boot and not restoreFailed and not avatarStatus then self.detail.Text="Still waiting. Your saved progress is protected. Rejoin if this persists." end
     end
     if os.clock()-(self.lastTip or self.started)>7 then
@@ -228,17 +227,32 @@ function UI:attach(hud)
     end
    if not self.loaded then
     local screen=self.root.AbsoluteSize
-    local mobile=screen.X<680
-    local moonSize=math.min(430,math.max(180,screen.X*.48),math.max(180,screen.Y*.54))
+    local portrait=screen.Y>screen.X and screen.Y>=520
+    local panelHeight=168
+    local top=math.max(64,screen.Y-panelHeight-24)
+    local width=math.max(220,math.min(660,screen.X-32))
+    local textWidth=math.min(510,screen.X*(if portrait then .90 else .53))
+    local x=if portrait then (screen.X-textWidth)/2 else (screen.X-math.min(960,screen.X*.88))/2
+    local titleSize=math.floor(math.clamp(math.min(textWidth/10.6,top*.26),15,54))
+    local y=math.max(4,math.floor(top*(if portrait then .06 else .44)-titleSize*.55))
+    self.brand.TextSize=titleSize
+    self.brand.Position,self.brand.Size=UDim2.fromOffset(x,y),UDim2.fromOffset(textWidth,titleSize*1.35)
+    self.subtitle.Position,self.subtitle.Size=UDim2.fromOffset(x,y+titleSize*1.42),UDim2.fromOffset(textWidth,26)
+    self.subtitle.TextSize=math.min(22,math.floor(textWidth/11))
+    self.operations.Visible=top>180
+    self.operations.Position,self.operations.Size=UDim2.fromOffset(x,y+titleSize*1.42+29),UDim2.fromOffset(textWidth,24)
+    local alignment=if portrait then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left
+    self.brand.TextXAlignment,self.subtitle.TextXAlignment,self.operations.TextXAlignment=alignment,alignment,alignment
+    local moonSize=math.min(340,screen.X*(if portrait then .59 else .29),top*(if portrait then .46 else .68))
+    local center=if portrait then screen.X*.5 else screen.X-x-moonSize*.53
     self.moon.Size=UDim2.fromOffset(moonSize,moonSize)
-    self.moon.Position=UDim2.new(if mobile then .5 else .64,-moonSize/2,if mobile then .27 else .13,0)
-    self.panel.Size=UDim2.new(1,-math.max(24,screen.X*.14),0,168)
+    self.moon.Position=UDim2.fromOffset(center-moonSize/2,top*(if portrait then .68 else .5)-moonSize/2)
+    self.panel.Size=UDim2.fromOffset(width,panelHeight)
     self.panel.AnchorPoint=Vector2.new(.5,0)
-    self.panel.Position=UDim2.new(.5,0,1,-196)
-    self.brand.TextSize=if mobile then 27 else 46
-    self.brand.Position=UDim2.new(.07,0,if mobile then .045 else .18,0)
-    self.subtitle.Position=UDim2.new(.075,0,if mobile then .115 else .29,0)
-    self.operations.Position=UDim2.new(.075,0,if mobile then .17 else .35,0)
+    self.panel.Position=UDim2.new(.5,0,0,top)
+    self.status.TextSize=if width<390 then 14 else 17
+    self.tip.TextSize=if width<390 then 13 else 15
+    self.detail.TextSize=if width<390 then 12 else 13
    end
    end
    local step=player:GetAttribute("TutorialStep")

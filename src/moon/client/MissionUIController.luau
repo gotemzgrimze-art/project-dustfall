@@ -99,15 +99,15 @@ function Controller:render(parent)
 		local panel=Glass.panel(parent,item.Id,UDim2.new(1,-12,0,258),UDim2.new())
 		panel.LayoutOrder=item.Index
 		Glass.text(panel,"Title",item.Title,UDim2.new(1,-28,0,24),UDim2.fromOffset(14,10),18)
-		local description=Glass.text(panel,"Description",item.Description,UDim2.new(1,-28,0,48),UDim2.fromOffset(14,38),12,Theme.Colors.Secondary)
+		local description=Glass.text(panel,"Description",item.Description,UDim2.new(1,-28,0,48),UDim2.fromOffset(14,38),14,Theme.Colors.Secondary)
 		description.TextWrapped=true
 		description.TextTruncate=Enum.TextTruncate.None
-		Glass.text(panel,"Objective",string.format("%s %d DUST",string.upper(item.Kind),item.Required),UDim2.new(1,-28,0,20),UDim2.fromOffset(14,88),13,Theme.Colors.Cyan)
+		Glass.text(panel,"Objective",string.format("%s %d DUST",string.upper(item.Kind),item.Required),UDim2.new(1,-28,0,20),UDim2.fromOffset(14,88),13,Theme.Colors.Link)
 		local progress=Glass.text(panel,"Progress","",UDim2.new(1,-28,0,20),UDim2.fromOffset(14,115),12,Theme.Colors.Secondary)
 		local bar=Glass.progress(panel,"MissionProgressBar",UDim2.fromOffset(14,142),UDim2.new(1,-28,0,7))
-		Glass.text(panel,"Reward",string.format("REWARD · %d COINS + %d XP",item.Reward,item.XPReward),UDim2.new(1,-28,0,20),UDim2.fromOffset(14,161),13,Theme.Colors.Coins)
+		Glass.text(panel,"Reward",string.format("REWARD · %d COINS + %d XP",item.Reward,item.XPReward),UDim2.new(1,-28,0,20),UDim2.fromOffset(14,161),13,Theme.Colors.Ochre)
 		local button=Glass.button(panel,"ContractAction","",UDim2.new(1,-28,0,44),UDim2.fromOffset(14,200),Theme.Colors.Cyan)
-		button.TextSize=12
+		button.TextSize=14
 		local record={panel=panel,button=button,progress=progress,bar=bar,item=item}
 		self.cards[item.Id]=record
 		button.Activated:Connect(function()
@@ -118,7 +118,7 @@ function Controller:render(parent)
 end
 function Controller:refresh()
 	local player=Players.LocalPlayer
-	if self.status then self.status.Text=self.message or "Accept a contract before working. Rewards unlock the next job." end
+	if self.status then self.status.Text=self.message or "Choose a job before you start. Claim its reward to unlock the next." end
 	for id,record in self.cards do
 		local claimed=player:GetAttribute("MissionClaimed_"..id)==true
 		local current=player:GetAttribute("MissionCurrent")==id

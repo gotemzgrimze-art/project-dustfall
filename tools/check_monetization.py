@@ -351,6 +351,8 @@ function services.UserInputService:GetLastInputType() return lastInput end
 local playerGui=Instance.new("PlayerGui");playerGui.Name="PlayerGui";playerGui.Parent=a
 ''')
 module('moon/client','HUDIcons')
+module('moon/client','WorkshopPrompts')
+module('moon/client','WorkshopBasePreview')
 module('moon/client','LiquidGlassHUD')
 parts.append(r'''
 services.UserInputService.TouchEnabled=true

@@ -1,4 +1,6 @@
-# Liquid Glass HUD
+# Liquid Glass HUD (retired)
+
+> Historical design notes. Use [Retro Lunar Workshop](GAME_BIBLE.md#retro-lunar-workshop) for current work. Legacy module names remain for compatibility.
 
 > Persistence update: [current saving behavior](PERSISTENCE.md) supersedes any older session-only dust or three-second autosave descriptions below. Handheld dust and personal cleaned-cell masks now persist; routine saves are staggered around 60 seconds.
 

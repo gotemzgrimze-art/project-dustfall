@@ -82,7 +82,7 @@ function HUD:notifySale(text,earned,playedCue)
 	self.noticeToken=(self.noticeToken or 0)+1
 	local token=self.noticeToken
 	self.saleNotice.Text=text
-	self.saleNotice.TextColor3=if earned then Theme.Colors.Coins else Theme.Colors.Secondary
+	self.saleNotice.TextColor3=if earned then Theme.Colors.Ochre else Theme.Colors.Secondary
 	self.saleNotice.TextTransparency=0
 	if earned and self.audio and not playedCue then self.audio.play("Coin_Reward") end
 	task.delay(4,function()
@@ -101,7 +101,7 @@ function HUD:SetLocation(region,grounded)
 	self.loading=nil
 	self.locationTitle.Text="MOON   ·   ZONE "..tostring(region.Level)
 	self.zoneName.Text=region.Name
-	self.worldStatus=if grounded then (if Input.TouchEnabled then "Grounded · Use Jump" elseif Input.GamepadEnabled then "Grounded · A / Cross to jump" else "Grounded · Space to jump") else "Airborne · Radial gravity active"
+	self.worldStatus=if grounded then (if Input.TouchEnabled then "Grounded · Use Jump" elseif Input.GamepadEnabled then "Grounded · A / Cross to jump" else "Grounded · Space to jump") else "In the air"
 	self:refresh()
 end
 
@@ -136,7 +136,12 @@ function HUD:close()
 	for _,select in self.selectors do select(false) end
 	self.shopSelect(false)
 	Glass.animate(self.menuScale,{Scale=0.985},Theme.Animation.Menu)
-	task.delay(Theme.duration(Theme.Animation.Menu),function() if self.transition==token then self.menu.Visible=false end end)
+	task.delay(Theme.duration(Theme.Animation.Menu),function()
+		if self.transition~=token or not self.gui.Parent then return end
+		self.menu.Visible=false
+		local snapshot=self.body:FindFirstChild("WorkshopPlot")
+		if snapshot then snapshot:Destroy() end
+	end)
 end
 
 function HUD:releaseClean()
@@ -171,10 +176,11 @@ function HUD:open(name)
 	Glass.animate(self.menuScale,{Scale=1},Theme.Animation.Menu)
 	local icon=({Tools="Vacuum",Base="Base",Map="Map",Robots="Robots",Progression="Upgrades",Missions="Missions",Settings="Settings",Shop="Shop",Planets="Planets"})[name]
 	if self.titleIcon then self.titleIcon:Destroy() end
-	self.titleIcon=Icons.draw(self.menu,icon,24,UDim2.fromOffset(18,21),Theme.Colors.Cyan)
-	self.menuTitle.Text=({Map="Moon map",Progression="Progress",Missions="Missions",Shop="Shop",Tools="Vacuums",Base="Your base",Robots="Robots",Planets="Planets",Settings="Settings"})[name]
+	self.titleIcon=Icons.draw(self.titleBand,icon,30,UDim2.fromOffset(12,7))
+	self.menuTitle.Text=({Map="Moon map",Progression="Progress",Missions="Missions",Shop="Moon shop",Tools="Vacuum bench",Base="Your base",Robots="Robots",Planets="Planets",Settings="Settings"})[name]
 	for _,child in self.body:GetChildren() do child:Destroy() end
 	self.body.AutomaticCanvasSize=Enum.AutomaticSize.Y
+	self.body.CanvasPosition=Vector2.zero
 	local list=Instance.new("UIListLayout")
 	list.Padding=UDim.new(0,10)
 	list.SortOrder=Enum.SortOrder.LayoutOrder
@@ -199,6 +205,7 @@ function HUD:open(name)
 		self.shop:render(self.body)
 	elseif name=="Base" then
 		local config=require(game:GetService("ReplicatedStorage").DustfallBase.BaseConfig)
+		require(script.Parent.WorkshopBasePreview).show(self.body,self.shop,Players.LocalPlayer,config)
 		paragraph("Step onto a green pad to build. The first four stages are free. The garage and solar station have separate pads.")
 		self.baseText=paragraph(config.overview(Players.LocalPlayer))
 	elseif name=="Robots" then self.robots:render(self.body)
@@ -225,16 +232,15 @@ function HUD:open(name)
 		table.insert(self.settingRefreshers,updateStatus)
 		paragraph("Changes apply immediately and autosave with your profile. Use − / + to adjust a value.")
 		local function settingRow(title,key)
-			local row=Instance.new("Frame")
-			row.Name,row.Size,row.BackgroundTransparency="Setting_"..key,UDim2.new(1,-12,0,48),1
-			row.LayoutOrder=#self.body:GetChildren();row.Parent=self.body
-			local label=Glass.text(row,"Label",title,UDim2.new(1,-142,1,0),UDim2.new(),12,Theme.Colors.White)
+			local row=Glass.panel(self.body,"Setting_"..key,UDim2.new(1,-12,0,52),UDim2.new())
+			row.LayoutOrder=#self.body:GetChildren()
+			local label=Glass.text(row,"Label",title,UDim2.new(1,-154,1,0),UDim2.fromOffset(10,0),15,Theme.Colors.Ink)
 			label.TextWrapped=true
 			label.TextTruncate=Enum.TextTruncate.None
-			local value=Glass.text(row,"Value","",UDim2.fromOffset(44,44),UDim2.new(1,-138,0,2),12,Theme.Colors.Cyan)
+			local value=Glass.text(row,"Value","",UDim2.fromOffset(44,44),UDim2.new(1,-142,0,4),12,Theme.Colors.Link)
 			value.TextXAlignment=Enum.TextXAlignment.Center
-			local minus=Glass.button(row,"Decrease","−",UDim2.fromOffset(44,44),UDim2.new(1,-92,0,2))
-			local plus=Glass.button(row,"Increase","+",UDim2.fromOffset(44,44),UDim2.new(1,-44,0,2))
+			local minus=Glass.button(row,"Decrease","−",UDim2.fromOffset(44,44),UDim2.new(1,-96,0,4))
+			local plus=Glass.button(row,"Increase","+",UDim2.fromOffset(44,44),UDim2.new(1,-48,0,4))
 			minus.TextSize,plus.TextSize=18,18
 			local function update() value.Text=SettingsModel.format(key,Preferences.get(key)) end
 			minus.Activated:Connect(function() Preferences.adjust(key,-1) end)
@@ -255,7 +261,7 @@ function HUD:open(name)
 		end
 		toggleRow("Reduced motion","ReducedMotion")
 		toggleRow("Next unlock indicator","NextUnlockVisible")
-		for _,item in {{"Opaque surfaces","Opaque"},{"Simplify effects","SimpleEffects"}} do
+		for _,item in {{"Stronger outlines","Opaque"},{"Simplify effects","SimpleEffects"}} do
 			local button=Glass.button(self.body,"Setting_"..item[2],"",UDim2.new(1,-12,0,44),UDim2.new())
 			button.LayoutOrder=#self.body:GetChildren()
 			local function update() button.Text=item[1]..": "..(if Theme.Overrides[item[2]] then "On" else "Auto") end
@@ -357,26 +363,26 @@ function HUD.get()
 	local size,position=UDim2.fromOffset(240,74),UDim2.fromOffset(20,20)
 	self.location=Glass.panel(root,"Location",size,position)
 	self.locationTitle=Glass.text(self.location,"PlanetLevel","MOON   ·   LEVEL —",UDim2.new(1,-32,0,20),UDim2.fromOffset(16,10),12,Theme.Colors.Secondary)
-	self.zoneName=Glass.text(self.location,"Zone","Preparing Moon…",UDim2.new(1,-24,0,24),UDim2.fromOffset(12,28),16)
+	self.zoneName=Glass.text(self.location,"Zone","Preparing Moon…",UDim2.new(1,-24,0,24),UDim2.fromOffset(12,28),18)
 	self.coins=Glass.panel(root,"Coins",size,position)
-	Glass.text(self.coins,"Title","COINS",UDim2.new(1,-42,0,18),UDim2.fromOffset(34,7),13,Theme.Colors.Secondary)
-	Icons.draw(self.coins,"Coins",18,UDim2.fromOffset(10,7),Theme.Colors.Coins)
-	self.coinValue=Glass.text(self.coins,"Balance","—",UDim2.new(1,-32,0,26),UDim2.fromOffset(16,27),23,Theme.Colors.Coins)
+	Glass.text(self.coins,"Title","COINS",UDim2.new(1,-42,0,18),UDim2.fromOffset(40,7),13,Theme.Colors.Secondary)
+	Icons.draw(self.coins,"Coins",24,UDim2.fromOffset(11,5),Theme.Colors.Coins)
+	self.coinValue=Glass.text(self.coins,"Balance","—",UDim2.new(1,-32,0,26),UDim2.fromOffset(15,27),24,Theme.Colors.Ochre)
 	self.cleanScore=Glass.panel(root,"CleanScore",UDim2.fromOffset(160,34),position)
 	local scoreTitle=Glass.text(self.cleanScore,"Title","CLEAN SCORE",UDim2.new(1,-16,0,12),UDim2.fromOffset(8,2),11,Theme.Colors.Secondary)
 	scoreTitle.TextXAlignment=Enum.TextXAlignment.Center
-	self.cleanScoreValue=Glass.text(self.cleanScore,"CleanScoreValue","—",UDim2.new(1,-16,0,17),UDim2.fromOffset(8,14),12,Theme.Colors.Cyan)
+	self.cleanScoreValue=Glass.text(self.cleanScore,"CleanScoreValue","—",UDim2.new(1,-16,0,17),UDim2.fromOffset(8,14),12,Theme.Colors.Link)
 	self.cleanScoreValue.TextXAlignment=Enum.TextXAlignment.Center
-	self.saleNotice=Glass.text(self.coins,"SaleNotice","",UDim2.new(1,-24,0,16),UDim2.fromOffset(12,54),11,Theme.Colors.Coins)
+	self.saleNotice=Glass.text(self.coins,"SaleNotice","",UDim2.new(1,-24,0,16),UDim2.fromOffset(12,54),11,Theme.Colors.Ochre)
 	self.progress=Glass.panel(root,"ZoneProgress",size,position)
 	self.progressTitle=Glass.text(self.progress,"Title","ZONE CLEANING",UDim2.new(0.7,-16,0,18),UDim2.fromOffset(14,10),11,Theme.Colors.Secondary)
 	self.progressValue=Glass.text(self.progress,"Percent","—",UDim2.new(0.3,-14,0,18),UDim2.new(0.7,0,0,10),12)
 	self.progressValue.TextXAlignment=Enum.TextXAlignment.Right
 	self.zoneBar=Glass.progress(self.progress,"ProgressBar",UDim2.fromOffset(14,34),UDim2.new(1,-28,0,7))
-	self.status=Glass.text(self.progress,"Status","Preparing Moon",UDim2.new(1,-20,0,28),UDim2.fromOffset(10,43),12,Theme.Colors.Secondary)
+	self.status=Glass.text(self.progress,"Status","Preparing Moon",UDim2.new(1,-20,0,28),UDim2.fromOffset(10,43),13,Theme.Colors.Secondary)
 	self.status.TextWrapped=true
 	self.storage=Glass.panel(root,"VacuumStorage",size,position)
-	self.toolValue=Glass.text(self.storage,"EquippedVacuum","No vacuum equipped",UDim2.new(1,-32,0,22),UDim2.fromOffset(16,10),14)
+	self.toolValue=Glass.text(self.storage,"EquippedVacuum","No vacuum equipped",UDim2.new(1,-32,0,22),UDim2.fromOffset(16,10),16)
 	self.storageValue=Glass.text(self.storage,"Storage","DUST STORAGE   — / —",UDim2.new(1,-42,0,18),UDim2.fromOffset(32,36),13,Theme.Colors.Secondary)
 	Icons.draw(self.storage,"Dust",17,UDim2.fromOffset(11,35),Theme.Colors.Secondary)
 	self.storageBar=Glass.progress(self.storage,"StorageBar",UDim2.fromOffset(16,64),UDim2.new(1,-32,0,7))
@@ -413,8 +419,8 @@ function HUD.get()
 	for index,name in {"Tools","Base","Robots","Planets","Settings"} do
 		local button,select=Glass.button(scroll,name,name,UDim2.new(1,-4,0,46),UDim2.fromOffset(0,(index-1)*54))
 		button.Text=""
-		Icons.draw(button,if name=="Tools" then "Inventory" else name,19,UDim2.new(0,7,.5,-10))
-		Glass.text(button,"Label",if name=="Tools" then "Vacuums" else name,UDim2.new(1,-33,1,0),UDim2.fromOffset(31,0),14)
+		Icons.draw(button,if name=="Tools" then "Vacuum" else name,25,UDim2.new(0,6,.5,-13))
+		Glass.text(button,"Label",if name=="Tools" then "Vacuums" else name,UDim2.new(1,-36,1,0),UDim2.fromOffset(34,0),15)
 		self.selectors[name]=select
 		button.Activated:Connect(function() self:open(name); self.navExpanded=false; self:resize() end)
 	end
@@ -425,14 +431,19 @@ function HUD.get()
 	self.mapIcon=Glass.button(root,"MoonMap","",UDim2.fromOffset(48,48),position)
 	self.mapIcon.TextSize=24
 	self.mapIcon.Activated:Connect(function() self:open("Map");self.navExpanded=false;self:resize() end)
-	Icons.draw(self.shopIcon,"Shop",24,UDim2.fromOffset(12,12))
-	Icons.draw(self.mapIcon,"Map",24,UDim2.fromOffset(12,12))
+	Icons.draw(self.shopIcon,"Shop",32,UDim2.fromOffset(8,8))
+	Icons.draw(self.mapIcon,"Map",32,UDim2.fromOffset(8,8))
 	self.menu=Glass.panel(root,"Menu",UDim2.fromOffset(540,430),position)
 	self.menu.ZIndex=20
 	self.menu.Visible=false
 	self.menuScale=Instance.new("UIScale")
 	self.menuScale.Parent=self.menu
-	self.menuTitle=Glass.text(self.menu,"Title","Equipment",UDim2.new(1,-118,0,32),UDim2.fromOffset(52,16),20)
+	self.titleBand=Instance.new("Frame")
+	self.titleBand.Name,self.titleBand.BackgroundColor3="Nameplate",Theme.Colors.Link
+	self.titleBand.Position,self.titleBand.Size=UDim2.fromOffset(16,14),UDim2.new(1,-86,0,44)
+	self.titleBand.BorderSizePixel,self.titleBand.ZIndex,self.titleBand.Parent=0,3,self.menu
+	Instance.new("UICorner",self.titleBand).CornerRadius=UDim.new(1,0)
+	self.menuTitle=Glass.text(self.titleBand,"Title","Equipment",UDim2.new(1,-60,1,0),UDim2.fromOffset(49,0),22,Theme.Colors.Paper)
 	local close=Glass.button(self.menu,"Close","×",UDim2.fromOffset(44,44),UDim2.new(1,-58,0,14))
 	self.closeButton=close
 	close.Activated:Connect(function() self:close() end)
@@ -446,12 +457,14 @@ function HUD.get()
 	self.body.Size,self.body.Position=UDim2.new(1,-40,1,-86),UDim2.fromOffset(20,72)
 	self.body.BackgroundTransparency=1
 	self.body.BorderSizePixel=0
-	self.body.ScrollBarThickness=5
+	self.body.ScrollBarThickness=6
+	self.body.ScrollBarImageColor3=Theme.Colors.Link
 	self.body.ScrollingDirection=Enum.ScrollingDirection.Y
 	self.body.CanvasSize=UDim2.new()
 	self.body.AutomaticCanvasSize=Enum.AutomaticSize.Y
 	self.body.Parent=self.menu
 	self.storageFeedback=StorageFeedback.new(self)
+	require(script.Parent.WorkshopPrompts).start(gui)
 	AudioSettings.start()
 	self.shop=EquipmentShop.new(self)
 	self.monetization=MonetizationShop.new(self)

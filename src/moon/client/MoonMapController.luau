@@ -171,11 +171,11 @@ function Controller:contents()
 			button.ZIndex=6
 			button.Activated:Connect(function() if self.globe then self.globe:zoom(item[2]) end end)
 		end
-		Glass.text(self:row(30),"MapHelp","DRAG TO ROTATE · WHEEL / ± TO ZOOM",UDim2.new(1,0,1,0),UDim2.new(),10,Theme.Colors.Secondary)
+		Glass.text(self:row(30),"MapHelp","Drag to rotate · Use + or − to zoom",UDim2.new(1,0,1,0),UDim2.new(),13,Theme.Colors.Secondary)
 		self.regionButtons={}
 		for region,item in Regions.Definitions do
 			local button=Glass.button(self:row(46),"SelectRegion"..region,item.Name,UDim2.fromScale(1,1),UDim2.new())
-			button.TextSize,button.TextWrapped=12,true
+			button.TextSize,button.TextWrapped=14,true
 			button.Activated:Connect(function() self.selected,self.picked=region,nil;self:refresh() end)
 			self.regionButtons[region]=button
 		end
@@ -185,7 +185,7 @@ function Controller:contents()
 		local chips=self:row(48);self.chips={}
 		for index,milestone in Config.Milestones do
 			local chip,select=Glass.button(chips,"Milestone"..index,"",UDim2.new(.25,-4,1,0),UDim2.new((index-1)*.25,0,0,0))
-			chip.TextSize,chip.TextWrapped,chip.Active=9,true,false
+			chip.TextSize,chip.TextWrapped,chip.Active=11,true,false
 			self.chips[index]={button=chip,select=select}
 		end
 		local select=Glass.button(self:row(44),"SetWaypoint","SET WAYPOINT TO SELECTION",UDim2.fromScale(1,1),UDim2.new(),Theme.Colors.Cyan)
@@ -195,7 +195,7 @@ function Controller:contents()
 			self.waypoint:direction(if self.picked then "Custom map location" else Regions.Definitions[self.selected].Name,direction)
 			self.message="WAYPOINT SET";self:refresh();self:tick();self.hud:refresh()
 		end)
-		local home=Glass.button(self:row(42),"MarkHome","⌂  MARK BASE AS WAYPOINT  ·  H",UDim2.fromScale(1,1),UDim2.new())
+		local home=Glass.button(self:row(42),"MarkHome","Mark base as waypoint  ·  H",UDim2.fromScale(1,1),UDim2.new())
 		home.TextSize=12
 		home.Activated:Connect(function() self:markHome() end)
 		self.destinationHost=self:row(0)
@@ -204,7 +204,7 @@ function Controller:contents()
 		self:destinationList()
 	elseif self.tab=="RADAR" then
 		self.radar:inline(self:row(170))
-		Glass.text(self:row(90),"RadarLegend","CAMERA-RELATIVE · 180 STUD RANGE\nCYAN: STATIONS · GREY: DUST SECTORS\nGOLD: WAYPOINT (EDGE FOR DISTANT TARGETS)",UDim2.fromScale(1,1),UDim2.new(),11,Theme.Colors.Secondary)
+		Glass.text(self:row(90),"RadarLegend","Up is forward · 180 studs\n• Station    · Dust    ✦ Event\n◆ Waypoint (edge if distant)",UDim2.fromScale(1,1),UDim2.new(),13,Theme.Colors.Secondary)
 		local toggle=Glass.button(self:row(44),"ToggleRadar","TOGGLE DESKTOP RADAR",UDim2.fromScale(1,1),UDim2.new())
 		toggle.TextSize=12
 		toggle.Activated:Connect(function() self.radar.expanded=not self.radar.expanded;self.message="Radar preference updated";self:refresh() end)

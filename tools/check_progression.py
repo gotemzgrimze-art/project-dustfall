@@ -277,7 +277,7 @@ local Glass={text=function(parent,name,text,size,position)
  local p=Instance.new('TextLabel');p.Name=name;p.Text=text;p.Size=size;p.Position=position;p.Parent=parent;return p
 end,button=function(parent,name,text,size,position)
  local p=Instance.new('TextButton');p.Name=name;p.Text=text;p.Size=size;p.Position=position;p.Parent=parent
- local border=Instance.new('UIStroke');border.Name='ReflectiveBorder';border.Parent=p
+ local border=Instance.new('UIStroke');border.Name='Binding';border.Parent=p
  return p
 end,progress=function(parent,name)
  local p=Instance.new('Frame');p.Name=name;p.Parent=parent;return function(value) p.ratio=value end

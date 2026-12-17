@@ -42,7 +42,7 @@ Glass.text(scroll,"Hint","Select and copy applied fields",UDim2.new(1,-8,0,24),U
 local export=Instance.new("TextBox")
 export.ClearTextOnFocus,export.MultiLine=false,true
 export.TextSize,export.Font=13,Enum.Font.Code
-export.TextColor3,export.BackgroundTransparency=Color3.new(1,1,1),1
+export.TextColor3,export.BackgroundTransparency=require(script.Parent.LiquidGlassTheme).Colors.Ink,1
 export.TextXAlignment=Enum.TextXAlignment.Left
 export.Size,export.Position=UDim2.new(1,-10,0,150),UDim2.fromOffset(4,465)
 export.Parent=scroll

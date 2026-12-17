@@ -1,5 +1,7 @@
 # Project Dustfall
 
+Coding agents must follow [AGENTS.md](AGENTS.md) before changing this project.
+
 The [creator-approved game bible](docs/GAME_BIBLE.md) is the authority for future design decisions. Read it before proposing changes to gameplay, art, progression or multiplayer.
 
 Start with the [pinned Studio playtest](release/NEXT_STUDIO_PLAYTEST.md) on `feature/owner-admin-panel`. Use the [asset checklist](release/ASSET_IMPORT_CHECKLIST.md) for optional model and audio installation. The [release integration notes](release/RELEASE_INTEGRATION.md) explain the configuration checks. Archived installers and historical reports may describe earlier builds.
@@ -29,20 +31,20 @@ unverified.
 The [Robot Garage and Lunar Sweeper R1](docs/CLEANING_ROBOTS.md) add a Level 30
 3,000-Coin garage pad, a permanent 2,000-Coin autonomous rover, surface-aware
 local navigation, real dust/cargo accounting, dock-only 1:1 delivery and charging.
-The Robots menu uses the existing Liquid Glass window. Six actual GLBs and an
+The Robots menu uses the existing workshop window. Six actual GLBs and an
 import helper are provided; native visuals remain provisional until mesh import.
 Headless tests pass; actual Studio driving, appearance and performance remain
 unverified.
 
 The [player progression system](docs/PLAYER_PROGRESSION.md) adds permanent
 collection XP, Levels 1–50, up to +40% cleaning speed, region/equipment/mission
-level gates, and a compact Liquid Glass XP display with progression details.
+level gates, and a compact workshop XP display with progression details.
 Existing legitimate equipment and buildings are retained. Future mission tiers
 and paid buildings are labeled as future content. Automated checks pass; native
 Studio gameplay and live saving still require verification.
 
 The [Lunar Contracts feature](docs/LUNAR_MISSIONS.md) adds an outside mission
-terminal (E), four sequential collect/deliver jobs, a compact Liquid Glass menu,
+terminal (E), four sequential collect/deliver jobs, a compact workshop menu,
 persisted progress and once-only Coin rewards. Real dust removals and confirmed
 sales drive progress in the existing profile; no separate economy is created.
 Studio acceptance is still required; automated checks use explicit engine doubles.
@@ -55,7 +57,7 @@ three Developer Products and one pass are created in Creator Hub. Actual Robux
 purchases and native Studio gameplay have not been tested.
 
 The [five-tier vacuum shop](docs/VACUUM_SHOP.md) adds an owner-specific outdoor
-workstation (E), Liquid Glass equipment cards/3D previews, fixed-price purchases,
+workstation (E), workshop equipment cards/3D previews, fixed-price purchases,
 saved ownership/selection, and shared cleaning at 5–35 dust/s with 30–650 storage.
 MK2–MK5 have generated source/gameplay GLBs; original motor WAVs need uploading
 before audio IDs can be configured. Automated integration and asset checks are
@@ -71,7 +73,7 @@ pads for FREE Floor, Walls, Roof and Dust Collector stages, animated assembly,
 saved construction progress and 20 original reusable GLB components. Synchronize
 with Rojo, enable Studio DataStore access in a published test place, and import
 the gameplay modules for the rounded mesh appearance. Native geometry is available
-before import. The collector and glass HUD share persistent **Coins**, exactly
+before import. The collector and HUD share persistent **Coins**, exactly
 **1 Dust = 1 Coin**. In-engine acceptance remains unverified.
 
 The free [Handheld Lunar Vacuum MK1](docs/VACUUM_MK1.md) now connects the real dust
@@ -80,7 +82,7 @@ The [asset handoff](docs/ASSET_HANDOFF.md) lists the source and gameplay GLBs,
 mesh previews, triangle budgets and Studio installation steps. Import the game model for production visuals, or enable runtime mesh APIs.
 Native Tool/IK/gameplay acceptance still requires Roblox Studio.
 
-The active HUD uses [Liquid Glass styling](docs/LIQUID_GLASS_UI.md), with shared
+The active HUD uses [Retro Lunar Workshop](docs/GAME_BIBLE.md#retro-lunar-workshop), with shared
 components, responsive menus and accessibility policies. Its Sell Dust button,
 Coins balance and storage meter read authoritative server state.
 

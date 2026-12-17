@@ -18,7 +18,7 @@ function Controller.new(hud)
 	limits.MinTextSize,limits.MaxTextSize,limits.Parent=10,13,self.button
 	self.button.Activated:Connect(function() hud:open("Progression") end)
 	self.bar=Glass.progress(hud.location,"XPBar",UDim2.fromOffset(16,94),UDim2.new(1,-32,0,5))
-	self.nextLabel=Glass.text(hud.location,"NextUnlock","",UDim2.new(1,-20,0,16),UDim2.fromOffset(10,99),11,Theme.Colors.White)
+	self.nextLabel=Glass.text(hud.location,"NextUnlock","",UDim2.new(1,-20,0,16),UDim2.fromOffset(10,99),11,Theme.Colors.Ink)
 	self.nextLabel.TextTruncate=Enum.TextTruncate.AtEnd
 	for _,name in {"TotalXP","ProgressionReady","PlayerLevel"} do
 		table.insert(hud.connections,player:GetAttributeChangedSignal(name):Connect(function() self:refresh() end))
@@ -70,9 +70,9 @@ function Controller:refresh()
 		for level=self.lastLevel+1,view.level do
 			for _,message in Unlocks.milestones(level) do table.insert(self.queue,message) end
 		end
-		local border=self.button.ReflectiveBorder
-		border.Color=Theme.Colors.Cyan
-		Glass.animate(border,{Color=Theme.Colors.White},.7)
+		local border=self.button.Binding
+		border.Color=Theme.Colors.Amber
+		Glass.animate(border,{Color=Theme.Colors.Ink},.7)
 		self:showNext()
 	end
 	self.lastLevel=view.level

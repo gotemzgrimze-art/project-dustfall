@@ -1,16 +1,27 @@
+-- Retro Lunar Workshop. Keep the module path stable for existing controller lookups.
 local GuiService=game:GetService("GuiService")
 local Input=game:GetService("UserInputService")
+local rgb=Color3.fromRGB
 local Theme={
 	Colors={
-		Tint=Color3.fromRGB(169,197,209),Deep=Color3.fromRGB(29,44,61),
-		White=Color3.fromRGB(243,250,255),Cyan=Color3.fromRGB(149,224,192),
-		Secondary=Color3.fromRGB(207,220,229),Coins=Color3.fromRGB(255,213,138),
-		Warning=Color3.fromRGB(246,184,93),
+		Cream=rgb(241,226,198), Ink=rgb(41,60,73), Paper=rgb(255,249,233),
+		Teal=rgb(56,159,168), Amber=rgb(231,171,70), Rust=rgb(200,103,80), Leaf=rgb(132,185,139),
+		Biscuit=rgb(224,196,156), Rim=rgb(160,122,85), Well=rgb(235,215,180),
+		White=rgb(255,255,255), Secondary=rgb(67,79,81),
+		Link=rgb(17,92,98), Ochre=rgb(124,69,12), Warning=rgb(146,53,40),
+		Action=rgb(24,103,107), Success=rgb(46,99,69), Close=rgb(154,60,44),
+		Hover=rgb(53,85,99), Inactive=rgb(86,99,104), Track=rgb(80,69,55),
+		-- Map and world effect callers use these paint colors.
+		Deep=rgb(41,60,73), Cyan=rgb(56,159,168), Coins=rgb(231,171,70),
 	},
-	Transparency=0.10,Radius=16,ButtonRadius=12,Border=1,
-	Animation={Hover=0.12,Value=0.24,Menu=0.15},
+	Radius=23,ButtonRadius=21,Border=2,
+	Animation={Hover=.12,Value=.22,Menu=.16},
 	Overrides={Opaque=false,ReducedMotion=false,SimpleEffects=false,EffectsQuality="Auto"},
 }
+function Theme.font(display)
+	return if display then Enum.Font.FredokaOne else Enum.Font.BuilderSansMedium
+end
+
 local changed=Instance.new("BindableEvent")
 Theme.Changed=changed.Event
 local function read(object,key,fallback)

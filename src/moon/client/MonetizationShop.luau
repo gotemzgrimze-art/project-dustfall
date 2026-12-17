@@ -74,7 +74,7 @@ function Shop:clear()
 	self.root,self.content,self.status=nil,nil,nil
 end
 function Shop:label(parent,name,text,height,color)
-	local value=Glass.text(parent,name,text,UDim2.new(1,-20,0,height),UDim2.fromOffset(10,8),12,color)
+	local value=Glass.text(parent,name,text,UDim2.new(1,-20,0,height),UDim2.fromOffset(10,8),13,color)
 	value.TextWrapped=true
 	value.TextTruncate=Enum.TextTruncate.None
 	return value
@@ -162,14 +162,14 @@ function Shop:switch(category)
    if not Config.validId(pack.ProductId) then continue end
    configured=true
 			local panel=card(pack.Key,150)
-			self:label(panel,"ProductName",pack.Name,22,Theme.Colors.White)
-			local amount=self:label(panel,"Coins",string.format("◉  %d COINS",pack.Coins),32,Theme.Colors.Coins)
+			self:label(panel,"ProductName",pack.Name,22,Theme.Colors.Ink)
+			local amount=self:label(panel,"Coins",string.format("%d Coins",pack.Coins),32,Theme.Colors.Ochre)
 			amount.Position,amount.TextSize=UDim2.fromOffset(10,40),20
 			amount.TextWrapped,amount.TextScaled=false,true
 			local textLimit=Instance.new("UITextSizeConstraint")
 			textLimit.MinTextSize,textLimit.MaxTextSize,textLimit.Parent=14,20,amount
 			local button=Glass.button(panel,"BuyProduct","LOADING PRICE…",UDim2.new(1,-20,0,44),UDim2.fromOffset(10,92),Theme.Colors.Coins)
-			button.TextSize,button.TextWrapped=12,true
+			button.TextSize,button.TextWrapped=13,true
 			local record={id=pack.ProductId,infoType=Enum.InfoType.Product,button=button}
 			table.insert(self.cards,record)
 			button.Activated:Connect(function() self:purchase(record) end)
@@ -184,17 +184,17 @@ function Shop:switch(category)
 		if self.refreshAccess then self.refreshAccess:FireServer() end
 		local item=Config.Prismatic
 		local panel=card("Prismatic",456)
-		local heading=self:label(panel,"Name",item.Name.."  ·  PASS",38,Theme.Colors.Coins)
+		local heading=self:label(panel,"Name",item.Name.."  ·  PASS",38,Theme.Colors.Ochre)
 		heading.TextSize=16
 		local world=self.hud.shop:viewport(panel,"PrismaticPreview",UDim2.new(1,-12,0,140),UDim2.fromOffset(6,44))
 		local premium,ordinary=Equipment.ById[item.EquipmentId],Equipment.ById.MK5
 		local stats=self:label(panel,"Stats",string.format("%d DUST STORAGE\n%d DUST / SECOND\n%g STUD RADIUS\nMK5: %d · %d/s · %g\nUnlimited battery · 1:1 sale",premium.Capacity,premium.Rate,premium.Radius,ordinary.Capacity,ordinary.Rate,ordinary.Radius),108,Theme.Colors.Secondary)
 		stats.TextSize=14
 		stats.Position=UDim2.fromOffset(10,188)
-		local ownership=self:label(panel,"Ownership","CHECKING ACCESS…",34,Theme.Colors.Cyan)
+		local ownership=self:label(panel,"Ownership","CHECKING ACCESS…",34,Theme.Colors.Link)
 		ownership.Position=UDim2.fromOffset(10,300)
 		local button=Glass.button(panel,"BuyPass","LOADING PRICE…",UDim2.new(1,-20,0,44),UDim2.fromOffset(10,344),Theme.Colors.Coins)
-		button.TextSize,button.TextWrapped=12,true
+		button.TextSize,button.TextWrapped=13,true
 		local equip=Glass.button(panel,"EquipPrismatic","PASS ACCESS REQUIRED",UDim2.new(1,-20,0,44),UDim2.fromOffset(10,398))
 		equip.TextSize,equip.TextWrapped=12,true
 		local record={id=item.GamePassId,pass=true,infoType=Enum.InfoType.GamePass,button=button,equip=equip,ownership=ownership}
@@ -238,7 +238,7 @@ function Shop:render(parent)
 	local tabs={}
 	for index,name in {"FEATURED","VACUUM SKINS","VACUUM EFFECTS","ROBOT SKINS","BASE THEMES","ASTRONAUT","SUPPORTER","COINS","PREMIUM VACUUMS","CODES","MORE"} do
 		local button,select=Glass.button(sidebar,name,name,UDim2.new(1,-4,0,48),UDim2.fromOffset(0,(index-1)*58))
-		button.TextSize,button.TextWrapped=12,true
+		button.TextSize,button.TextWrapped=13,true
 		tabs[index]=button
 		self.selectors[name]=select
 		button.Activated:Connect(function() self:switch(name) end)

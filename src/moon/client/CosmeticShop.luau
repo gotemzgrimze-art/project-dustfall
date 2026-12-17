@@ -72,13 +72,15 @@ function CosmeticShop:render(category)
 				elseif category=="SUPPORTER" then item.Bundle=="Supporter" else item.Group==groups[category]
 			if not show then continue end
 			count+=1
-			local panel=Glass.panel(content,item.Id,UDim2.new(1,-8,0,132),UDim2.new());panel.LayoutOrder=count
-			local title=Glass.text(panel,"Title",item.Name,UDim2.new(1,-20,0,24),UDim2.fromOffset(10,7),15,Theme.Colors.White);title.Font=Enum.Font.GothamBold
-			local description=Glass.text(panel,"Description",item.Description,UDim2.new(1,-20,0,38),UDim2.fromOffset(10,33),12,Theme.Colors.Secondary);description.TextWrapped=true
+			local panel=Glass.panel(content,item.Id,UDim2.new(1,-8,0,184),UDim2.new());panel.LayoutOrder=count
+			local title=Glass.text(panel,"Title",item.Name,UDim2.new(1,-24,0,27),UDim2.fromOffset(12,6),17,Theme.Colors.Ink)
+			local description=Glass.text(panel,"Description",item.Description,UDim2.new(1,-24,0,58),UDim2.fromOffset(12,33),14,Theme.Colors.Secondary);description.TextWrapped=true
 			local equipped=state.Equipped[item.Group]==item.Id
-			local status=Glass.text(panel,"Ownership",if owned[item.Id] then "OWNED" elseif item.Bundle then "PASS BUNDLE" else requirements(item) or "LOCKED",UDim2.new(1,-20,0,22),UDim2.fromOffset(10,74),11,if owned[item.Id] then Theme.Colors.Cyan else Theme.Colors.Warning)
-			local button=Glass.button(panel,"Action",if equipped then "UNEQUIP" elseif owned[item.Id] then "EQUIP" else "UNAVAILABLE",UDim2.new(1,-20,0,34),UDim2.fromOffset(10,96),Theme.Colors.Cyan)
-			button.TextSize=11
+			local status=Glass.text(panel,"Ownership",if owned[item.Id] then "OWNED" elseif item.Bundle then "PASS BUNDLE" else requirements(item) or "LOCKED",UDim2.new(1,-24,0,34),UDim2.fromOffset(12,92),13,if owned[item.Id] then Theme.Colors.Link else Theme.Colors.Warning)
+			status.TextWrapped=true
+			local hasPreview=item.Group~="VacuumEffect"
+			local button=Glass.button(panel,"Action",if equipped then "UNEQUIP" elseif owned[item.Id] then "EQUIP" else "UNAVAILABLE",UDim2.new(1,if hasPreview then -118 else -20,0,44),UDim2.fromOffset(10,130),Theme.Colors.Cyan)
+			button.TextSize,button.TextWrapped=13,true
 			local bundle=state.Bundles[item.Bundle or ""]
 			if item.Bundle and not owned[item.Id] then
 				if bundle and type(bundle.PassId)=="number" and bundle.PassId>0 then
@@ -90,7 +92,7 @@ function CosmeticShop:render(category)
 						button.Text=if price.status=="Ready" then "BUY BUNDLE · "..price.price.." ROBUX" else "UNAVAILABLE"
 						button.Active=price.status=="Ready"
 					end)
-				else button.Text="BUNDLE NOT CONFIGURED";button.Active=false end
+				else button.Text="Off sale";button.Active=false end
 			elseif not owned[item.Id] then button.Text="EARN IN GAME";button.Active=false end
 			button.Activated:Connect(function()
 				if generation~=self.generation or not button.Active then return end
@@ -107,14 +109,14 @@ function CosmeticShop:render(category)
 				end
 			end)
 			if item.Group=="VacuumSkin" then
-				local preview=Glass.button(panel,"Preview","PREVIEW 3D",UDim2.fromOffset(100,26),UDim2.new(1,-110,0,7));preview.TextSize=10
+				local preview=Glass.button(panel,"Preview","Preview",UDim2.fromOffset(90,44),UDim2.new(1,-100,0,130));preview.TextSize,preview.TextWrapped=13,true
 				preview.Activated:Connect(function()
 					if shop.preview then shop.visuals.destroy(shop.preview);shop.preview=nil end
 					if self.robotPreview then self.robotPreview.model:Destroy();self.robotPreview=nil end
 					if self.importPreview then self.importPreview:Destroy();self.importPreview=nil end
 					local previous=panel:FindFirstChild("CosmeticPreview");if previous then previous:Destroy() end
-					panel.Size=UDim2.new(1,-8,0,246)
-					local world=shop.hud.shop:viewport(panel,"CosmeticPreview",UDim2.new(1,-20,0,98),UDim2.fromOffset(10,138))
+					panel.Size=UDim2.new(1,-8,0,322)
+					local world=shop.hud.shop:viewport(panel,"CosmeticPreview",UDim2.new(1,-20,0,128),UDim2.fromOffset(10,184))
 					if self:imported(item,world) or not world.Parent or generation~=self.generation then return end
 					local visuals=require(Players.LocalPlayer.PlayerScripts:WaitForChild("VacuumRuntime"):WaitForChild("VacuumVisuals"));shop.visuals=visuals
 					local equipment=Players.LocalPlayer:GetAttribute("EquippedVacuumId") or "MK1"
@@ -122,14 +124,14 @@ function CosmeticShop:render(category)
 					if created then model.tool:SetAttribute("CosmeticSkinId",item.Id);visuals.update(model,.1,0,false);shop.preview=model end
 				end)
 			elseif item.Group=="RobotSkin" then
-				local preview=Glass.button(panel,"Preview","PREVIEW 3D",UDim2.fromOffset(100,26),UDim2.new(1,-110,0,7));preview.TextSize=10
+				local preview=Glass.button(panel,"Preview","Preview",UDim2.fromOffset(90,44),UDim2.new(1,-100,0,130));preview.TextSize,preview.TextWrapped=13,true
 				preview.Activated:Connect(function()
 					if self.robotPreview then self.robotPreview.model:Destroy();self.robotPreview=nil end
 					if shop.preview then shop.visuals.destroy(shop.preview);shop.preview=nil end
 					if self.importPreview then self.importPreview:Destroy();self.importPreview=nil end
 					local previous=panel:FindFirstChild("CosmeticPreview");if previous then previous:Destroy() end
-					panel.Size=UDim2.new(1,-8,0,246)
-					local world=shop.hud.shop:viewport(panel,"CosmeticPreview",UDim2.new(1,-20,0,98),UDim2.fromOffset(10,138))
+					panel.Size=UDim2.new(1,-8,0,322)
+					local world=shop.hud.shop:viewport(panel,"CosmeticPreview",UDim2.new(1,-20,0,128),UDim2.fromOffset(10,184))
 					if self:imported(item,world) or not world.Parent or generation~=self.generation then return end
 					local visuals=require(game:GetService("ReplicatedStorage").DustfallBase.RobotVisualFactory)
 					local ok,model=pcall(visuals.create,world)
@@ -137,16 +139,16 @@ function CosmeticShop:render(category)
 				end)
 			elseif item.Group=="BaseTheme" or item.Group=="BaseDecor" or item.Group=="Astronaut" then
 				local ready=state.Imported and state.Imported[item.Id]
-				local preview=Glass.button(panel,"Preview",if ready then "PREVIEW 3D" else "PREVIEW AFTER IMPORT",UDim2.fromOffset(100,26),UDim2.new(1,-110,0,7))
-				preview.TextSize=10;preview.Active=ready==true
+				local preview=Glass.button(panel,"Preview",if ready then "Preview" else "Needs import",UDim2.fromOffset(90,44),UDim2.new(1,-100,0,130))
+				preview.TextSize,preview.TextWrapped=13,true;preview.Active=ready==true
 				preview.Activated:Connect(function()
 					if not ready then return end
 					if shop.preview then shop.visuals.destroy(shop.preview);shop.preview=nil end
 					if self.robotPreview then self.robotPreview.model:Destroy();self.robotPreview=nil end
 					if self.importPreview then self.importPreview:Destroy();self.importPreview=nil end
 					local previous=panel:FindFirstChild("CosmeticPreview");if previous then previous:Destroy() end
-					panel.Size=UDim2.new(1,-8,0,246)
-					local world=shop.hud.shop:viewport(panel,"CosmeticPreview",UDim2.new(1,-20,0,98),UDim2.fromOffset(10,138))
+					panel.Size=UDim2.new(1,-8,0,322)
+					local world=shop.hud.shop:viewport(panel,"CosmeticPreview",UDim2.new(1,-20,0,128),UDim2.fromOffset(10,184))
 					self:imported(item,world)
 				end)
 			end
