@@ -13,7 +13,7 @@ Run these commands in PowerShell from a folder where `dustfall-studio-playtest` 
 ```powershell
 git clone --branch feature/owner-admin-panel https://github.com/gotemzgrimze-art/project-dustfall.git dustfall-studio-playtest
 Set-Location dustfall-studio-playtest
-$revision = "967eabc82f8f12db0fb9bcf326b32c98369b880f"
+$revision = "0120d29d74c9f8d999525ec8a82ef96a9d6d0693"
 git switch --detach $revision
 if ($LASTEXITCODE -ne 0 -or (git rev-parse HEAD) -ne $revision) { throw "Wrong gameplay revision" }
 if (git status --porcelain) { throw "Expected a clean checkout" }
@@ -31,13 +31,21 @@ In Play, press **F6** or **F4** and choose **Assets**. Use **Missing** to select
 
 Press **F7** inside Play to cycle **Movement → Dust → Hidden**. The overlay works in Studio without editing configuration. For optional top, side and bottom checkpoints, run a separate explicitly labeled pass with `StudioDiagnostics = true` in `src/moon/shared/PlanetConfig.luau`. Build and serve that pass from the same modified checkout and record both the SHA and the local config change.
 
+## Retro Lunar Workshop
+
+- On first join, check the cream loading card, Moon and tutorial. Resize from phone portrait to landscape, then tablet and desktop. Check for clipped headings or overlap with the Roblox top bar.
+- Open each menu on bright and dark terrain. Check white button labels in normal, selected, disabled, pressed and gamepad focus states. Try Settings → Stronger outlines and reduced motion. Read the map legend, mission rewards, cosmetic availability and equipment comparisons at each scale.
+- Approach a terminal. Test the displayed key, gamepad button and touch prompt separately. Confirm one interaction, walk away and reset. Check that the prompt disappears and returns once. Check research and processing scroll areas on a phone.
+- Build the floor and reopen Base. The preview takes a snapshot when opened. Very dense plots (over 420 visible anchored parts) keep the text overview. Check a new build after reopening, then close the menu and inspect PlayerGui for a leftover WorkshopPlot.
+- Capture a screenshot, viewport size, input device and interface scale for any clipping. Report font fallback, unreadable controls and model framing separately.
+
 ## Quality and feel pass
 
 - In single-player Studio Play press **F4** or **F6** in the game window for live tuning. Try F4 if Studio consumes F6. Close hides the panel and leaves the applied values in place. **Reset** restores the starting settings. Ending Play discards all changes. There is no tuning remote in published servers.
 - Begin with Reset. Walk diagonally up a crater, release, reverse, jump, then repeat while cleaning. Check the same route using Quick and Soft. Both presets match the baseline theoretical jump height by changing launch speed with gravity. Use + and − for individual adjustments. The text box reflects server-applied values. Copy the fields using Ctrl+A and Ctrl+C while focused. Keep them with your F7 video and network settings. These fields are a partial configuration. Preserve the other PlanetConfig fields.
 - Open **Vacuums** at the workstation. Compare the thumbnails and large preview with the held tools. Check the nozzle is visible, the displayed improvements match the current loadout and the next action updates after a purchase or equip. Repeat at 80%, 100% and 120% scale with a phone, laptop and gamepad. Read the base menu, step on a pad and verify price, missing requirements, benefit and one completion message.
 - Vacuum while moving. Watch for fragments missing the nozzle, puffs hiding cut edges or effects persisting after unequipping. Fill the chamber, sell, and check for a single reward cue with authorized effects configured.
-- [Equipment layout](../assets/previews/quality_feel/Equipment.png) and [icon sheet](../assets/previews/quality_feel/Icons.png) are technical previews. Run `python tools/preview_quality.py` with Luau and luau-compile on PATH, Pillow, NumPy and DejaVu Sans on Linux to reproduce. The card data, preview cameras and mesh vertices come from the equipment harness. Typography, shading and GUI compositing are approximations.
+- [Equipment layout](../assets/previews/workshop/Equipment.png) and [icon sheet](../assets/previews/workshop/Icons.png) are technical previews. Run `python tools/preview_quality.py` with Luau and luau-compile on PATH, Pillow, NumPy and DejaVu Sans on Linux to reproduce. The card data, preview cameras and mesh vertices come from the equipment harness. Typography, shading and GUI compositing are approximations.
 
 ### Optional soundtrack test
 
@@ -102,6 +110,6 @@ The renderer uses the existing 4×4 coverage masks to taper dust shoulders insid
 
 ### Automated coverage
 
-Rojo built the pinned gameplay revision. All 267 Luau files under src, tests, studio and tools compiled. All 46 automated suites passed. The Studio asset suite checked 89 local GLBs, matched 824 component names and bounds across 41 import inputs, prepared 69 template Models with service doubles and exercised all six Tool factories through the shared vacuum loader. It also checked missing and duplicate imports, broken templates and fallback detection. No real assets were uploaded or imported in this run.
+Rojo built the pinned gameplay revision. All 269 Luau files under src, tests, studio and tools compiled. All 46 automated suites passed. The Studio asset suite checked 89 local GLBs, matched 824 component names and bounds across 41 import inputs, prepared 69 template Models with service doubles and exercised all six Tool factories through the shared vacuum loader. It also checked missing and duplicate imports, broken templates and fallback detection. No real assets were uploaded or imported in this run.
 
 Native physics, device layouts, imported material appearance, audio rights, player data and platform settings still require a real playtest. Save the Missing report, a screenshot of any visual discrepancy, both Output logs and the SHA from the command above.
